@@ -270,6 +270,16 @@ impl SaveSheet
         return fields.find(|field| return field.address == address || field.address == other)?.limits;
     }
 
+    /// Whether that value of a field says that there is nothing to count, as the rounds
+    /// for which nobody has a weapon.
+    #[must_use]
+    pub fn is_none_at(&self, address: &str, value: &str) -> bool
+    {
+        let other = other_spelling(address);
+        let mut fields = self.groups.iter().flat_map(|group| return &group.values).flat_map(SheetValue::present);
+        return fields.any(|field| return (field.address == address || field.address == other) && field.none.as_deref() == Some(value));
+    }
+
     /// The fields the game keeps the same as the one that `is_it` finds.
     pub fn along<'s>(&'s self, is_it: impl Fn(&str) -> bool + 's) -> impl Iterator<Item = &'s str> + 's
     {

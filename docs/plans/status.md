@@ -5960,3 +5960,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - `saves patch` and the refusal to write name a value as the editor does, with its address behind it.
 - A value that another change takes out of the save, such as the rounds of a pistol that is replaced, is told so. It said
   that the field "did not survive the round trip".
+
+### 2026-12-29 — a comparison offers only what the save can take
+
+- Where the other save has none of something, as the rounds of a weapon that nobody carries there, the comparison says so
+  and does not offer it: it comes along with the weapon. "Take 84 values" took 60 and told 24 addresses in red.
+- The other way round, rounds are taken along with the weapons. They were refused as a special value, and each weapon got
+  the few that the program gives.
+- What a save does not take is told by its name, not by its address.

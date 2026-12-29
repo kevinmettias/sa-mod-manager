@@ -329,7 +329,7 @@ pub(super) fn take_differences(editor: &mut SaveEditorState, wanted: &[FieldDiff
         };
         if value_problem(loaded, &difference.address, value).is_some()
         {
-            refused.push(difference.address.clone());
+            refused.push(loaded.called(&difference.address));
             continue;
         }
         // What the game keeps the same as this field takes the value too.

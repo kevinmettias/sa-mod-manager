@@ -34,6 +34,7 @@ pub(crate) struct NamedChange
 }
 
 const NOT_IN_THE_OPENED: &str = "Only the other save has this field";
+const NONE_THERE: &str = "The other save has none of it. That comes along with what it belongs to, such as the weapons for it";
 
 /// What a player looks for and finds different in the other save. A weapon that
 /// both carry is the same one wherever it is kept, so its value is taken from
@@ -46,12 +47,12 @@ pub(super) fn named_changes(loaded: &SaveEditorLoaded, other: &ComparedSave) -> 
         let either = change.either()?.clone();
         let row = change.ours.as_ref().and_then(|value| return loaded.positions.get(&value.address)).copied();
         let held = change.theirs.as_ref().and_then(|value| return other.values.get(&value.address));
+        let is_none_here = change.ours.as_ref().is_some_and(|value| return loaded.sheet.is_none_at(&value.address, &value.value));
+        let is_none_there = change.theirs.as_ref().is_some_and(|value| return other.sheet.is_none_at(&value.address, &value.value));
         return Some(FieldDifference {
             address: either.address,
             row,
-            refusal: row
-                .and_then(|row| return loaded.rows.get(row))
-                .map_or(Some(NOT_IN_THE_OPENED), |row| return refusal(row, held)),
+            refusal: refusal_by_name(row.and_then(|row| return loaded.rows.get(row)), held, [is_none_here, is_none_there]),
             named: Some(NamedChange {
                 group: either.group,
                 name: either.name,
@@ -84,7 +85,7 @@ pub(super) fn differences(rows: &[SaveEditorRow], theirs: &BTreeMap<String, Comp
             address: row.address.clone(),
             row: Some(index),
             theirs: other.map(|other| return other.value.clone()),
-            refusal: refusal(row, other),
+            refusal: refusal(row, other, false),
             named: None,
         });
     }
@@ -101,7 +102,20 @@ pub(super) fn differences(rows: &[SaveEditorRow], theirs: &BTreeMap<String, Comp
     return found;
 }
 
-fn refusal(row: &SaveEditorRow, other: Option<&ComparedValue>) -> Option<&'static str>
+/// Why a value that has a name does not fit. What the opened save has none of can be had
+/// along with what it belongs to, and the question before saving tells when that is missing.
+fn refusal_by_name(row: Option<&SaveEditorRow>, other: Option<&ComparedValue>, [is_none_here, is_none_there]: [bool; 2]) -> Option<&'static str>
+{
+    let Some(row) = row else
+    {
+        return Some(NOT_IN_THE_OPENED);
+    };
+    return refusal(row, other, is_none_here).or(is_none_there.then_some(NONE_THERE));
+}
+
+/// Why the value of the other save does not fit, unless the opened one says with a special
+/// value that it has none.
+fn refusal(row: &SaveEditorRow, other: Option<&ComparedValue>, is_none_here: bool) -> Option<&'static str>
 {
     let Some(other) = other else
     {
@@ -111,7 +125,7 @@ fn refusal(row: &SaveEditorRow, other: Option<&ComparedValue>) -> Option<&'stati
     {
         return Some("This field cannot be edited");
     }
-    if row.is_out_of_bounds
+    if row.is_out_of_bounds && !is_none_here
     {
         return Some("The opened save holds a special value here, such as \"not recorded\", and has nothing to replace");
     }
@@ -185,5 +199,17 @@ mod tests
         let offered: Vec<&str> = found.iter().filter(|one| return one.refusal.is_none()).map(|one| return one.address.as_str()).collect();
         assert_eq!(offered, ["weapons[0].ammo", "cash"]);
         assert_eq!(found.len(), 6, "all of them are still shown");
+    }
+
+    /// The rounds of a weapon come and go with it.
+    #[test]
+    fn none_of_something_is_not_taken_and_can_be_filled()
+    {
+        let theirs = |value: &str| return ComparedValue { value: value.to_string(), transfer: Transfer::Free };
+        let none_here = SaveEditorRow { is_out_of_bounds: true, ..row("rounds", "-1") };
+        assert_eq!(refusal_by_name(Some(&none_here), Some(&theirs("60")), [true, false]), None);
+        assert_eq!(refusal_by_name(Some(&row("rounds", "60")), Some(&theirs("-1")), [false, true]), Some(NONE_THERE));
+        assert_eq!(refusal_by_name(None, Some(&theirs("60")), [false, false]), Some(NOT_IN_THE_OPENED));
+        assert!(refusal_by_name(Some(&none_here), Some(&theirs("60")), [false, false]).is_some(), "nothing says what the number means");
     }
 }

@@ -115,6 +115,9 @@ fn the_number_that_stands_for_nothing_is_told_as_none()
     let sheet = parse_save_sheet(text).expect("the sheet");
     let told = ["-1", "0", "20"].map(|value| return sheet.told(|_| return Some(value)).remove(0).told);
     assert_eq!(told, ["None", "0", "20"]);
+    let sheet = parse_save_sheet(text).expect("the sheet");
+    assert_eq!(["-1", "0"].map(|value| return sheet.is_none_at("a", value)), [true, false]);
+    assert!(!sheet.is_none_at("b", "-1"), "nothing is said of it");
     for (wrong, why) in [("none = 5", "between"), ("none = 20", "between")]
     {
         let error = parse_save_sheet(&text.replace("none = -1", wrong)).expect_err(wrong).to_string();
