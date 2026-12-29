@@ -5746,3 +5746,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Damage, sprint, notoriety and the discounts of Saints Row 2 are shown and typed as percentages: "15%" and not "0.15".
   The save keeps its number. A package asks for it with `percent` in `save-editor.toml`, in contract 1.9.
+
+### 2026-12-29 — Health in plain words
+
+- "Is this profile finished?" stands where "Completion gate" was. It answers its questions when it is opened, beside the
+  window and not while the window waits, and lists what is in the way first, then what to look at, and what is in order
+  last. The two questions about the manager itself stay with `report gate`.
+- "Older versions of mods" was "Update retention": see what would go, move the rest to the trash. How many stay for each
+  mod is remembered. "Folders of your own mods" was "Development links".

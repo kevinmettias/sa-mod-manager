@@ -86,7 +86,12 @@ pub(super) fn collect_inventory_items(profile: &crate::prelude::ProfileJson, ite
         {
             GateStatus::Ok
         },
-        detail: format!("{manual_steps} manual step(s) carried by enabled packages"),
+        detail: match manual_steps
+        {
+            0 => "No mod that is on asks for anything by hand".to_string(),
+            1 => "1 step of a mod that is on is to be done by hand".to_string(),
+            steps => format!("{steps} steps of mods that are on are to be done by hand"),
+        },
         evidence: capped_evidence(
             manual
                 .iter()

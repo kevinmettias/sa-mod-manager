@@ -8,7 +8,7 @@ pub(super) fn push_manual_items(items: &mut Vec<GateItem>)
         (
             "sessions",
             "You played with it and it ran well",
-            "only you can say that",
+            "Only you can say that",
         ),
         (
             "fixtures",
