@@ -33,7 +33,7 @@ full path of the program if it is not on your `PATH`.
    - [Level 3: a module of your own](#level-3-a-module-of-your-own)
 4. [Reference: capability files](#4-reference-capability-files)
    - [Rules for all of them](#rules-for-all-of-them)
-   - The game: [`game.toml`](#gametoml), [`discovery.toml`](#discoverytoml), [`variants.toml`](#variantstoml), [`launch.toml`](#launchtoml), [`special-k.toml`](#special-ktoml), [`graphics-overlays.toml`](#graphics-overlaystoml), [`tool-package.toml`](#tool-packagetoml)
+   - The game: [`game.toml`](#gametoml), [`discovery.toml`](#discoverytoml), [`variants.toml`](#variantstoml), [`launch.toml`](#launchtoml), [`special-k.toml`](#special-ktoml), [`graphics-overlays.toml`](#graphics-overlaystoml), [`tool-package.toml`](#tool-packagetoml), [`memory.toml`](#memorytoml), [`byte-tools.toml`](#byte-toolstoml)
    - Installing mods: [`placement.toml`](#placementtoml), [`components.toml`](#componentstoml), [`compatibility.toml`](#compatibilitytoml), [`readme.toml`](#readmetoml), [`context-rules.toml`](#context-rulestoml), [`shapes.toml`](#shapestoml), [`categories.toml`](#categoriestoml)
    - Policies: [`deployment.toml`](#deploymenttoml), [`conflicts.toml`](#conflictstoml), [`load-order.toml`](#load-ordertoml), [`strategies.toml`](#strategiestoml)
    - Checks: [`dependencies.toml`](#dependenciestoml), [`infrastructure.toml`](#infrastructuretoml), [`bootstrap.toml`](#bootstraptoml), [`diagnostics.toml`](#diagnosticstoml), [`hazards.toml`](#hazardstoml), [`compatibility-rules.json`](#compatibility-rulesjson), [`adopt.toml`](#adopttoml)
@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.2`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.3`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -147,6 +147,7 @@ do without:
 |---|---|
 | `1.1` | `run_in_window` in the `[game]` table of [`game.toml`](#gametoml); `packed` of an `[[format.array]]` in `save-layout.toml` |
 | `1.2` | `drawings` in the `[icons]` table of [`world-map.toml`](#world-maptoml) |
+| `1.3` | the files [`memory.toml`](#memorytoml) and [`byte-tools.toml`](#byte-toolstoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -191,7 +192,7 @@ The names are these. Two of them do not follow from the file name.
 | `package-shapes` | `shapes.toml` |
 | `content-categories` | `categories.toml` |
 | `compatibility-rules` | `compatibility-rules.json` |
-| `game`, `discovery`, `variants`, `launch`, `special-k`, `graphics-overlays`, `tool-package`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `save-editor`, `progress`, `story`, `skills`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
+| `game`, `discovery`, `variants`, `launch`, `special-k`, `graphics-overlays`, `tool-package`, `memory`, `byte-tools`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `save-editor`, `progress`, `story`, `skills`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
 
 A capability with any other id is an **extension**. It needs a file `<id>.toml` or `<id>.json`, not both,
 which has to be valid TOML or JSON. The host does nothing else with it. So a misspelt capability name,
@@ -578,7 +579,7 @@ start a program or use the network. It answers; the host acts.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
   exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`. In a
   package for a [later contract](#packagetoml) the field is left out instead.
-- `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml`, `prices.toml`, `achievements.toml` and `world-map.toml` are not read when the package is loaded. A
+- `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml`, `prices.toml`, `achievements.toml`, `world-map.toml`, `memory.toml` and `byte-tools.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 
 Words in the *Type* column:
@@ -781,6 +782,100 @@ name = "Skypaint"
 settings_files = ["skypaint.ini"]
 shader_folder = "skypaint-shaders"
 shader_extensions = ["fx"]
+```
+
+### `memory.toml`
+
+Capability `memory`. What the running game keeps where, for each version of its program: the values that the
+`memory` command and the Memory page of the window show, hold and change, and what says that its memory is to
+be left alone. The package `gta-sa` is an example; [bytes-and-memory.md](bytes-and-memory.md) tells what a user
+does with it. A game package also has what the packages it depends on declare here.
+
+```toml
+# memory.toml
+[guard]
+programs = ["SkylarkShield.exe"]
+modules = ["shield_client.dll"]
+
+[[version]]
+name = "1.0"
+base = 0x400000
+known_by = { at = [0x82457C], is = 0x94BF }
+
+[[version.value]]
+id = "coins"
+name = "Coins"
+group = "Player"
+at = [0xB6F5F0, 0x540]
+type = "i32"
+min = 0
+max = 999999
+
+[[version.script]]
+id = "no-reload"
+name = "No reload"
+text = """
+[ENABLE]
+main+3428E6:
+  db 90 90 90
+[DISABLE]
+main+3428E6:
+  db FF 4E 08
+"""
+```
+
+`[guard]`: while one of `programs` runs, or the game has one of `modules` loaded, the manager does not open the
+memory of the game, not even to look. Name what a game's anti-cheat is made of. Nothing in a package can lift this.
+
+| Field of `[[version]]` | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | string | **required** | What the version is called. |
+| `base` | whole number | **required** | The address that the program was built for. The first number of an `at` counts from there, so that it is the one that is written about the game; where Windows puts the program does not matter. |
+| `known_by` | `{ at, is }` | **required** | A place, and the 32-bit number that stands there in this version and in no other. |
+
+| Field of `[[version.value]]` | Type | Default | Meaning |
+|---|---|---|---|
+| `id`, `name` | string | **required** | The name on the command line, and the one that is shown. |
+| `group`, `note` | string | – | The heading it stands under, and what is worth knowing about it. |
+| `at` | list of numbers, or string | **required** | `[0xB7CE50]` is a place of the program. `[0xB6F5F0, 0x540]` is 0x540 behind the address that stands at the first. A string is a place as memory tools write it: `"[[main+76F5F0]+14]+30"`. |
+| `type` | string | **required** | `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, with `be` behind it when the highest byte comes first; `text`, `latin1`, `utf16`, `hex`. |
+| `length` | whole number | – | The bytes of a text or of `hex`. |
+| `bits` | `[from, count]` | – | Only these bits of the number, counted from the lowest. |
+| `min`, `max` | number | – | What may be written. |
+| `hex` | boolean | `false` | Show the number in hex. |
+| `choices` | list of `{ value, name }` | empty | Names for the values, to pick one from. |
+
+A `[[version.script]]` has `id`, `name`, `group`, `note` and `text`, which is a script in the language of Cheat
+Engine's auto assembler. It is checked when the package is.
+
+Say in a comment where the addresses are from. Do not copy a table of somebody who did not allow it.
+
+### `byte-tools.toml`
+
+Capability `byte-tools`. Hex editors and memory tools of other makers, how each is found, and what it is told on
+its command line. The bundled package `byte-tools` has ImHex, 010 Editor, HxD and Cheat Engine.
+
+| Field of `[[tool]]` | Type | Default | Meaning |
+|---|---|---|---|
+| `id`, `name` | string | **required** | The name on the command line, and the one that is shown. |
+| `website` | string | – | Where it is from. |
+| `programs` | list of paths | **required** | Where its program usually is, the best first. `%NAME%` is a variable of Windows. |
+| `file` | list of arguments | empty | Opens a file: `{file}`. |
+| `place` | list of arguments | empty | Added to go to a place: `{place}`. Without it the tool cannot be told one, and the user is told to go there. |
+| `selection` | list of arguments | empty | Added instead of `place` for a stretch: `{place}`, `{length}`, and `{last}`, its last byte. |
+| `template` | list of arguments | empty | Added to run a template over the file: `{template}`. |
+| `template_format` | `hexpat` or `bt` | – | The language of its templates. |
+| `template_folders`, `include_folders` | list of folders | empty | Where its templates lie, and the files that they share. The manager runs them itself with `hex template`. |
+| `table` | list of arguments | empty | Opens a memory table: `{table}`. |
+
+```toml
+# byte-tools.toml
+[[tool]]
+id = "bytewright"
+name = "Bytewright"
+programs = ['%ProgramFiles%\Bytewright\bytewright.exe']
+file = ["{file}"]
+place = ["--at", "{place}"]
 ```
 
 ### `tool-package.toml`

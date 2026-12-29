@@ -105,6 +105,10 @@ pub(crate) enum Icon
     SmallWindow,
     /// A window over another.
     Above,
+    /// The rows of a file seen as bytes.
+    Bytes,
+    /// A chip with its legs.
+    Memory,
 }
 
 impl Icon
@@ -339,6 +343,25 @@ impl Icon
                 Path(&[[8.0, 16.0], [3.5, 16.0], [3.5, 3.5], [16.0, 3.5], [16.0, 8.0]]),
                 Solid(&[[8.5, 8.5], [20.5, 8.5], [20.5, 20.5], [8.5, 20.5]]),
             ],
+            Icon::Bytes => &[
+                Loop(&[[4.0, 5.0], [8.5, 5.0], [8.5, 11.0], [4.0, 11.0]]),
+                Path(&[[13.5, 5.0], [13.5, 11.0]]),
+                Loop(&[[16.5, 5.0], [21.0, 5.0], [21.0, 11.0], [16.5, 11.0]]),
+                Path(&[[5.5, 14.0], [5.5, 20.0]]),
+                Loop(&[[9.0, 14.0], [13.5, 14.0], [13.5, 20.0], [9.0, 20.0]]),
+                Path(&[[18.5, 14.0], [18.5, 20.0]]),
+            ],
+            Icon::Memory => &[
+                Loop(&[[6.5, 6.5], [17.5, 6.5], [17.5, 17.5], [6.5, 17.5]]),
+                Path(&[[9.5, 3.0], [9.5, 6.5]]),
+                Path(&[[14.5, 3.0], [14.5, 6.5]]),
+                Path(&[[9.5, 17.5], [9.5, 21.0]]),
+                Path(&[[14.5, 17.5], [14.5, 21.0]]),
+                Path(&[[3.0, 9.5], [6.5, 9.5]]),
+                Path(&[[3.0, 14.5], [6.5, 14.5]]),
+                Path(&[[17.5, 9.5], [21.0, 9.5]]),
+                Path(&[[17.5, 14.5], [21.0, 14.5]]),
+            ],
             Icon::Lock => &[
                 Loop(&[[5.5, 11.0], [18.5, 11.0], [18.5, 20.5], [5.5, 20.5]]),
                 Path(&[[8.5, 11.0], [8.5, 7.5]]),
@@ -504,14 +527,14 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 58] = [
+    const ALL: [Icon; 60] = [
         Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
         Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll, Icon::Order, Icon::Text, Icon::Link, Icon::Undo, Icon::Redo, Icon::Dumbbell,
-        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above,
+        Icon::Award, Icon::Lock, Icon::LockOpen, Icon::Star, Icon::StarFilled, Icon::Districts, Icon::SmallWindow, Icon::Above, Icon::Bytes, Icon::Memory,
     ];
 
     #[test]

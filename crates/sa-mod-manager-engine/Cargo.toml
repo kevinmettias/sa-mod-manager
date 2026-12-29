@@ -20,9 +20,13 @@ sha2 = "0.10"
 toml = "0.8"
 ureq = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+sa-mod-manager-byte-editing = { path = "../sa-mod-manager-byte-editing" }
+sa-mod-manager-byte-templates = { path = "../sa-mod-manager-byte-templates" }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
 sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation" }
+sa-mod-manager-live-memory = { path = "../sa-mod-manager-live-memory" }
+sa-mod-manager-machine-code = { path = "../sa-mod-manager-machine-code" }
 sa-mod-manager-packages = { path = "../sa-mod-manager-packages" }
 sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }
 sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }

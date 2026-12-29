@@ -1,0 +1,44 @@
+# Hex editors and memory tools the manager can open a file or a memory table in. Another one is
+# added by another [[tool]] here, or in a package of its own.
+
+# https://imhex.werwolv.net: a selection is its first and its last byte.
+[[tool]]
+id = "imhex"
+name = "ImHex"
+website = "https://imhex.werwolv.net"
+programs = ['%ProgramFiles%\ImHex\imhex-gui.exe', '%ProgramFiles%\ImHex\imhex.exe', '%LOCALAPPDATA%\Programs\ImHex\imhex-gui.exe']
+file = ["{file}"]
+place = ["--select", "{place}"]
+selection = ["--select", "{place}", "{last}"]
+template = ["--pattern", "{template}"]
+template_format = "hexpat"
+template_folders = ['%LOCALAPPDATA%\imhex\patterns', '%ProgramFiles%\ImHex\patterns']
+include_folders = ['%LOCALAPPDATA%\imhex\includes', '%ProgramFiles%\ImHex\includes']
+
+# https://www.sweetscape.com/010editor/manual/CommandLine.htm
+[[tool]]
+id = "010-editor"
+name = "010 Editor"
+website = "https://www.sweetscape.com/010editor/"
+programs = ['%ProgramFiles%\010 Editor\010Editor.exe', '%ProgramFiles(x86)%\010 Editor\010Editor.exe']
+file = ["{file}"]
+place = ["-goto:{place}"]
+selection = ["-goto:{place}", "-select:{place}:{length}"]
+template = ["-template:{template}"]
+template_format = "bt"
+template_folders = ['%USERPROFILE%\Documents\SweetScape\010 Templates']
+
+# Its command line takes a file and no place in it.
+[[tool]]
+id = "hxd"
+name = "HxD"
+website = "https://mh-nexus.de/en/hxd/"
+programs = ['%ProgramFiles%\HxD\HxD.exe', '%ProgramFiles(x86)%\HxD\HxD.exe']
+file = ["{file}"]
+
+[[tool]]
+id = "cheat-engine"
+name = "Cheat Engine"
+website = "https://www.cheatengine.org"
+programs = ['%ProgramFiles%\Cheat Engine 7.6\Cheat Engine.exe', '%ProgramFiles%\Cheat Engine 7.5\Cheat Engine.exe', '%ProgramFiles%\Cheat Engine 7.4\Cheat Engine.exe']
+table = ["{table}"]

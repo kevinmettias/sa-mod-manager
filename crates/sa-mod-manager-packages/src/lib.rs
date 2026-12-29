@@ -3,9 +3,11 @@
 //! here names a game, and nothing here changes a game folder.
 
 pub mod adapter_codecs;
+pub mod byte_tools;
 pub mod component_matching;
 pub mod declared_names;
 pub mod installs;
+pub mod memory_layout;
 pub mod model;
 pub mod package_store;
 pub mod plugin_operations;

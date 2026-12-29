@@ -85,3 +85,32 @@ fn what_a_pattern_leaves_open_stays_when_it_is_laid_over_bytes()
     let pattern = BytePattern::parse("90 ?? 1?").expect("a pattern");
     assert_eq!(pattern.laid_over(&[0xAA, 0xBB, 0xCC]), [0x90, 0xBB, 0x1C]);
 }
+
+fn matches_of(bytes: &[u8], text: &str) -> Vec<(u64, usize)>
+{
+    let query = Query::Expression(Expression::parse(text, false).expect("an expression"));
+    let options = SearchOptions { may_overlap: false, ..SearchOptions::default() };
+    let bytes = bytes.to_vec();
+    return find_all(&bytes, 0..bytes.end(), &query, options).iter().map(|found| return (found.at, found.length)).collect();
+}
+
+#[test]
+fn an_expression_finds_matches_of_any_length()
+{
+    assert_eq!(matches_of(b"\x01CJ\0\xFFSmoke\0ab", r"[A-Z][A-Za-z]+\x00"), [(1, 3), (5, 6)]);
+    assert_eq!(matches_of(b"a\n\xFFb", r"a..b"), [(0, 4)], "any byte is one, also a new line");
+    assert!(Expression::parse("(", false).is_err());
+    assert!(Expression::parse("a*", false).is_err(), "it would match everywhere");
+    assert!(Expression::parse("GROVE", true).expect("an expression").first_in(b"a grove", 0).is_some());
+}
+
+#[test]
+fn an_expression_finds_a_match_whole_where_two_windows_meet()
+{
+    let mut bytes = vec![0u8; WINDOW + 5000];
+    bytes[WINDOW - 3..WINDOW + 3].copy_from_slice(b"abcdef");
+    bytes[WINDOW - 4090..WINDOW - 4086].copy_from_slice(b"abcd");
+    bytes[WINDOW + 4990..WINDOW + 4992].copy_from_slice(b"xy");
+    let at = |place: usize| return u64::try_from(place).expect("a place");
+    assert_eq!(matches_of(&bytes, "[a-z]+"), [(at(WINDOW - 4090), 4), (at(WINDOW - 3), 6), (at(WINDOW + 4990), 2)]);
+}

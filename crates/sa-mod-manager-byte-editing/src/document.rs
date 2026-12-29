@@ -8,6 +8,7 @@ mod pieces;
 mod tests;
 
 use self::pieces::{Origin, Piece, Pieces};
+use crate::comparison::by_place;
 use crate::source::ByteSource;
 use std::io::{self, Write};
 use std::ops::Range;
@@ -113,6 +114,26 @@ impl<Source: ByteSource> Document<Source>
     pub fn replace(&mut self, label: &str, range: Range<u64>, bytes: &[u8]) -> Result<(), String>
     {
         return self.replace_all(label, &[(range, bytes.to_vec())]);
+    }
+
+    /// Make this the whole content, as one change. When its length is the same, only what differs is written.
+    ///
+    /// # Errors
+    /// When the document cannot be read.
+    pub fn replace_content(&mut self, label: &str, content: &[u8]) -> Result<(), String>
+    {
+        if wide(content.len()) != self.length()
+        {
+            return self.replace(label, 0..self.length(), content);
+        }
+        let differing = by_place(self, &content).into_iter().map(|difference| {
+            let range = difference.second;
+            let bounds = usize::try_from(range.start).ok().zip(usize::try_from(range.end).ok());
+            let bytes = bounds.and_then(|(from, to)| return content.get(from..to)).unwrap_or_default();
+            return (range, bytes.to_vec());
+        });
+        let differing: Vec<_> = differing.collect();
+        return self.replace_all(label, &differing);
     }
 
     /// Several changes as one, which one undo takes back. The ranges are those of the

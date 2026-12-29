@@ -1,0 +1,38 @@
+## Summary
+
+What `hex` and `memory` print with `--json`.
+
+## Contract
+
+Places, lengths and sizes are numbers in bytes. Bytes are text of two hex digits each with a space
+between them. A value is text, written as the command shows it, so that a number of 64 bits or a
+fraction arrives as it is. What is not there or not known is `null`.
+
+| Command | What comes back |
+|---|---|
+| `hex show` | `file`, `size`, `at`, `bytes` |
+| `hex read` | `at`, `field` (the path of the save field there), `readings` (a value for each kind) |
+| `hex fields` | a list of the named places of a save, with `path`, `offset`, `length` and the value |
+| `hex digest` | the checksums, each under its name |
+| `hex find` | a list of `at`, `length` |
+| `hex strings` | a list of `at`, `kind`, `text` |
+| `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |
+| `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
+| `hex code` | `instructions` with `at`, `bytes`, `text`, `target`, `memory`; and `pattern`, which finds them in another version |
+| `hex template` | `template`, `count`, `fields` with `depth`, `name`, `type`, `at`, `length`, `value`, `comment`; `messages` with `level`, `text`; `outputs`; `fault` |
+| `hex templates` | a list of `name`, `path` |
+| `hex tools` | a list of `id`, `name`, `program`, `website`, `opens_files`, `goes_to_places`, `template_format`, `opens_tables` |
+| `memory programs` | `programs` with `id`, `name`; `not_changed_because` |
+| `memory table` | `version`, `entries` with `entry`, `found_at`, `value`, `is_on` |
+| `memory get` | `id`, `at`, `value`, `choice` |
+| `memory scan`, `next`, `found` | `count` of all places, and `places` with `at`, `place`, `value` as far as `--limit` goes |
+| `memory show` | `at`, `place`, `bytes` |
+| `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value` |
+| `memory watch` | a list of `at`, `place`, `text`, `count`, `registers` |
+| `memory speed` | `speed`, where 1 is as usual |
+
+A template that stops half way still gives the fields it found, and `fault` says why it stopped.
+
+## Errors
+
+The words that say why, on the error output, and an exit code that is not 0. Nothing is printed as JSON then.

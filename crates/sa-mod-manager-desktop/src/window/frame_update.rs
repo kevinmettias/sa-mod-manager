@@ -23,7 +23,7 @@ const NARROWEST_PAGE: f32 = 420.0;
 const STILL_REACHING: f32 = 2.0;
 
 /// The keys that open a page, with Ctrl.
-pub(crate) const TAB_KEYS: [(Key, UiTab); 12] = [
+pub(crate) const TAB_KEYS: [(Key, UiTab); 14] = [
     (Key::Num1, UiTab::Content),
     (Key::Num2, UiTab::Import),
     (Key::Num3, UiTab::Run),
@@ -36,6 +36,8 @@ pub(crate) const TAB_KEYS: [(Key, UiTab); 12] = [
     (Key::Num0, UiTab::Steam),
     (Key::L, UiTab::Completion),
     (Key::M, UiTab::Map),
+    (Key::H, UiTab::Bytes),
+    (Key::E, UiTab::Memory),
 ];
 
 /// Whether the player is on the way to click on something in the window. A pointer that
@@ -47,7 +49,7 @@ fn is_reaching(input: &egui::InputState) -> bool
 
 impl ManagerWindow
 {
-    /// Keyboard access: Ctrl/Cmd+K opens the search, Ctrl/Cmd and a digit, L and M open
+    /// Keyboard access: Ctrl/Cmd+K opens the search, Ctrl/Cmd and a digit, L, M, H and E open
     /// a page, Ctrl/Cmd+R reloads, Ctrl/Cmd+B turns the window into the small one beside
     /// the game and back, and Escape dismisses the error banner. The confirm
     /// modal owns Escape/backdrop while it is open (see `confirm_modal`).

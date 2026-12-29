@@ -20,12 +20,14 @@ pub use self::process_identity::{is_program_running_as, program_image_name, prog
 pub use self::launcher_handoff::{wait_for_handed_off_game, running_install_programs, install_running_since, handoff_grace, is_ended_quickly, is_crash_exit};
 #[cfg(test)]
 pub(crate) use self::launcher_handoff::{quick_exit_for, quick_exit_window};
+pub(crate) use self::launcher_handoff::is_in_folder;
 pub use self::external_tool::launch_external_tool_from_arguments;
 pub use self::launcher_exit::{STOP_WITH_PID_VARIABLE, end_game_when_launcher_exits, has_launcher_exited};
 pub use self::hang_capture::capture_hung_game;
 pub use self::crash_dumps::{
     CrashDumpSetting, crash_dump_folder, crash_dump_settings, disable_crash_dumps, enable_crash_dumps, game_program_names,
 };
+pub(crate) use self::crash_dumps::expand_environment;
 pub use self::crash_report::{CrashSummary, crash_in_words, report_crash_since};
 pub use self::focus_watch::watch_game_focus;
 pub use self::program_memory::RunningGame;
@@ -405,6 +407,15 @@ fn validate_launch_with_plugins(
 /// deliberately small dependency set.
 #[cfg(windows)]
 mod winproc;
+
+/// The name and the number of every program that runs.
+pub(crate) fn running_program_names() -> Vec<(String, u32)>
+{
+    #[cfg(windows)]
+    return self::winproc::running_programs();
+    #[cfg(not(windows))]
+    return Vec::new();
+}
 
 #[cfg(test)]
 mod tests;

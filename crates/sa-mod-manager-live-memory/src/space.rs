@@ -2,7 +2,7 @@
 //! them, and the files that were loaded into some of them.
 
 use sa_mod_manager_byte_editing::source::ByteSource;
-use sa_mod_manager_machine_code::Width;
+pub use sa_mod_manager_machine_code::Width;
 
 /// A program or a library, where the system put it.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,0 +1,347 @@
+//! The thread that keeps the table of the Memory page up to date and holds the values that are held. It
+//! goes on holding while another page is open, and lets the game go when nobody looks and nothing is held.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+use eframe::egui;
+use crate::byte_editing::values::ValueKind;
+use crate::game_launch::is_program_running_as;
+use crate::live_memory::table::{Entry, Hold, Holding, Reading};
+use crate::prelude::AppError;
+use crate::workspace::game_memory::kept::{keep_own_table, own_table};
+use crate::workspace::game_memory::{GameMemory, Purpose, game_programs, why_not};
+use super::value_at;
+
+/// Often enough that the game does not show the value it had in between.
+const HOLD_EVERY: Duration = Duration::from_millis(30);
+const LOOK_EVERY: Duration = Duration::from_millis(250);
+/// How often it is seen whether the game has begun.
+const TRY_EVERY: Duration = Duration::from_secs(2);
+/// The page is not drawn any more when it was not for so long.
+const UNWATCHED_AFTER: Duration = Duration::from_secs(3);
+
+/// How the manager stands to the running game.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Connection
+{
+    #[default]
+    Unknown,
+    NotRunning,
+    /// Its memory is left alone, and why.
+    Refused(String),
+    Open
+    {
+        version: Option<String>,
+        /// Why nothing is changed, when only looking is allowed.
+        only_looking: Option<String>,
+    },
+}
+
+/// One row of the table, with what is there now.
+#[derive(Clone, Debug)]
+pub(crate) struct ShownEntry
+{
+    pub(crate) entry: Entry,
+    pub(crate) reading: Reading,
+    pub(crate) is_on: bool,
+    pub(crate) hold: Option<Hold>,
+    /// The person added it, so it can be removed.
+    pub(crate) is_own: bool,
+}
+
+/// What the page shows.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ShownMemory
+{
+    pub(crate) connection: Connection,
+    pub(crate) rows: Vec<ShownEntry>,
+    /// How fast time goes for the game, where 1 is as usual.
+    pub(crate) speed: Option<f64>,
+    /// The values at the places that a search found, in their order.
+    pub(crate) looked_at: Vec<Option<String>>,
+}
+
+/// What the page asks of the thread.
+pub(crate) enum KeeperAsk
+{
+    Write { id: String, text: String },
+    Hold { id: String, hold: Hold },
+    Release(String),
+    Speed(f64),
+    Switch { id: String, is_on: bool },
+    Put(Entry),
+    Remove(String),
+    /// The table was changed on the disk.
+    Reload,
+    /// Show what is at these places.
+    Look { places: Vec<u64>, kind: ValueKind },
+}
+
+struct Shared
+{
+    shown: Mutex<ShownMemory>,
+    problem: Mutex<Option<AppError>>,
+    watched: Mutex<Instant>,
+}
+
+fn locked<Held>(mutex: &Mutex<Held>) -> MutexGuard<'_, Held>
+{
+    return mutex.lock().unwrap_or_else(PoisonError::into_inner);
+}
+
+pub(crate) struct Keeper
+{
+    root: PathBuf,
+    asks: Sender<KeeperAsk>,
+    shared: Arc<Shared>,
+}
+
+impl Keeper
+{
+    /// It ends when this is dropped, and with it every hold.
+    pub(super) fn begin(context: &egui::Context, root: &Path) -> Self
+    {
+        let shared = Arc::new(Shared { shown: Mutex::default(), problem: Mutex::default(), watched: Mutex::new(Instant::now()) });
+        let (asks, asked) = channel();
+        let mut work = Work {
+            root: root.to_path_buf(),
+            context: context.clone(),
+            shared: Arc::clone(&shared),
+            memory: None,
+            only_looking: None,
+            holding: Holding::default(),
+            looked: None,
+        };
+        std::thread::spawn(move || work.go_on(&asked));
+        return Self { root: root.to_path_buf(), asks, shared };
+    }
+
+    pub(crate) fn game_root(&self) -> &Path
+    {
+        return &self.root;
+    }
+
+    pub(super) fn is_watched(&self)
+    {
+        *locked(&self.shared.watched) = Instant::now();
+    }
+
+    pub(super) fn shown(&self) -> ShownMemory
+    {
+        return locked(&self.shared.shown).clone();
+    }
+
+    pub(super) fn take_problem(&self) -> Option<AppError>
+    {
+        return locked(&self.shared.problem).take();
+    }
+
+    pub(super) fn ask(&self, ask: KeeperAsk)
+    {
+        // The thread ends only with this, so there is somebody to hear it.
+        drop(self.asks.send(ask));
+    }
+}
+
+/// What the thread has at hand.
+struct Work
+{
+    root: PathBuf,
+    context: egui::Context,
+    shared: Arc<Shared>,
+    memory: Option<GameMemory>,
+    only_looking: Option<String>,
+    holding: Holding,
+    looked: Option<(Vec<u64>, ValueKind)>,
+}
+
+impl Work
+{
+    fn go_on(&mut self, asked: &Receiver<KeeperAsk>)
+    {
+        let mut looked_last: Option<Instant> = None;
+        let mut tried_last: Option<Instant> = None;
+        let is_due = |last: Option<Instant>, every: Duration| return last.is_none_or(|last| return last.elapsed() >= every);
+        loop
+        {
+            let wait = if self.holding.is_empty() { LOOK_EVERY } else { HOLD_EVERY };
+            match asked.recv_timeout(wait)
+            {
+                Ok(ask) => {
+                    if let Err(why) = self.answer(ask)
+                    {
+                        *locked(&self.shared.problem) = Some(why);
+                    }
+                    looked_last = None;
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+            let is_watched = locked(&self.shared.watched).elapsed() < UNWATCHED_AFTER;
+            if !is_watched && self.holding.is_empty()
+            {
+                // Nobody looks, so the game is let go.
+                self.memory = None;
+                tried_last = None;
+                continue;
+            }
+            if self.memory.as_ref().is_some_and(|memory| return !is_program_running_as(memory.run.process_id, Some(memory.run.started)))
+            {
+                self.memory = None;
+                self.holding = Holding::default();
+                self.looked = None;
+                tried_last = None;
+            }
+            if self.memory.is_none() && is_due(tried_last, TRY_EVERY)
+            {
+                tried_last = Some(Instant::now());
+                let connection = self.connect();
+                locked(&self.shared.shown).connection = connection;
+                looked_last = None;
+            }
+            self.keep_holding();
+            if is_watched && is_due(looked_last, LOOK_EVERY)
+            {
+                looked_last = Some(Instant::now());
+                self.look();
+            }
+        }
+    }
+
+    fn connect(&mut self) -> Connection
+    {
+        if game_programs(&self.root).is_empty()
+        {
+            return Connection::NotRunning;
+        }
+        self.only_looking = why_not(&self.root, Purpose::Change);
+        let purpose = if self.only_looking.is_some() { Purpose::Look } else { Purpose::Change };
+        return match GameMemory::open(&self.root, None, purpose)
+        {
+            Ok(memory) => {
+                let version = memory.version.clone();
+                self.memory = Some(memory);
+                Connection::Open { version, only_looking: self.only_looking.clone() }
+            }
+            Err(why) => Connection::Refused(why.to_string()),
+        };
+    }
+
+    fn keep_holding(&mut self)
+    {
+        let Some(memory) = self.memory.as_ref().filter(|_| return !self.holding.is_empty()) else
+        {
+            return;
+        };
+        for (id, why) in self.holding.keep(&memory.table(), &memory.program, &memory.names())
+        {
+            self.holding.release(&id);
+            *locked(&self.shared.problem) = Some(AppError::Usage(format!("`{id}` is not held any more: {why}")));
+        }
+    }
+
+    /// Read everything the page shows.
+    fn look(&self)
+    {
+        let nothing = Reading { at: None, text: None, choice: None };
+        let (rows, looked_at) = match &self.memory
+        {
+            Some(memory) => {
+                let names = memory.names();
+                let is_own = |id: &str| return memory.own.table.entries.iter().any(|own| return own.id == id);
+                let rows = memory.table().entries.into_iter().map(|entry| {
+                    let reading = if entry.script.is_some() { nothing.clone() } else { entry.read(&memory.program, &names) };
+                    return ShownEntry {
+                        is_on: memory.switched_on.contains_key(&entry.id),
+                        hold: self.holding.of(&entry.id),
+                        is_own: is_own(&entry.id),
+                        reading,
+                        entry,
+                    };
+                });
+                let looked = self.looked.iter().flat_map(|(places, kind)| return places.iter().map(|at| return value_at(memory, *at, *kind)));
+                (rows.collect(), looked.collect())
+            }
+            None => {
+                let own = own_table(&self.root).unwrap_or_default().table.entries;
+                (own.into_iter().map(|entry| return ShownEntry { entry, reading: nothing.clone(), is_on: false, hold: None, is_own: true }).collect(), Vec::new())
+            }
+        };
+        let speed = self.memory.as_ref().map(GameMemory::speed);
+        let mut shown = locked(&self.shared.shown);
+        shown.speed = speed;
+        shown.rows = rows;
+        shown.looked_at = looked_at;
+        drop(shown);
+        self.context.request_repaint();
+    }
+
+    /// The opened memory, when it may be changed.
+    fn changing(&mut self) -> Result<&mut GameMemory, AppError>
+    {
+        if let Some(why) = &self.only_looking
+        {
+            return Err(AppError::Usage(why.clone()));
+        }
+        return self.memory.as_mut().ok_or_else(|| return AppError::Usage("the game does not run".to_string()));
+    }
+
+    fn answer(&mut self, ask: KeeperAsk) -> Result<(), AppError>
+    {
+        match ask
+        {
+            KeeperAsk::Write { id, text } => {
+                let hold = self.holding.of(&id);
+                let memory = self.changing()?;
+                memory.entry(&id)?.write(&memory.program, &memory.names(), &text).map_err(AppError::Usage)?;
+                if let Some(hold) = hold
+                {
+                    self.holding.hold(&id, hold, &text);
+                }
+            }
+            KeeperAsk::Hold { id, hold } => {
+                let memory = self.changing()?;
+                let now = memory.entry(&id)?.read(&memory.program, &memory.names()).text;
+                let now = now.ok_or_else(|| return AppError::Usage(format!("`{id}` cannot be read now")))?;
+                self.holding.hold(&id, hold, &now);
+            }
+            KeeperAsk::Release(id) => self.holding.release(&id),
+            KeeperAsk::Speed(factor) => return self.changing()?.set_speed(factor),
+            KeeperAsk::Switch { id, is_on } => {
+                let memory = self.changing()?;
+                return if is_on { memory.switch_on(&id) } else { memory.switch_off(&id) };
+            }
+            KeeperAsk::Put(entry) => {
+                let mut own = own_table(&self.root)?;
+                own.put(entry)?;
+                keep_own_table(&self.root, &own)?;
+                return self.reload();
+            }
+            KeeperAsk::Remove(id) => {
+                if self.memory.as_ref().is_some_and(|memory| return memory.switched_on.contains_key(&id))
+                {
+                    return Err(AppError::Usage(format!("switch `{id}` off before you remove it")));
+                }
+                self.holding.release(&id);
+                let mut own = own_table(&self.root)?;
+                own.remove(&id)?;
+                keep_own_table(&self.root, &own)?;
+                return self.reload();
+            }
+            KeeperAsk::Reload => return self.reload(),
+            KeeperAsk::Look { places, kind } => self.looked = Some((places, kind)),
+        }
+        return Ok(());
+    }
+
+    fn reload(&mut self) -> Result<(), AppError>
+    {
+        if let Some(memory) = &mut self.memory
+        {
+            memory.own = own_table(&self.root)?;
+        }
+        return Ok(());
+    }
+}

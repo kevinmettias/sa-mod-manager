@@ -34,7 +34,8 @@ part of it at any size. The modules, the sandbox, the packages and the window al
 speak of the same drawing, so it depends on nothing.
 
 Four crates read and change bytes, whatever they belong to, and none of them knows a
-game, a package or a window:
+game, a package or a window. The engine hands them to the command line and the window
+under their own names (`byte_editing`, `byte_templates`, `machine_code`, `live_memory`):
 
 | Crate | What it holds |
 |---|---|
@@ -465,6 +466,7 @@ appears for a game whose package has a runtime with the capability
   understand `key=value`, `key: value` and token tables with optional
   `[Section]` scope). They run after every copy of a run, preserve encoding,
   journal applied/unmatched/missing edits, and are restored by `cleanup-run`.
+  `replace-bytes` edits a file that is no text, by the bytes that stand there.
   `profile-patches --preview` applies them in memory; export/import move them
   between profiles as portable JSON files.
 - `explain --diff` resolves every provider's source and prints the settings

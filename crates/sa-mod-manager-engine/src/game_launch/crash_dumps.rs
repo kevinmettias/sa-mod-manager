@@ -187,7 +187,7 @@ fn parse_dword(text: &str) -> Option<u32>
 
 /// `%NAME%` replaced by the environment variable's value, as Windows does for
 /// an expandable registry string.
-fn expand_environment(text: &str) -> String
+pub(crate) fn expand_environment(text: &str) -> String
 {
     let mut expanded = String::new();
     let mut rest = text;

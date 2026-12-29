@@ -308,6 +308,26 @@ cargo run -- saves raw <save> --html <page.html>          # the bytes, coloured 
 [`docs/plans/save-progress-map.md`](docs/plans/save-progress-map.md) says what each game
 offers and how a game's package describes its saves, checklist and map.
 
+## Bytes and the running game
+
+What a hex editor and a memory tool do, on the **Bytes** and **Memory** pages of the window and as two commands.
+They know what the packages know: the names of the places in a save, and the values of a running game. The file
+from before every change is kept.
+
+```powershell
+cargo run -- hex show <file> --at 0x100                   # bytes; also find, set, replace, compare, patch, strings, digest, code
+cargo run -- hex set <file> i32:5000 --at 0x100 --dry-run # what would change
+cargo run -- hex undo <file>                              # take the last edit back
+cargo run -- hex open <save> --at 0x100 --fields          # in ImHex, 010 Editor or HxD, with the names of the places
+cargo run -- memory table --game <game>                   # the values that are known, while the game runs
+cargo run -- memory set money 50000                       # change one; `memory hold health=100` keeps one as it is
+cargo run -- memory scan 100 --type i32                   # find one that is not known, then `memory next 95`
+cargo run -- memory import <table.CT>                     # take a table of Cheat Engine over; `memory open` hands one to it
+```
+
+The memory of a game is left alone when the profile is for playing online or an anti-cheat program runs.
+[`docs/bytes-and-memory.md`](docs/bytes-and-memory.md) has every command and the whole of these rules.
+
 ## What Steam knows
 
 The manager reads what the Steam client keeps on this computer about a game, and keeps a record of its own of how
@@ -623,6 +643,12 @@ runs the suite, clippy and a tagged portable release build on Windows.
 and creation, imported mod library review, package analysis/import, profile membership, per-profile
 enable/disable toggles, load order editing, infrastructure status, ephemeral launch, and cleanup from
 the generated journal.
+
+To open the window without Steam and without a console, start the shim with the choice already made:
+`sa-mod-manager-shim.exe --choice manager -- "<game folder>\<game program>"`. A Start-menu shortcut to that
+command can be pinned to the taskbar. Give it the window's application id, `SaModManager.Window`, as its
+`System.AppUserModel.ID`: the open window then shows on the pinned button rather than beside it, and pinning the
+window's own button pins the shortcut instead of the bare program.
 
 The **Content** page shows what the mods of the profile put into the game. "By folder" is the tree of the game's
 folders, each with its number of files and the mods they are from; "By mod" has the mods in their order, each with

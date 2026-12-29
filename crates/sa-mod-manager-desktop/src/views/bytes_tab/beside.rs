@@ -1,0 +1,311 @@
+//! What stands beside the bytes: their values, the named places of a save, what was found, machine code,
+//! the differences to another file, and checksums.
+
+use eframe::egui::{self, Label, RichText, Sense};
+use super::super::super::window::{BytesPanelState, BytesSide, place_of};
+use super::super::cards::card;
+use super::super::chips::choice;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{fact_line, nothing_here, text_field, thousands, told};
+use super::super::search_field::search_field;
+use crate::byte_editing::inspector::readings;
+use crate::byte_editing::source::ByteSource;
+use crate::byte_editing::values::{Endian, hex};
+use crate::machine_code::Width;
+use crate::machine_code::image::Image;
+use crate::machine_code::reading::{LONGEST, instructions, pattern_of};
+use crate::prelude::AppError;
+use crate::theme::{self, colors};
+
+pub(super) const LINE_HEIGHT: f32 = 22.0;
+const NAME_WIDTH: f32 = 110.0;
+const SHOWN_CODE: usize = 24;
+/// Enough for the header of a program with its table of sections.
+const HEADER_BYTES: usize = 4096;
+
+pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
+{
+    let (has_fields, has_compared) = panel.open.as_ref().map_or((false, false), |open| return (!open.fields.is_empty(), open.compared.is_some()));
+    ui.horizontal_wrapped(|ui| {
+        choice(ui, &mut panel.side, BytesSide::Values, "Values", None);
+        if has_fields
+        {
+            choice(ui, &mut panel.side, BytesSide::Fields, "Named places", None);
+        }
+        choice(ui, &mut panel.side, BytesSide::Found, "Found", Some(panel.found.len()).filter(|count| return *count > 0));
+        choice(ui, &mut panel.side, BytesSide::Code, "Code", None);
+        if has_compared
+        {
+            choice(ui, &mut panel.side, BytesSide::Compared, "Differences", None);
+        }
+        choice(ui, &mut panel.side, BytesSide::Template, "Template", None);
+        choice(ui, &mut panel.side, BytesSide::Checksums, "Checksums", None);
+    });
+    ui.add_space(4.0);
+    return card(ui, |ui| {
+        ui.set_min_height(ui.available_height());
+        return match panel.side
+        {
+            BytesSide::Values => values(ui, panel),
+            BytesSide::Fields => {
+                fields(ui, panel);
+                Ok(())
+            }
+            BytesSide::Found => {
+                found(ui, panel);
+                Ok(())
+            }
+            BytesSide::Code => {
+                code(ui, panel);
+                Ok(())
+            }
+            BytesSide::Compared => {
+                compared(ui, panel);
+                Ok(())
+            }
+            BytesSide::Checksums => checksums(ui, panel),
+            BytesSide::Template => super::template_tree::show(ui, panel),
+        };
+    });
+}
+
+/// A line that leads to a place when it is clicked.
+pub(super) fn leading_line(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, hint: &str) -> bool
+{
+    let line = ui.add(Label::new(text).truncate().sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let line = if hint.is_empty() { line } else { line.on_hover_text(hint) };
+    return line.clicked();
+}
+
+pub(super) fn mono(text: String) -> RichText
+{
+    return RichText::new(text).monospace().size(theme::SMALL_SIZE);
+}
+
+/// The bytes at the cursor as every kind of number and text. Each can be typed over.
+fn values(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
+{
+    let marked = panel.marked();
+    let at = marked.start;
+    let length = marked.end.saturating_sub(at);
+    ui.horizontal(|ui| {
+        ui.label(theme::strong(ui, format!("{at:X}"), theme::BODY_SIZE));
+        ui.label(theme::muted(ui, if length > 1 { format!("{length} bytes marked") } else { format!("byte {at}") }));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.checkbox(&mut panel.is_big_endian, "Highest byte first");
+        });
+    });
+    if let Some(field) = panel.field_at(at)
+    {
+        let shown = format!("{} = {}", field.path, field.shown());
+        ui.label(theme::strong(ui, shown, theme::SMALL_SIZE));
+        if !field.description.is_empty()
+        {
+            told(ui, &field.description);
+        }
+    }
+    ui.separator();
+    let endian = if panel.is_big_endian { Endian::Big } else { Endian::Little };
+    let rows = panel.open.as_ref().map(|open| return readings(&open.file.document, at, endian)).unwrap_or_default();
+    let mut written = None;
+    egui::ScrollArea::vertical().id_salt("bytes_values").auto_shrink([false, false]).show(ui, |ui| {
+        for row in rows
+        {
+            ui.horizontal(|ui| {
+                ui.allocate_ui_with_layout(egui::vec2(NAME_WIDTH, LINE_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.set_min_width(NAME_WIDTH);
+                    ui.add(Label::new(theme::muted(ui, row.name)).truncate());
+                });
+                let Some(kind) = row.kind else
+                {
+                    ui.add(Label::new(mono(row.text)).truncate());
+                    return;
+                };
+                if let Some(text) = typed_over(ui, row.name, at, &row.text)
+                {
+                    written = Some((kind, text));
+                }
+            });
+        }
+    });
+    if let Some((kind, text)) = written
+    {
+        let bytes = kind.encode(&text).map_err(AppError::Usage)?;
+        // A value has the place of the one that was there, also while bytes are put in between.
+        let is_inserting = std::mem::replace(&mut panel.is_inserting, false);
+        let done = panel.put(&bytes);
+        panel.is_inserting = is_inserting;
+        panel.go_to(at, 1);
+        return done;
+    }
+    return Ok(());
+}
+
+/// A field with a value that is there. Returns what was typed instead, once Enter is pressed.
+fn typed_over(ui: &mut egui::Ui, name: &str, at: u64, text: &str) -> Option<String>
+{
+    let id = ui.id().with((name, at));
+    let mut typed = ui.data(|data| return data.get_temp::<String>(id)).unwrap_or_else(|| return text.to_string());
+    let field = ui.add(text_field(&mut typed).id(id.with("field")).font(egui::FontId::monospace(theme::SMALL_SIZE)).desired_width(f32::INFINITY));
+    if field.has_focus()
+    {
+        ui.data_mut(|data| data.insert_temp(id, typed));
+        return None;
+    }
+    if !field.lost_focus()
+    {
+        return None;
+    }
+    ui.data_mut(|data| data.remove::<String>(id));
+    let is_meant = ui.input(|input| return input.key_pressed(egui::Key::Enter));
+    return Some(typed).filter(|typed| return is_meant && typed != text);
+}
+
+fn fields(ui: &mut egui::Ui, panel: &mut BytesPanelState)
+{
+    search_field(ui, &mut panel.field_search, ui.available_width() - 8.0, ["Search the named places", "Search"]);
+    let sought = panel.field_search.to_lowercase();
+    let mut goes_to = None;
+    if let Some(open) = &panel.open
+    {
+        let rows: Vec<_> = open.fields.iter().filter(|field| {
+            return sought.is_empty() || field.path.to_lowercase().contains(&sought) || field.description.to_lowercase().contains(&sought);
+        }).collect();
+        let area = egui::ScrollArea::vertical().id_salt("bytes_fields").auto_shrink([false, false]);
+        area.show_rows(ui, LINE_HEIGHT, rows.len(), |ui, shown| {
+            for field in rows.get(shown).unwrap_or_default()
+            {
+                let line = format!("{:06X}  {} = {}", field.offset, field.path, field.shown());
+                if leading_line(ui, mono(line), &field.description)
+                {
+                    goes_to = Some(place_of(field));
+                }
+            }
+        });
+    }
+    if let Some(place) = goes_to
+    {
+        panel.go_to(place.start, place.end.saturating_sub(place.start));
+    }
+}
+
+fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState)
+{
+    if panel.found.is_empty()
+    {
+        nothing_here(ui, "Nothing was found", "Type what to find over the bytes. F3 goes to the next place");
+        return;
+    }
+    ui.label(theme::muted(ui, format!("{} places", thousands(panel.found.len()))));
+    let mut goes_to = None;
+    if let Some(open) = &panel.open
+    {
+        let area = egui::ScrollArea::vertical().id_salt("bytes_found").auto_shrink([false, false]);
+        area.show_rows(ui, LINE_HEIGHT, panel.found.len(), |ui, shown| {
+            for found in panel.found.get(shown).unwrap_or_default()
+            {
+                let bytes = open.file.document.bytes_up_to(found.at, 12);
+                if leading_line(ui, mono(format!("{:08X}  {}", found.at, hex(&bytes))), "")
+                {
+                    goes_to = Some(*found);
+                }
+            }
+        });
+    }
+    if let Some(found) = goes_to
+    {
+        panel.go_to(found.at, u64::try_from(found.length).unwrap_or(1));
+    }
+}
+
+/// The machine code from the cursor on, with the addresses it has in the running program.
+fn code(ui: &mut egui::Ui, panel: &mut BytesPanelState)
+{
+    let at = panel.marked().start;
+    let mut goes_to = None;
+    if let Some(open) = &panel.open
+    {
+        let document = &open.file.document;
+        let image = Image::of(&document.bytes_up_to(0, HEADER_BYTES));
+        let address = image.as_ref().and_then(|image| return image.address_of(at));
+        let width = image.as_ref().map_or(Width::Bits32, |image| return image.width);
+        let rows = instructions(&document.bytes_up_to(at, SHOWN_CODE.saturating_mul(LONGEST)), address.unwrap_or(at), width, SHOWN_CODE);
+        let section = image.as_ref().and_then(|image| return image.section_at(address?)).map(|section| return section.name.clone());
+        let words = match (&image, address)
+        {
+            (Some(_), Some(address)) => format!("{address:X} in the running program, {}", section.unwrap_or_default()),
+            (Some(image), None) => format!("This place is not run. The program begins at {:X}", image.place_of(image.entry).unwrap_or(0)),
+            (None, _) => "Read as machine code of 32 bits".to_string(),
+        };
+        ui.label(theme::muted(ui, words));
+        ui.separator();
+        egui::ScrollArea::vertical().id_salt("bytes_code").auto_shrink([false, false]).show(ui, |ui| {
+            for row in &rows
+            {
+                let target = row.target.and_then(|target| return image.as_ref().map_or(Some(target), |image| return image.place_of(target)));
+                let line = mono(format!("{:08X}  {}", row.at, row.text));
+                let line = if target.is_some() { line.color(colors(ui).accent) } else { line };
+                if leading_line(ui, line, &hex(&row.bytes))
+                {
+                    let own = row.at.checked_sub(address.unwrap_or(at)).and_then(|on| return at.checked_add(on));
+                    goes_to = target.or(own);
+                }
+            }
+            ui.add_space(8.0);
+            if labeled_button(ui, Icon::Copy, "Copy a pattern", Weight::Plain)
+                .on_hover_text("The bytes of these instructions, with ?? for what changes from one version of the program to another")
+                .clicked()
+            {
+                ui.ctx().copy_text(pattern_of(rows.get(..rows.len().min(6)).unwrap_or_default()));
+            }
+        });
+    }
+    if let Some(at) = goes_to
+    {
+        panel.go_to(at, 1);
+    }
+}
+
+fn compared(ui: &mut egui::Ui, panel: &mut BytesPanelState)
+{
+    let mut goes_to = None;
+    if let Some(compared) = panel.open.as_ref().and_then(|open| return open.compared.as_ref())
+    {
+        let count = compared.differences.len();
+        let more = if compared.is_cut { " and more" } else { "" };
+        ui.label(theme::strong(ui, compared.path.file_name().unwrap_or_default().to_string_lossy(), theme::SMALL_SIZE)).on_hover_text(compared.path.display().to_string());
+        ui.label(theme::muted(ui, if count == 0 { "The files are the same".to_string() } else { format!("{}{more} places differ", thousands(count)) }));
+        let area = egui::ScrollArea::vertical().id_salt("bytes_compared").auto_shrink([false, false]);
+        area.show_rows(ui, LINE_HEIGHT, count, |ui, shown| {
+            for difference in compared.differences.get(shown).unwrap_or_default()
+            {
+                let length = difference.first.end.saturating_sub(difference.first.start);
+                let field = panel.field_at(difference.first.start).map(|field| return format!("  {}", field.path)).unwrap_or_default();
+                if leading_line(ui, mono(format!("{:08X}  {length} bytes{field}", difference.first.start)), "")
+                {
+                    goes_to = Some((difference.first.start, length));
+                }
+            }
+        });
+    }
+    if let Some((at, length)) = goes_to
+    {
+        panel.go_to(at, length);
+    }
+}
+
+fn checksums(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
+{
+    told(ui, "Of what is marked, or of the whole file while nothing is");
+    let done = if labeled_button(ui, Icon::Reload, "Compute", Weight::Plain).clicked() { panel.sum_up() } else { Ok(()) };
+    if let Some(open) = &panel.open
+    {
+        egui::ScrollArea::vertical().id_salt("bytes_checksums").auto_shrink([false, false]).show(ui, |ui| {
+            for (kind, text) in &open.checksums
+            {
+                fact_line(ui, kind.id(), text);
+            }
+        });
+    }
+    return done;
+}

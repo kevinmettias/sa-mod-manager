@@ -1,0 +1,269 @@
+//! `memory.toml`: what a running game keeps where, for each version of its program: the values a person
+//! may want to see and change, the scripts that change its code, and what says that the memory of the
+//! game is to be left alone.
+
+#[cfg(test)]
+mod tests;
+
+use crate::package_store::{PackageOutcome, PackageRecord, PackageSet};
+use crate::prelude::*;
+use sa_mod_manager_live_memory::place::{MAIN, Names, Place};
+use sa_mod_manager_live_memory::script;
+use sa_mod_manager_live_memory::space::Space;
+use sa_mod_manager_live_memory::table::{Choice, Entry, Table};
+
+/// The file of a package that says this.
+const MEMORY_FILE: &str = "memory.toml";
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LayoutSchema
+{
+    #[serde(default)]
+    guard: Guard,
+    #[serde(default)]
+    version: Vec<VersionSchema>,
+}
+
+/// What says that a game watches over its memory. While one of these runs, the manager does not
+/// open the memory of the game at all.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields, default)]
+pub struct Guard
+{
+    /// Programs that run beside the game.
+    pub programs: Vec<String>,
+    /// Libraries inside of the game.
+    pub modules: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VersionSchema
+{
+    name: String,
+    /// The place the program was built for. The numbers of an `at` count from there.
+    base: u64,
+    known_by: ConditionSchema,
+    #[serde(default)]
+    value: Vec<ValueSchema>,
+    #[serde(default)]
+    script: Vec<ScriptSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConditionSchema
+{
+    at: PlaceSchema,
+    is: u32,
+}
+
+/// `[0xB6F5F0, 0x540]`, a place of the program as it was built and then the pointers from there, or
+/// the text form of a memory table.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum PlaceSchema
+{
+    Steps(Vec<u64>),
+    Text(String),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ValueSchema
+{
+    id: String,
+    name: String,
+    #[serde(default)]
+    group: String,
+    note: Option<String>,
+    at: PlaceSchema,
+    #[serde(rename = "type")]
+    kind: String,
+    length: Option<usize>,
+    bits: Option<[u32; 2]>,
+    min: Option<f64>,
+    max: Option<f64>,
+    #[serde(default)]
+    hex: bool,
+    #[serde(default)]
+    choices: Vec<Choice>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScriptSchema
+{
+    id: String,
+    name: String,
+    #[serde(default)]
+    group: String,
+    note: Option<String>,
+    text: String,
+}
+
+/// One version of a game's program.
+#[derive(Clone, Debug)]
+pub struct KnownProgram
+{
+    pub name: String,
+    known_at: Place,
+    known_is: u32,
+    pub table: Table,
+}
+
+/// What the packages of a game say about its memory.
+#[derive(Clone, Debug, Default)]
+pub struct MemoryLayout
+{
+    pub guard: Guard,
+    pub versions: Vec<KnownProgram>,
+}
+
+impl PlaceSchema
+{
+    /// The text form, which counts from where the system put the program.
+    fn text(&self, base: u64) -> Result<String, String>
+    {
+        let steps = match self
+        {
+            Self::Text(text) => return Place::parse(text).map(|_| return text.clone()),
+            Self::Steps(steps) => steps,
+        };
+        let (first, then) = steps.split_first().ok_or("an address is empty")?;
+        let offset = first.checked_sub(base).ok_or_else(|| return format!("the address {first:#x} lies before the `base`"))?;
+        let start = format!("{MAIN}+0x{offset:X}");
+        return Ok(then.iter().fold(start, |way, step| return format!("[{way}]+0x{step:X}")));
+    }
+}
+
+impl KnownProgram
+{
+    fn parse(schema: VersionSchema) -> Result<Self, String>
+    {
+        let base = schema.base;
+        let mut entries = Vec::new();
+        for value in schema.value
+        {
+            let at = value.at.text(base).map_err(|why| return format!("`{}`: {why}", value.id))?;
+            entries.push(Entry {
+                id: value.id,
+                name: value.name,
+                group: value.group,
+                note: value.note,
+                at: Some(at),
+                kind: Some(value.kind),
+                length: value.length,
+                bits: value.bits,
+                min: value.min,
+                max: value.max,
+                hex: value.hex,
+                choices: value.choices,
+                script: None,
+            });
+        }
+        for written in schema.script
+        {
+            script::check(&written.text).map_err(|why| return format!("`{}`: {why}", written.id))?;
+            entries.push(Entry {
+                id: written.id,
+                name: written.name,
+                group: written.group,
+                note: written.note,
+                script: Some(written.text),
+                ..Entry::default()
+            });
+        }
+        let mut ids = BTreeSet::new();
+        for entry in &entries
+        {
+            entry.check()?;
+            if !ids.insert(entry.id.as_str())
+            {
+                return Err(format!("`{}` is there twice", entry.id));
+            }
+        }
+        let known_at = schema.known_by.at.text(base).and_then(|text| return Place::parse(&text))?;
+        return Ok(Self { name: schema.name, known_at, known_is: schema.known_by.is, table: Table { entries } });
+    }
+
+    /// Whether the program that runs there is this version.
+    #[must_use]
+    pub fn is_it(&self, space: &dyn Space) -> bool
+    {
+        let mut found = [0; 4];
+        let at = self.known_at.find(space, &Names::new());
+        return at.is_some_and(|at| return space.read(at, &mut found)) && u32::from_le_bytes(found) == self.known_is;
+    }
+}
+
+impl MemoryLayout
+{
+    /// The version that runs there, when the packages know it.
+    #[must_use]
+    pub fn version_of(&self, space: &dyn Space) -> Option<&KnownProgram>
+    {
+        return self.versions.iter().find(|version| return version.is_it(space));
+    }
+}
+
+/// Read a `memory.toml`.
+///
+/// # Errors
+/// When a field, a place, a type or a script in it is wrong.
+pub fn parse_memory_layout(text: &str) -> Result<MemoryLayout, AppError>
+{
+    let refused = |why: String| return AppError::Usage(format!("{MEMORY_FILE}: {why}"));
+    let schema: LayoutSchema = toml::from_str(text).map_err(|err| return refused(err.to_string()))?;
+    let mut versions = Vec::new();
+    for version in schema.version
+    {
+        let name = version.name.clone();
+        versions.push(KnownProgram::parse(version).map_err(|why| return refused(format!("version `{name}`: {why}")))?);
+    }
+    return Ok(MemoryLayout { guard: schema.guard, versions });
+}
+
+/// What the package `package_id` and the ones it builds on say about the memory of their game.
+///
+/// # Errors
+/// When a `memory.toml` of them cannot be read.
+pub fn memory_layout_of(packages: &PackageSet, package_id: &str) -> Result<MemoryLayout, AppError>
+{
+    let mut layout = MemoryLayout::default();
+    let mut waiting = vec![package_id.to_string()];
+    let mut seen = BTreeSet::new();
+    while let Some(id) = waiting.pop()
+    {
+        let record = packages.records().iter().find(|record| return record.id == id);
+        let Some(record) = record.filter(|record| return matches!(record.outcome, PackageOutcome::Loaded(_))) else
+        {
+            continue;
+        };
+        if !seen.insert(id)
+        {
+            continue;
+        }
+        waiting.extend(record.dependency_ids());
+        let Some(own) = read_layout(record)? else
+        {
+            continue;
+        };
+        layout.guard.programs.extend(own.guard.programs);
+        layout.guard.modules.extend(own.guard.modules);
+        layout.versions.extend(own.versions);
+    }
+    return Ok(layout);
+}
+
+fn read_layout(record: &PackageRecord) -> Result<Option<MemoryLayout>, AppError>
+{
+    let path = record.directory.join(MEMORY_FILE);
+    if !path.is_file()
+    {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(&path).map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return parse_memory_layout(&text).map(Some).map_err(|err| return record.file_problem(&err));
+}

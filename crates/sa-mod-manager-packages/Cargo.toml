@@ -20,6 +20,7 @@ toml = "0.8"
 wat = { version = "1", optional = true }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
 sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation" }
+sa-mod-manager-live-memory = { path = "../sa-mod-manager-live-memory" }
 sa-mod-manager-map-drawing = { path = "../sa-mod-manager-map-drawing" }
 sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }
 sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }
@@ -27,5 +28,6 @@ sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }
 [dev-dependencies]
 sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation", features = ["test-support"] }
 sa-mod-manager-gta-v-codec = { path = "../sa-mod-manager-gta-v-codec" }
+sa-mod-manager-live-memory = { path = "../sa-mod-manager-live-memory", features = ["test-support"] }
 sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
 wat = "1"

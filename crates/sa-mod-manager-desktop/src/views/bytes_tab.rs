@@ -1,0 +1,374 @@
+//! The Bytes page: any file as bytes, to look at, search and change, with what a package knows about
+//! the places of a save.
+
+use eframe::egui;
+use std::path::{Path, PathBuf};
+use super::cards::card_frame;
+use super::icons::{Icon, Weight, labeled_button};
+use super::page_parts::{nothing_here, notice, page_head, text_field};
+use super::search_field::search_field;
+use super::super::window::{BytesPanelState, ManagerWindow};
+use crate::prelude::AppError;
+use crate::theme::{self, colors};
+use crate::workspace::byte_tools::{ToolRequest, found_tools, open_in_tool};
+
+mod beside;
+mod hex_view;
+mod template_tree;
+mod typing;
+
+/// The list beside the bytes, as wide as its longest usual line.
+/// The panel beside the bytes has at least this, where the window is wide enough.
+const BESIDE_WIDTH: f32 = 400.0;
+const BETWEEN: f32 = 12.0;
+const SEARCH_WIDTH: f32 = 220.0;
+const PLACE_WIDTH: f32 = 110.0;
+
+/// The kinds that can be searched for, and the words for them.
+const SEARCHED: [(&str, &str); 9] = [
+    ("hex", "Bytes"), ("text", "Text"), ("utf16", "Wide text"), ("i32", "Whole number"), ("i16", "Short number"), ("u8", "One byte"),
+    ("f32", "Real number"), ("f64", "Long real number"), ("regex", "Expression"),
+];
+
+/// What the head of the page was asked for. It is done after the page is drawn.
+enum Wish
+{
+    Open,
+    Write,
+    KeepInProfile,
+    WriteCopy,
+    TakeBack,
+    Compare,
+    InTool(String),
+    Close,
+}
+
+impl ManagerWindow
+{
+    pub(crate) fn bytes_panel(&mut self, ui: &mut egui::Ui)
+    {
+        let mut wish = None;
+        self.bytes_head(ui, &mut wish);
+        self.unwritten_question(ui);
+        if self.bytes.open.is_none()
+        {
+            ui.add_space(40.0);
+            nothing_here(ui, "No file is open", "Open any file: a save, a program, a mod's data. Nothing is changed before you write it");
+            if ui.vertical_centered(|ui| return labeled_button(ui, Icon::Folder, "Open a file…", Weight::Main).clicked()).inner
+            {
+                wish = Some(Wish::Open);
+            }
+        }
+        else
+        {
+            self.bytes_tools(ui);
+            ui.add_space(6.0);
+            let (whole, height) = (ui.available_width(), ui.available_height());
+            // The lines need no more than their width; what is beside them can use the rest.
+            let most = (whole - BESIDE_WIDTH.min(whole * 0.45) - BETWEEN).max(0.0);
+            let width = self::hex_view::whole_width(ui, &self.bytes).min(most);
+            let column = egui::Layout::top_down(egui::Align::Min);
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = BETWEEN;
+                let bytes = ui.allocate_ui_with_layout(egui::vec2(width, height), column, |ui| {
+                    return card_frame(ui).show(ui, |ui| return self::hex_view::show(ui, &mut self.bytes)).inner;
+                });
+                if let Err(problem) = bytes.inner
+                {
+                    self.record_error(problem);
+                }
+                let rest = egui::vec2(ui.available_width(), height);
+                let answer = ui.allocate_ui_with_layout(rest, column, |ui| return self::beside::show(ui, &mut self.bytes)).inner;
+                if let Err(problem) = answer
+                {
+                    self.record_error(problem);
+                }
+            });
+        }
+        if let Some(wish) = wish
+        {
+            self.do_with_bytes(wish);
+        }
+    }
+
+    fn bytes_head(&mut self, ui: &mut egui::Ui, wish: &mut Option<Wish>)
+    {
+        let open = self.bytes.open.as_ref();
+        let told = open.map_or_else(
+            || return "Look into any file, and change it byte by byte".to_string(),
+            |open| {
+                use crate::byte_editing::source::ByteSource;
+                return format!("{}  \u{b7}  {} bytes", open.file.path().display(), open.file.document.end());
+            },
+        );
+        let is_open = open.is_some();
+        let has_unwritten = self.bytes.has_unwritten();
+        let root = self.game_root();
+        let is_of_game = open.is_some_and(|open| return open.file.path().starts_with(&root));
+        page_head(ui, "Bytes", &told, |ui| {
+            if is_open && labeled_button(ui, Icon::Close, "Close", Weight::Plain).clicked()
+            {
+                *wish = Some(Wish::Close);
+            }
+            if labeled_button(ui, Icon::Folder, "Open…", Weight::Plain).clicked()
+            {
+                *wish = Some(Wish::Open);
+            }
+            if !is_open
+            {
+                return;
+            }
+            ui.menu_button("More", |ui| {
+                if ui.button("Write to a new file…").clicked()
+                {
+                    *wish = Some(Wish::WriteCopy);
+                    ui.close_menu();
+                }
+                if ui.button("Compare with another file…").clicked()
+                {
+                    *wish = Some(Wish::Compare);
+                    ui.close_menu();
+                }
+                if ui.button("Take the last written edit back").on_hover_text("Puts the file back to what it was before it was last written from here").clicked()
+                {
+                    *wish = Some(Wish::TakeBack);
+                    ui.close_menu();
+                }
+                ui.separator();
+                for found in found_tools().unwrap_or_default().into_iter().filter(|found| return found.program.is_some() && !found.tool.file.is_empty())
+                {
+                    if ui.button(format!("Open in {}", found.tool.name)).clicked()
+                    {
+                        *wish = Some(Wish::InTool(found.tool.id));
+                        ui.close_menu();
+                    }
+                }
+            });
+            ui.add_enabled_ui(has_unwritten && is_of_game, |ui| {
+                let hint = "Leaves the file as it is and keeps the changes in the active profile: they are there whenever you play it, and gone with another profile";
+                if labeled_button(ui, Icon::Pin, "Keep in the profile", Weight::Plain).on_hover_text(hint).on_disabled_hover_text(hint).clicked()
+                {
+                    *wish = Some(Wish::KeepInProfile);
+                }
+            });
+            ui.add_enabled_ui(has_unwritten, |ui| {
+                if labeled_button(ui, Icon::Check, "Write", Weight::Main).on_hover_text("Write the changes into the file. The file from before is kept").clicked()
+                {
+                    *wish = Some(Wish::Write);
+                }
+            });
+        });
+    }
+
+    /// The line over the bytes: undo, how it is typed, going to a place, and the search.
+    fn bytes_tools(&mut self, ui: &mut egui::Ui)
+    {
+        let mut problem: Option<AppError> = None;
+        let bytes = &mut self.bytes;
+        ui.horizontal_wrapped(|ui| {
+            let (undo, redo) = bytes.open.as_ref().map_or((None, None), |open| {
+                let document = &open.file.document;
+                return (document.undo_labels().next().map(str::to_string), document.redo_labels().next().map(str::to_string));
+            });
+            for (icon, name, step, act) in [
+                (Icon::Undo, "Undo", undo, BytesPanelState::undo as fn(&mut BytesPanelState)),
+                (Icon::Redo, "Redo", redo, BytesPanelState::redo),
+            ]
+            {
+                let hint = step.as_ref().map(|step| return format!("{name}: {step}")).unwrap_or_else(|| return name.to_string());
+                let button = ui.add_enabled_ui(step.is_some(), |ui| return labeled_button(ui, icon, name, Weight::Plain).on_hover_text(hint)).inner;
+                if button.clicked()
+                {
+                    act(bytes);
+                }
+            }
+            ui.checkbox(&mut bytes.is_inserting, "Put in between").on_hover_text("Typing puts bytes in between and Delete takes them out. Without this, typing writes over what is there and the file keeps its size");
+            ui.separator();
+            let place = ui.add(text_field(&mut bytes.goto).desired_width(PLACE_WIDTH).hint_text("Go to, in hex")).on_hover_text("1F0, or +20 and -20 from here. 0n100 is a decimal place");
+            if place.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter))
+            {
+                problem = bytes.go_where_asked().err();
+            }
+            ui.separator();
+            let kind = SEARCHED.iter().find(|(id, _)| return *id == bytes.search_kind).map_or("Bytes", |(_, words)| return *words);
+            egui::ComboBox::from_id_salt("bytes_search_kind").selected_text(kind).show_ui(ui, |ui| {
+                for (id, words) in SEARCHED
+                {
+                    ui.selectable_value(&mut bytes.search_kind, id.to_string(), words);
+                }
+            });
+            let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, ["Find in the file", "Bytes in hex with ?? for any, a text, a number, or two numbers with .. between them"]);
+            if std::mem::take(&mut bytes.wants_search)
+            {
+                field.request_focus();
+            }
+            let is_asked = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+            if (is_asked || labeled_button(ui, Icon::Search, "Find", Weight::Plain).clicked()) && !bytes.search.is_empty()
+            {
+                problem = bytes.find().err();
+            }
+        });
+        if let Some(problem) = problem
+        {
+            self.record_error(problem);
+        }
+    }
+
+    /// Something is not written and another file is wanted, or none: ask what becomes of it.
+    fn unwritten_question(&mut self, ui: &mut egui::Ui)
+    {
+        let Some(next) = self.bytes.waits_with.clone() else
+        {
+            return;
+        };
+        notice(ui, Icon::Warning, colors(ui).warning, "The changes to this file are not written");
+        ui.horizontal(|ui| {
+            let mut is_settled = false;
+            if labeled_button(ui, Icon::Check, "Write them", Weight::Main).clicked()
+            {
+                is_settled = self.write_bytes();
+            }
+            if labeled_button(ui, Icon::Remove, "Let them go", Weight::Plain).clicked()
+            {
+                is_settled = true;
+            }
+            if labeled_button(ui, Icon::Close, "Stay here", Weight::Plain).clicked()
+            {
+                self.bytes.waits_with = None;
+            }
+            if is_settled
+            {
+                self.go_on_with(next.as_deref());
+            }
+        });
+        ui.add_space(6.0);
+    }
+
+    fn go_on_with(&mut self, next: Option<&Path>)
+    {
+        self.bytes.waits_with = None;
+        match next
+        {
+            Some(path) => {
+                let opened = self.bytes.open(path);
+                self.tell_bytes(opened.map(|()| return format!("opened {}", path.display())));
+            }
+            None => self.bytes.close(),
+        }
+    }
+
+    fn tell_bytes(&mut self, done: Result<String, AppError>)
+    {
+        match done
+        {
+            Ok(words) => {
+                self.last_error = None;
+                self.status = words;
+            }
+            Err(problem) => self.record_error(problem),
+        }
+    }
+
+    /// Open a file on this page, from wherever in the window it is asked for.
+    pub(crate) fn show_bytes_of(&mut self, path: &Path)
+    {
+        self.tab = super::super::state::UiTab::Bytes;
+        self.open_or_ask(Some(path.to_path_buf()));
+    }
+
+    fn open_or_ask(&mut self, next: Option<PathBuf>)
+    {
+        if self.bytes.has_unwritten()
+        {
+            self.bytes.waits_with = Some(next);
+            return;
+        }
+        self.go_on_with(next.as_deref());
+    }
+
+    fn write_bytes(&mut self) -> bool
+    {
+        let written = self.bytes.write();
+        let is_written = written.is_ok();
+        self.tell_bytes(written.map(|written| {
+            return written.map_or_else(|| return "nothing to write".to_string(), |written| return format!("written; the file from before is {}", written.backup));
+        }));
+        return is_written;
+    }
+
+    fn do_with_bytes(&mut self, wish: Wish)
+    {
+        let asked = |title: &str| return rfd::FileDialog::new().set_title(title);
+        match wish
+        {
+            Wish::Open => {
+                let mut dialog = asked("Open a file as bytes");
+                let beside = self.bytes.open.as_ref().and_then(|open| return open.file.path().parent().map(Path::to_path_buf));
+                dialog = dialog.set_directory(beside.unwrap_or_else(|| return self.game_root()));
+                if let Some(path) = dialog.pick_file()
+                {
+                    self.open_or_ask(Some(path));
+                }
+            }
+            Wish::Close => self.open_or_ask(None),
+            Wish::Write => drop(self.write_bytes()),
+            Wish::KeepInProfile => {
+                let root = self.game_root();
+                let kept = self.bytes.keep_in_profile(&root);
+                self.tell_bytes(kept.map(|kept| {
+                    let told = kept.map(|kept| return format!("{} edits of {} are kept in the profile {}", kept.count, kept.target, kept.profile));
+                    return told.unwrap_or_default();
+                }));
+            }
+            Wish::WriteCopy => {
+                if let Some(path) = asked("Write to a new file").save_file()
+                    && let Some(open) = &self.bytes.open
+                {
+                    let done = open.file.write_copy(&path);
+                    self.tell_bytes(done.map(|()| return format!("written to {}", path.display())));
+                }
+            }
+            Wish::Compare => {
+                if let Some(path) = asked("Compare with").pick_file()
+                {
+                    let done = self.bytes.compare_with(&path);
+                    self.tell_bytes(done.map(|()| return format!("compared with {}", path.display())));
+                }
+            }
+            Wish::TakeBack => {
+                let done = self.bytes.take_back();
+                self.tell_bytes(done.map(|what| return format!("taken back: {what}")));
+            }
+            Wish::InTool(tool) => {
+                let marked = self.bytes.marked();
+                let done = self.bytes.open.as_ref().map(|open| {
+                    let fields = open.file.save_fields();
+                    return open_in_tool(&ToolRequest {
+                        tool: Some(&tool),
+                        file: Some(open.file.path()),
+                        place: Some(marked.start),
+                        length: Some(marked.end.saturating_sub(marked.start)).filter(|length| return *length > 1),
+                        fields: fields.as_ref(),
+                        table: None,
+                    });
+                });
+                if let Some(done) = done
+                {
+                    self.tell_bytes(done.map(|started| return started.left_to_do.unwrap_or_else(|| return format!("opened in {}", started.name))));
+                }
+            }
+        }
+    }
+}
+
+/// The colour of one byte: what is changed stands out, and nothing steps back.
+fn ink_of(ui: &egui::Ui, byte: u8, is_changed: bool) -> egui::Color32
+{
+    let colors = colors(ui);
+    return match (is_changed, byte)
+    {
+        (true, _) => theme::ink(ui, colors.warning),
+        (false, 0) => colors.faint,
+        (false, _) => colors.text,
+    };
+}

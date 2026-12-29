@@ -125,6 +125,8 @@ fn about(tab: UiTab) -> &'static str
         UiTab::Map => "Where everything is, and routes through it",
         UiTab::Steam => "Play time, achievements, and what Steam keeps about the game",
         UiTab::Game => "Every game on this computer, and the folders of the open one",
+        UiTab::Bytes => "Any file as bytes, to look at, search and change",
+        UiTab::Memory => "The values of the running game, to look at, hold and change",
     };
 }
 

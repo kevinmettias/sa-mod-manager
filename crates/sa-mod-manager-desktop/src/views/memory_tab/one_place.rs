@@ -1,0 +1,131 @@
+//! What is known about one place: the instructions that use it, what is around it, the code there, and
+//! the ways to it that hold after the game is started anew.
+
+use eframe::egui::{self, Label, RichText, Sense};
+use super::super::chips::choice;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{text_field, thousands, titled_card, told};
+use super::super::super::window::{EntryDraft, MemoryPanelState, PlaceAnswer, PlaceSide};
+use crate::theme::{self, colors};
+
+const LIST_HEIGHT: f32 = 340.0;
+const LINE_HEIGHT: f32 = 22.0;
+
+pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: bool, can_change: bool)
+{
+    titled_card(ui, Icon::Locate, "One place", |ui| {
+        ui.add(text_field(&mut panel.place).hint_text("game.exe+7CE50, or an address").desired_width(f32::INFINITY));
+        let before = panel.place_side;
+        ui.horizontal_wrapped(|ui| {
+            for (side, words) in [
+                (PlaceSide::Writers, "What writes it"), (PlaceSide::Readers, "What uses it"), (PlaceSide::Around, "What is around it"),
+                (PlaceSide::Code, "Code"), (PlaceSide::Ways, "Ways to it"),
+            ]
+            {
+                choice(ui, &mut panel.place_side, side, words, None);
+            }
+        });
+        if panel.place_side != before
+        {
+            panel.answer = None;
+        }
+        let is_watch = matches!(panel.place_side, PlaceSide::Writers | PlaceSide::Readers);
+        told(ui, match panel.place_side
+        {
+            PlaceSide::Writers | PlaceSide::Readers => "The game is watched for up to a minute: go back to it and let the value change",
+            PlaceSide::Around => "The bytes from there on, read as what they most likely are",
+            PlaceSide::Code => "The machine code around it",
+            PlaceSide::Ways => "Chains of pointers that begin at a fixed place of the program. Look again after the game was started anew: only the ones that still lead there are kept",
+        });
+        if let Some(job) = &panel.asking
+        {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(theme::muted(ui, if is_watch { "Watching the game" } else { "Looking" }));
+            });
+            if labeled_button(ui, Icon::Close, "Stop", Weight::Plain).clicked()
+            {
+                job.stop();
+            }
+            return;
+        }
+        let is_possible = if is_watch { can_change } else { is_open } && !panel.place.trim().is_empty();
+        ui.add_enabled_ui(is_possible, |ui| {
+            ui.horizontal(|ui| {
+                if labeled_button(ui, Icon::Eye, if is_watch { "Watch" } else { "Look" }, Weight::Plain).clicked()
+                {
+                    panel.ask_about_place(ui.ctx(), false);
+                }
+                if panel.place_side == PlaceSide::Ways && labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).clicked()
+                {
+                    panel.ask_about_place(ui.ctx(), true);
+                }
+            });
+        });
+        answer(ui, panel);
+    });
+}
+
+fn mono(text: String) -> RichText
+{
+    return RichText::new(text).monospace().size(theme::SMALL_SIZE);
+}
+
+fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
+{
+    let mut goes_to: Option<String> = None;
+    let mut draft = None;
+    let area = egui::ScrollArea::vertical().id_salt("memory_place").max_height(LIST_HEIGHT).auto_shrink([false, true]);
+    match &panel.answer
+    {
+        None => {}
+        Some(PlaceAnswer::Hits(hits)) if hits.is_empty() => told(ui, "Nothing used it in this time"),
+        Some(PlaceAnswer::Hits(hits)) => {
+            area.show(ui, |ui| {
+                for hit in hits
+                {
+                    let registers: Vec<String> = hit.registers.iter().map(|(name, value)| return format!("{name} = {value:X}")).collect();
+                    let line = mono(format!("{:>6}×  {}  {}", hit.count, hit.place, hit.text));
+                    if ui.add(Label::new(line).truncate().sense(Sense::click())).on_hover_text(registers.join("\n")).clicked()
+                    {
+                        goes_to = Some(hit.place.clone());
+                    }
+                }
+            });
+        }
+        Some(PlaceAnswer::Lines(lines)) => {
+            area.show_rows(ui, LINE_HEIGHT, lines.len(), |ui, rows| {
+                for line in lines.get(rows).unwrap_or_default()
+                {
+                    let text = mono(line.text.clone());
+                    let text = if line.leads_to.is_some() { text.color(colors(ui).accent) } else { text };
+                    let shown = ui.add(Label::new(text).truncate().sense(Sense::click())).on_hover_text(&line.hint);
+                    if let Some(to) = line.leads_to.filter(|_| return shown.clicked())
+                    {
+                        goes_to = Some(format!("{to:X}"));
+                    }
+                }
+            });
+        }
+        Some(PlaceAnswer::Ways(ways)) => {
+            ui.label(theme::strong(ui, format!("{} ways", thousands(ways.len())), theme::SMALL_SIZE));
+            area.show_rows(ui, LINE_HEIGHT, ways.len(), |ui, rows| {
+                for way in ways.get(rows).unwrap_or_default()
+                {
+                    if ui.add(Label::new(mono(way.clone())).truncate().sense(Sense::click())).on_hover_text("Add it to the table").clicked()
+                    {
+                        draft = Some(EntryDraft { at: way.clone(), kind: panel.search_kind.clone(), ..EntryDraft::default() });
+                    }
+                }
+            });
+        }
+    }
+    if let Some(place) = goes_to
+    {
+        panel.place = place;
+    }
+    if draft.is_some()
+    {
+        panel.draft = draft;
+    }
+}

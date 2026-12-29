@@ -196,6 +196,7 @@ fn a_later_set_key_replaces_a_key_an_earlier_one_inserted()
         key: None,
         value: None,
         section: None,
+        place: None,
     };
     for mix in SAMPLE_SET_KEY_MIXES
     {
@@ -234,6 +235,7 @@ fn a_utf8_byte_order_mark_does_not_hide_the_first_section_or_key()
         key: None,
         value: None,
         section: None,
+        place: None,
     };
     let sequential = apply_line_patches(text, &[set, append]);
     assert_eq!(
@@ -355,6 +357,7 @@ fn a_large_preset_mix_is_indexed_not_quadratic()
             key: Some(format!("Key{index}")),
             value: Some(format!("overlay{index}")),
             section: Some("SECTION".to_string()),
+            place: None,
         })
         .collect();
     let started = std::time::Instant::now();
@@ -384,6 +387,7 @@ fn patch_document(
         key: None,
         value: None,
         section: None,
+        place: None,
     };
 }
 
@@ -401,5 +405,6 @@ fn key_patch(
         key: Some(key.to_string()),
         value: value.map(str::to_string),
         section: section.map(str::to_string),
+        place: None,
     };
 }

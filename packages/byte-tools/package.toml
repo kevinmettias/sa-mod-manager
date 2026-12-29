@@ -1,0 +1,6 @@
+id = "byte-tools"
+version = "0.1.0"
+contract = "1.3"
+adapter = "byte-tools"
+capabilities = ["byte-tools"]
+depends = []

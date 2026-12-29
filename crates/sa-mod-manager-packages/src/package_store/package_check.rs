@@ -283,8 +283,8 @@ fn manifest_problems(table: &toml::Table) -> Vec<String>
 }
 
 /// Read one capability file the way the host does, for its error alone. The
-/// loader leaves `save-layout`, `progress`, `story` and `world-map` until a save or a map
-/// is opened, where a mistake in them shows only then.
+/// loader leaves `save-layout`, `progress`, `story`, `world-map`, `memory` and `byte-tools` until a save, a
+/// map or the memory of a game is opened, where a mistake in them shows only then.
 fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<(), String>
 {
     // dispatch-table: allow: the fixed capability vocabulary of the package contract, one reader each
@@ -324,6 +324,8 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "save-editor" => crate::save_sheet::parse_save_sheet(&read_text(path)?)
             .map(drop)
             .map_err(|err| return err.to_string()),
+        "memory" => crate::memory_layout::parse_memory_layout(&read_text(path)?).map(drop).map_err(|err| return err.to_string()),
+        "byte-tools" => crate::byte_tools::parse_byte_tools(&read_text(path)?).map(drop).map_err(|err| return err.to_string()),
         "world-map" => read_world_map(directory, path),
         // Its item lists can come from a codec that needs the game folder.
         "progress" => super::parse_toml_table(path).map(drop),

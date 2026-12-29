@@ -69,6 +69,9 @@ mod storefront;
 mod archive_entries;
 mod dev_links;
 mod mod_option;
+mod given;
+mod hex;
+mod memory;
 
 use self::global_options::CONFIG_FLAG;
 use self::global_options::SEVEN_ZIP_FLAG;
@@ -116,6 +119,8 @@ use self::install_options::INCLUDE_FLAG;
 use self::install_options::EXCLUDE_FLAG;
 use self::install_options::options_from_cli_arguments;
 use self::scan::handle_scan_command;
+use self::hex::handle_hex_command;
+use self::memory::handle_memory_command;
 use self::scan::default_mod_roots;
 use self::desktop_window::handle_ui_command;
 use self::install::handle_analyze_command;

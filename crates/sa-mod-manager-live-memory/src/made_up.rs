@@ -5,7 +5,7 @@ use crate::space::{Module, Region, Space};
 use sa_mod_manager_machine_code::Width;
 use std::sync::Mutex;
 
-pub(crate) struct MadeUp
+pub struct MadeUp
 {
     width: Width,
     modules: Vec<Module>,
@@ -18,19 +18,19 @@ const FREE: u64 = 0x0900_0000;
 impl MadeUp
 {
     /// `game.exe` at 0x400000 with 0x1000 bytes, and a heap of 0x4000 at 0x1000000.
-    pub(crate) fn game(width: Width) -> Self
+    pub fn game(width: Width) -> Self
     {
         let module = Module { name: "game.exe".to_string(), path: "C:/game/game.exe".to_string(), base: 0x40_0000, size: 0x1000 };
         let stretches = vec![(0x40_0000, vec![0; 0x1000]), (0x100_0000, vec![0; 0x4000])];
         return Self { width, modules: vec![module], stretches: Mutex::new(stretches) };
     }
 
-    pub(crate) fn put(&self, at: u64, bytes: &[u8])
+    pub fn put(&self, at: u64, bytes: &[u8])
     {
         self.write(at, bytes).expect("memory is there");
     }
 
-    pub(crate) fn stretch_count(&self) -> usize
+    pub fn stretch_count(&self) -> usize
     {
         return self.stretches.lock().expect("not poisoned").len();
     }

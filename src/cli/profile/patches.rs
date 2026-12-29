@@ -1,6 +1,6 @@
 //! `profile-patch|patches|export-patches|import-patches|unpatch`: a profile's recorded file patches.
 
-use super::{AppError, default_game_root_path, GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, PathBuf, safe_name, add_profile_patch, AddProfilePatch, export_profile_patches, import_profile_patches, PatchMerge, read_active_profile, preview_profile_patch, list_profile_patches, PatchPreview, LineAt, clear_profile_patches};
+use super::{AppError, default_game_root_path, GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, PathBuf, safe_name, add_profile_patch, add_profile_patch_operations, AddProfilePatch, export_profile_patches, import_profile_patches, PatchMerge, read_active_profile, preview_profile_patch, list_profile_patches, PatchPreview, LineAt, clear_profile_patches};
 
 pub(in crate::cli) fn handle_profile_patch_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -13,6 +13,8 @@ pub(in crate::cli) fn handle_profile_patch_command(arguments: Vec<String>) -> Re
     let mut key: Option<String> = None;
     let mut value_text: Option<String> = None;
     let mut section: Option<String> = None;
+    let mut with: Option<String> = None;
+    let mut place: Option<String> = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -30,6 +32,8 @@ pub(in crate::cli) fn handle_profile_patch_command(arguments: Vec<String>) -> Re
             "--key" => key = iter.next(),
             "--value" => value_text = iter.next(),
             "--section" => section = iter.next(),
+            "--with" => with = iter.next(),
+            "--at" => place = iter.next(),
             other if other.starts_with('-') => {
                 return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
@@ -55,9 +59,24 @@ pub(in crate::cli) fn handle_profile_patch_command(arguments: Vec<String>) -> Re
     let target = target.ok_or_else(|| usage_error("profile-patch needs a target path"))?;
     let operation = operation.ok_or_else(|| {
         usage_error(
-            "profile-patch needs --op replace-line|remove-line|insert-after|append-line|set-key|remove-key",
+            "profile-patch needs --op replace-line|remove-line|insert-after|append-line|set-key|remove-key|replace-bytes",
         )
     })?;
+    if operation == "replace-bytes"
+    {
+        let mut edit = serde_json::json!({ "op": operation, "match": match_text, "with": with });
+        if let (Some(place), Some(fields)) = (place, edit.as_object_mut())
+        {
+            fields.insert("at".to_string(), place.into());
+        }
+        let target = add_profile_patch_operations(&game_root, &profile, &target, vec![edit])?;
+        println!("patched `{target}` in profile `{profile}`");
+        return Ok(());
+    }
+    if with.is_some() || place.is_some()
+    {
+        return Err(usage_error("--with and --at go with --op replace-bytes"));
+    }
     return add_profile_patch(AddProfilePatch {
         game_root: &game_root,
         profile_name: &profile,
@@ -281,9 +300,13 @@ pub(in crate::cli) fn print_patch_preview(report: &PatchPreview)
     {
         println!("  unmatched: {unmatched}");
     }
+    for edit in &report.bytes
+    {
+        println!("  {:08X}  {} -> {}", edit.at, edit.before, edit.after);
+    }
     print_preview_lines("would add or change", &report.added, '+');
     print_preview_lines("would remove", &report.removed, '-');
-    if report.added.is_empty() && report.removed.is_empty()
+    if report.added.is_empty() && report.removed.is_empty() && report.bytes.is_empty()
     {
         println!("the patches would not change the file");
     }
@@ -350,6 +373,7 @@ pub(in crate::cli) fn print_patch_operation(operation: &serde_json::Value)
         .unwrap_or("");
     let line = operation
         .get("line")
+        .or_else(|| return operation.get("with"))
         .and_then(serde_json::Value::as_str)
         .unwrap_or("");
     if line.is_empty()

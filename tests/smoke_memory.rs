@@ -1,0 +1,233 @@
+//! Smoke tests for `memory`: a program that plays the game runs in a made-up game folder, and the real
+//! manager finds a value in it, changes and holds it, keeps it in a table and leaves it alone when it must.
+
+#![cfg(windows)]
+
+mod harness;
+
+use harness::*;
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicI32, Ordering};
+
+const PLAYS_THE_GAME: &str = "SAMM_PLAYS_THE_GAME";
+static GOLD: AtomicI32 = AtomicI32::new(0);
+
+/// Not a test of its own: the game. It prints where its gold is, sets it to every number it is told and
+/// answers with what it has, until its input ends. Told to nap, it answers with how long that seemed to it.
+#[test]
+fn plays_the_game()
+{
+    if std::env::var_os(PLAYS_THE_GAME).is_none()
+    {
+        return;
+    }
+    GOLD.store(FIRST_GOLD, Ordering::SeqCst);
+    println!("gold {:x}", (&raw const GOLD).addr());
+    for line in std::io::stdin().lines().map_while(Result::ok)
+    {
+        if line.trim() == NAP
+        {
+            let begun = std::time::Instant::now();
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            println!("has {}", begun.elapsed().as_millis());
+            continue;
+        }
+        if let Ok(gold) = line.trim().parse()
+        {
+            GOLD.store(gold, Ordering::SeqCst);
+        }
+        println!("has {}", GOLD.load(Ordering::SeqCst));
+    }
+}
+
+const NAP: &str = "nap";
+
+/// A number that little else in the program has.
+const FIRST_GOLD: i32 = 73_519_287;
+
+struct Game
+{
+    root: PathBuf,
+    child: Child,
+    input: Option<ChildStdin>,
+    lines: std::io::Lines<BufReader<std::process::ChildStdout>>,
+    gold: String,
+}
+
+impl Game
+{
+    fn begin(name: &str) -> Self
+    {
+        let root = temp_root(name);
+        let program = root.join("gta_sa.exe");
+        fs::copy(std::env::current_exe().expect("this program"), &program).expect("the game");
+        let mut child = Command::new(&program)
+            .args(["--exact", "plays_the_game", "--nocapture"])
+            .env(PLAYS_THE_GAME, "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("the game begins");
+        let input = child.stdin.take();
+        let mut lines = BufReader::new(child.stdout.take().expect("its words")).lines();
+        let gold = lines.by_ref().map_while(Result::ok).find_map(|line| return line.split_once("gold ").map(|(_, at)| return at.trim().to_string()));
+        return Self { root, child, input, lines, gold: gold.expect("where its gold is") };
+    }
+
+    /// Tell the game a number, or nothing. Returns the gold it has.
+    fn tell(&mut self, words: &str) -> i32
+    {
+        writeln!(self.input.as_mut().expect("it listens"), "{words}").expect("told");
+        let answer = self.lines.by_ref().map_while(Result::ok).find_map(|line| return line.split_once("has ").map(|(_, gold)| return gold.trim().to_string()));
+        return answer.and_then(|gold| return gold.parse().ok()).expect("it answers");
+    }
+
+    fn out(&self, args: &[&str]) -> String
+    {
+        return told(&self.root, args);
+    }
+
+    fn json(&self, args: &[&str]) -> serde_json::Value
+    {
+        let args: Vec<&str> = args.iter().copied().chain(["--json"]).collect();
+        return serde_json::from_str(&self.out(&args)).expect("a JSON document");
+    }
+}
+
+impl Drop for Game
+{
+    fn drop(&mut self)
+    {
+        drop(self.input.take());
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// The command, for the game in this folder.
+fn of_game<'a>(root: &'a Path, args: &[&'a str]) -> Vec<&'a str>
+{
+    return args.iter().copied().chain(["--game", root.to_str().expect("a plain path")]).collect();
+}
+
+fn told(root: &Path, args: &[&str]) -> String
+{
+    return String::from_utf8_lossy(&run(root, &of_game(root, args)).stdout).into_owned();
+}
+
+fn refusal(root: &Path, args: &[&str]) -> String
+{
+    return String::from_utf8_lossy(&run_failing(root, &of_game(root, args)).stderr).into_owned();
+}
+
+/// The speed is changed by one run of the manager and changed again by the next.
+#[test]
+fn the_game_goes_as_fast_as_it_is_told()
+{
+    let mut game = Game::begin("memory-speed");
+    // The shortest of a few, as the computer may have other things to do.
+    let nap = |game: &mut Game| return (0..4).map(|_| return game.tell(NAP)).min().expect("it napped");
+    assert_eq!(game.json(&["memory", "speed"])["speed"], 1.0);
+    let usual = nap(&mut game);
+    assert!((99..500).contains(&usual), "{usual}");
+    assert_eq!(game.json(&["memory", "speed", "10"])["speed"], 10.0);
+    let fast = nap(&mut game);
+    assert!((990..5000).contains(&fast), "{fast}");
+    assert_eq!(game.json(&["memory", "speed", "0.25"])["speed"], 0.25);
+    let slow = nap(&mut game);
+    assert!((24..99).contains(&slow), "{slow}");
+    assert!(refusal(&game.root, &["memory", "speed", "1000"]).contains("between"));
+    assert_eq!(game.json(&["memory", "speed", "1x"])["speed"], 1.0);
+    assert_eq!(game.tell("12"), 12, "it goes on as before");
+}
+
+#[test]
+fn a_value_is_found_by_searching_twice_and_kept_in_the_table()
+{
+    let mut game = Game::begin("memory-search");
+    assert_eq!(game.json(&["memory", "programs"])["programs"].as_array().map(Vec::len), Some(1));
+    let first = game.json(&["memory", "scan", &FIRST_GOLD.to_string(), "--limit", "1000"]);
+    assert!(first["count"].as_u64().is_some_and(|count| return count >= 1), "{first}");
+    assert_eq!(game.tell("5021"), 5021);
+    let second = game.json(&["memory", "next", "5021"]);
+    let gold = u64::from_str_radix(&game.gold, 16).expect("a place");
+    assert_eq!((second["count"].as_u64(), second["places"][0]["at"].as_u64()), (Some(1), Some(gold)), "{second}");
+    let place = second["places"][0]["place"].as_str().expect("a place").to_string();
+    assert!(place.starts_with("main+"), "it is counted from the program: {place}");
+
+    game.out(&["memory", "add", &place, "--name", "Gold", "--type", "i32", "--max", "9999"]);
+    assert_eq!(game.json(&["memory", "get", "gold"])["value"], "5021");
+    game.out(&["memory", "set", "gold", "777"]);
+    assert_eq!(game.tell(""), 777);
+    assert!(refusal(&game.root, &["memory", "set", "gold", "10000"]).contains("9999"));
+
+    let held = std::thread::scope(|scope| {
+        let root = &game.root;
+        let holding = scope.spawn(move || return told(root, &["memory", "hold", "gold=900", "--for", "2"]));
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        writeln!(game.input.as_mut().expect("it listens"), "5").expect("told");
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        writeln!(game.input.as_mut().expect("it listens")).expect("told");
+        return holding.join().expect("held");
+    });
+    assert!(held.contains("held: gold at 900"), "{held}");
+    let answers: Vec<String> = game.lines.by_ref().map_while(Result::ok).filter(|line| return line.contains("has ")).take(2).collect();
+    assert!(answers[1].contains("has 900"), "{answers:?}");
+}
+
+#[test]
+fn a_script_is_switched_on_by_one_command_and_off_by_another()
+{
+    let mut game = Game::begin("memory-script");
+    let script = game.root.join("gold.txt");
+    fs::write(&script, format!("[ENABLE]\n{0}:\ndd #4444\n[DISABLE]\n{0}:\ndd #1111\n", game.gold)).expect("the script");
+    game.out(&["memory", "add", "--script", script.to_str().expect("a plain path"), "--name", "Much gold"]);
+    game.out(&["memory", "on", "much-gold"]);
+    assert_eq!(game.tell(""), 4444);
+    assert!(refusal(&game.root, &["memory", "on", "much-gold"]).contains("on already"));
+    let table = game.json(&["memory", "table"]);
+    assert!(table["entries"].as_array().expect("entries").iter().any(|row| return row["is_on"] == true), "{table}");
+    game.out(&["memory", "off", "much-gold"]);
+    assert_eq!(game.tell(""), 1111);
+    assert!(refusal(&game.root, &["memory", "off", "much-gold"]).contains("is not on"));
+}
+
+#[test]
+fn a_table_goes_to_another_memory_tool_and_comes_back()
+{
+    let game = Game::begin("memory-tables");
+    game.out(&["memory", "add", &game.gold, "--name", "Gold", "--type", "i32"]);
+    let path = game.root.join("table.CT");
+    let path = path.to_str().expect("a plain path");
+    game.out(&["memory", "export", path]);
+    assert!(fs::read_to_string(path).expect("the table").contains("<CheatTable"));
+    game.out(&["memory", "remove", "gold"]);
+    assert!(refusal(&game.root, &["memory", "remove", "gold"]).contains("has no entry"));
+    game.out(&["memory", "import", path]);
+    let table = game.json(&["memory", "table", "--search", "gold"]);
+    assert_eq!(table["entries"][0]["value"], FIRST_GOLD.to_string());
+}
+
+#[test]
+fn a_game_for_playing_online_is_left_alone()
+{
+    let mut game = Game::begin("memory-online");
+    told(&game.root, &["init"]);
+    told(&game.root, &["profile-online", "default", "online"]);
+    for args in [&["memory", "get", game.gold.as_str()][..], &["memory", "set", game.gold.as_str(), "1"], &["memory", "scan", "5"]]
+    {
+        assert!(refusal(&game.root, args).contains("for playing online"), "{args:?}");
+    }
+    assert_eq!(game.tell(""), FIRST_GOLD);
+}
+
+#[test]
+fn a_game_that_does_not_run_is_said_to()
+{
+    let root = temp_root("memory-nothing");
+    fs::write(root.join("gta_sa.exe"), b"MZ").expect("the game");
+    assert!(refusal(&root, &["memory", "scan", "5"]).contains("does not run"));
+}

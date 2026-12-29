@@ -1,6 +1,7 @@
 //! Rendering a profile's line patches against the materialized files and journaling the edits.
 
 use super::super::copy_journal::apply_generated_bytes_with_journal;
+use super::super::patches::{PatchOperation, apply_byte_patches};
 use super::{RunPaths, log_warn, log_info, BTreeMap, Path, fs, AppError, parse_profile_patches, path_from_package_root, Write, escape_value, CopyJournalContext, LinePatch, ErrorContext, decode_text_with_encoding, apply_line_patches, encode_text_strict};
 
 /// One profile patch rendered against the file now at `dest`: the bytes to
@@ -84,7 +85,7 @@ pub(super) fn apply_profile_patches_for_run(
             escape_value(&target),
             rendered.applied
         )?;
-        log_info!("patched {target}: {} line edit(s)", rendered.applied);
+        log_info!("patched {target}: {} edit(s)", rendered.applied);
     }
     return Ok(());
 }
@@ -96,11 +97,18 @@ pub fn render_profile_patch(
 ) -> Result<RenderedProfilePatch, AppError>
 {
     let bytes = fs::read(dest).with_context(|| format!("read patch target {}", dest.display()))?;
-    let decoded = decode_text_with_encoding(&bytes);
+    let edited = apply_byte_patches(&bytes, operations);
+    if operations.iter().all(|patch| return patch.operation == PatchOperation::ReplaceBytes)
+    {
+        // Such a file is no text, and is not read as one.
+        let content = (edited.bytes != bytes).then_some(edited.bytes);
+        return Ok(RenderedProfilePatch { content, applied: edited.applied, unmatched: edited.unmatched });
+    }
+    let decoded = decode_text_with_encoding(&edited.bytes);
     let outcome = apply_line_patches(&decoded.text, operations);
     let content = if outcome.text == decoded.text
     {
-        None
+        (edited.bytes != bytes).then_some(edited.bytes)
     }
     else
     {
@@ -110,7 +118,7 @@ pub fn render_profile_patch(
     };
     return Ok(RenderedProfilePatch {
         content,
-        applied: outcome.applied,
-        unmatched: outcome.unmatched,
+        applied: edited.applied.saturating_add(outcome.applied),
+        unmatched: [edited.unmatched, outcome.unmatched].concat(),
     });
 }

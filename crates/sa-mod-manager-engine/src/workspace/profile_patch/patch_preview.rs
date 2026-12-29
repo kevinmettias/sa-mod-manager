@@ -1,5 +1,6 @@
 //! Previewing in memory what a profile's patches would do to the file a run patches.
 
+use crate::planning::{ByteEdit, PatchOperation, apply_byte_patches};
 use super::{Serialize, LineAt, Path, AppError, is_config_conflict_target, path_from_package_root, read_profile, profile_patch_operations, ErrorContext, fs, decode_text_with_encoding, apply_line_patches, config_lines_unique_to, lines_unique_to, PathBuf};
 
 /// What a profile's patches for one target would do to the current file,
@@ -20,6 +21,9 @@ pub struct PatchPreview
     pub added: Vec<LineAt>,
     /// Lines the current file has that the patched file would not.
     pub removed: Vec<LineAt>,
+    /// The bytes that would change in a file that is no text.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bytes: Vec<ByteEdit>,
 }
 
 /// Apply the profile's patches for one target to the file's current content
@@ -60,6 +64,7 @@ pub fn preview_profile_patch(
         unmatched: Vec::new(),
         added: Vec::new(),
         removed: Vec::new(),
+        bytes: Vec::new(),
     };
     if !preview.exists
     {
@@ -67,10 +72,18 @@ pub fn preview_profile_patch(
     }
     let bytes =
         fs::read(&base).with_context(|| format!("read patch target {}", base.display()))?;
-    let text = decode_text_with_encoding(&bytes).text;
+    let edited = apply_byte_patches(&bytes, &operations);
+    preview.applied = edited.applied;
+    preview.unmatched = edited.unmatched;
+    preview.bytes = edited.edits;
+    if operations.iter().all(|patch| return patch.operation == PatchOperation::ReplaceBytes)
+    {
+        return Ok(preview);
+    }
+    let text = decode_text_with_encoding(&edited.bytes).text;
     let outcome = apply_line_patches(&text, &operations);
-    preview.applied = outcome.applied;
-    preview.unmatched = outcome.unmatched;
+    preview.applied = preview.applied.saturating_add(outcome.applied);
+    preview.unmatched.extend(outcome.unmatched);
     // A sectioned config counts each section's setting separately, matching
     // the conflict diff; a token table or loose text keeps whole-line identity.
     if config_identity

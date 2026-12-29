@@ -148,3 +148,24 @@ fn a_scan_that_makes_no_sense_or_is_stopped_says_so()
     let stopped = Progress { is_cancelled: AtomicBool::new(true), ..Progress::default() };
     assert!(look(NumberKind::I32, &Condition::Unknown, &stopped).contains("stopped"));
 }
+
+#[test]
+fn a_condition_is_read_as_people_write_it()
+{
+    let kind = NumberKind::I32;
+    let read = |text: &str| return Condition::parse(kind, text);
+    let number = |text: &str| return wanted(kind, text);
+    assert_eq!(read(" 100 "), Ok(Condition::Is(number("100"))));
+    assert_eq!(read("!=100"), Ok(Condition::IsNot(number("100"))));
+    assert_eq!(read("> 5"), Ok(Condition::Above(number("5"))));
+    assert_eq!(read("<-5"), Ok(Condition::Below(number("-5"))));
+    assert_eq!(read("-10..20"), Ok(Condition::Between(number("-10"), number("20"))));
+    assert_eq!(read("up:5"), Ok(Condition::IncreasedBy(number("5"))));
+    assert_eq!(read("down:5"), Ok(Condition::DecreasedBy(number("5"))));
+    assert_eq!(
+        [read("unknown"), read("changed"), read("same"), read("up"), read("down")],
+        [Ok(Condition::Unknown), Ok(Condition::Changed), Ok(Condition::Unchanged), Ok(Condition::Increased), Ok(Condition::Decreased)]
+    );
+    assert!(read("many").is_err());
+    assert!(read("5..").is_err());
+}

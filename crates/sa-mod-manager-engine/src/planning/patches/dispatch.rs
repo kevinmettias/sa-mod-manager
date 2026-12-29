@@ -72,6 +72,8 @@ pub(super) fn apply_line_patches_to_unmarked_text(text: &str, patches: &[LinePat
                 try_apply_set_key(&mut lines, patch, default_separator);
                 applied = applied.saturating_add(1);
             }
+            // Done before, on the bytes of the file.
+            PatchOperation::ReplaceBytes => {}
             PatchOperation::RemoveKey => {
                 let removed = remove_key_lines(&mut lines, patch);
                 if removed == 0

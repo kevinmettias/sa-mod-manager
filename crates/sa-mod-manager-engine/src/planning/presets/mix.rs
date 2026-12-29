@@ -105,6 +105,7 @@ pub fn selected_mix_patches(
             key: Some(key),
             value: Some(entry.value.clone()),
             section,
+            place: None,
         });
     }
     let unmatched_selectors: Vec<String> = selectors

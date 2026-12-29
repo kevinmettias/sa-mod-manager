@@ -178,6 +178,8 @@ impl ManagerWindow
             apply_review: None,
             leaving: super::LeavingState::default(),
             completion: CompletionPanelState::default(),
+            bytes: super::BytesPanelState::default(),
+            memory: super::MemoryPanelState::default(),
             steam: SteamPanelState::default(),
             map_panel: MapPanelState::default(),
             game_icons: super::GameIcons::default(),

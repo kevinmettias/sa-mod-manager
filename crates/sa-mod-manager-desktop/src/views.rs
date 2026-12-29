@@ -68,6 +68,8 @@ mod sheet;
 pub(crate) mod moments;
 mod map_view;
 mod game_tab;
+mod bytes_tab;
+mod memory_tab;
 mod games_shelf;
 mod steam_tab;
 
@@ -141,11 +143,12 @@ impl ManagerWindow
             UiTab::Mods => self.mods_panel(ui),
             UiTab::Import => self.import_panel(ui),
             UiTab::Loader => self.folder_loader_panel(ui),
+            UiTab::Bytes => self.bytes_panel(ui),
             other => {
                 let area = egui::ScrollArea::vertical().id_salt("detail_scroll").auto_shrink([false, false]);
                 self::scroll_fade::show_faded(ui, area, |ui| {
                     // Long lines are hard to read, however wide the window is.
-                    let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Saves | UiTab::Steam | UiTab::Game);
+                    let has_columns = matches!(other, UiTab::Memory | UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Saves | UiTab::Steam | UiTab::Game);
                     let widest = if has_columns { WIDEST_PAGE } else { self::page_columns::WIDEST_COLUMN };
                     ui.set_max_width(ui.available_width().min(widest));
                     match other {
@@ -155,6 +158,7 @@ impl ManagerWindow
                     UiTab::Saves => self.saves_panel(ui),
                     UiTab::Steam => self.steam_panel(ui),
                     UiTab::Game => self.game_panel(ui),
+                    UiTab::Memory => self.memory_panel(ui),
                     // Overview, plus the retired Profiles tab, land here.
                     _ => self.home_panel(ui),
                     }

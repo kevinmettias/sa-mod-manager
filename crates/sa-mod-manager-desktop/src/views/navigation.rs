@@ -23,7 +23,7 @@ const ICON_SIDE: f32 = 18.0;
 const GROUPS: [(&str, &[UiTab]); 3] = [
     ("Mods", &[UiTab::Content, UiTab::Mods, UiTab::Import, UiTab::Loader]),
     ("Play", &[UiTab::Run, UiTab::Saves, UiTab::Completion, UiTab::Map, UiTab::Steam]),
-    ("Manage", &[UiTab::Home, UiTab::Health, UiTab::Telemetry, UiTab::Game]),
+    ("Manage", &[UiTab::Home, UiTab::Health, UiTab::Telemetry, UiTab::Bytes, UiTab::Memory, UiTab::Game]),
 ];
 
 /// The icon and the name of a page.
@@ -44,6 +44,8 @@ pub(super) fn page_look(tab: UiTab) -> (Icon, &'static str)
         UiTab::Map => (Icon::Map, "Map"),
         UiTab::Steam => (Icon::Award, "Steam"),
         UiTab::Game => (Icon::Game, "Games"),
+        UiTab::Bytes => (Icon::Bytes, "Bytes"),
+        UiTab::Memory => (Icon::Memory, "Memory"),
     };
 }
 

@@ -3,6 +3,10 @@ mod archive_contents;
 mod archive_format;
 mod artifact_inspect;
 mod baseline;
+pub mod byte_files;
+pub mod byte_tools;
+pub mod file_templates;
+pub mod game_memory;
 mod bootstrap;
 mod bootstrap_install;
 mod bootstrap_plan;
@@ -129,7 +133,7 @@ pub use emulator::{
     read_emulator_profiles, register_emulator,
 };
 pub use profile_patch::{
-    AddProfilePatch, PatchMerge, PatchPreview, add_profile_patch, clear_profile_patches,
+    AddProfilePatch, PatchMerge, PatchPreview, add_profile_patch, add_profile_patch_operations, clear_profile_patches,
     export_profile_patches, import_profile_patches, list_profile_patches, preview_profile_patch,
 };
 pub use profile_patch::merge_patch_document;

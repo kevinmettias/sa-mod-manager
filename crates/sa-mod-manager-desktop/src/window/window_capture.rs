@@ -327,6 +327,15 @@ fn apply_view(
             ("newest", Err(message)) => return Err(AppError::Usage(message)),
             _ => ui.open_save_editor_for(&PathBuf::from(value).into(), Path::new(value)),
         },
+        "bytes" => ui.bytes.open(Path::new(value))?,
+        "bytes-at" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" => ui.bytes.look(key, value)?,
+        "bytes-template" =>
+        {
+            ui.bytes.look("bytes-side", "template")?;
+            ui.bytes.run_template(&egui::Context::default(), Path::new(value))?;
+        }
+        "memory-place" => ui.memory.place = value.to_string(),
+        "memory-search" => ui.memory.table_search = value.to_string(),
         "editor-names" => ui.save_editor.named_search = value.to_string(),
         "editor-search" =>
         {
@@ -514,7 +523,9 @@ impl ManagerWindow
             || self.map_panel.textures.is_waiting()
             || self.game_icons.is_waiting()
             || self.map_panel.glide.is_moving(self.map_panel.camera)
-            || self.save_editor.comparison.is_loading();
+            || self.save_editor.comparison.is_loading()
+            || (self.tab == UiTab::Memory && self.memory.is_loading())
+            || (self.tab == UiTab::Bytes && self.bytes.templates.is_busy());
         let Some(capture) = &mut self.capture else
         {
             return;

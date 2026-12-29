@@ -282,6 +282,12 @@ fn data(text: &str, width: usize) -> Result<Vec<Datum>, String>
         }
         let end = rest.find([',', ' ', '\t']).unwrap_or(rest.len());
         let (word, behind) = rest.split_at(end);
+        // A name begins with a letter, so this can be told before there is a program to look for names in.
+        let is_number = first.is_ascii_digit() && !word.contains(['+', '-']);
+        if is_number && u64::from_str_radix(word.trim_start_matches("0x"), 16).is_err()
+        {
+            return Err(format!("`{word}` is no number"));
+        }
         data.push(Datum::Word(word.to_string(), width));
         rest = behind;
     }

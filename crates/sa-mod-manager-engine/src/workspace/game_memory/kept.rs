@@ -1,0 +1,196 @@
+//! What is kept about the memory of a game in its state folder: the person's own table, and for the
+//! program that runs now the last search and the scripts that are on.
+
+use crate::prelude::{AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, fs, log_warn, state_directory, write_bytes_atomic};
+use sa_mod_manager_live_memory::place::{Names, Place};
+use sa_mod_manager_live_memory::scan::Scan;
+use sa_mod_manager_live_memory::script::Applied;
+use sa_mod_manager_live_memory::table::{Entry, Table};
+use super::Run;
+
+const TABLE_FILE: &str = "table.json";
+const SCAN_FILE: &str = "search.bin";
+const SCRIPTS_FILE: &str = "switched-on.json";
+/// Apart from the scripts, whose ids the person chooses.
+const CLOCKS_FILE: &str = "clocks.json";
+const WAYS_FILE: &str = "pointers.json";
+
+/// What the person added for a game: entries, and names for places.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OwnTable
+{
+    pub table: Table,
+    pub names: Names,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SwitchedOn
+{
+    process_id: u32,
+    started: u64,
+    scripts: BTreeMap<String, Applied>,
+}
+
+fn path_of(game_root: &Path, file: &str) -> PathBuf
+{
+    return state_directory(game_root).join("memory").join(file);
+}
+
+fn write<Value: Serialize>(game_root: &Path, file: &str, value: &Value) -> Result<(), AppError>
+{
+    let text = serde_json::to_vec_pretty(value).map_err(|err| return AppError::Tool(format!("write {file}: {err}")))?;
+    return write_bytes_atomic(&path_of(game_root, file), &text);
+}
+
+/// The person's table of this game; an empty one when there is none.
+pub fn own_table(game_root: &Path) -> Result<OwnTable, AppError>
+{
+    let path = path_of(game_root, TABLE_FILE);
+    if !path.is_file()
+    {
+        return Ok(OwnTable::default());
+    }
+    let text = fs::read_to_string(&path).map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return serde_json::from_str(&text).map_err(|err| return AppError::Usage(format!("{}: {err}", path.display())));
+}
+
+pub fn keep_own_table(game_root: &Path, own: &OwnTable) -> Result<(), AppError>
+{
+    return write(game_root, TABLE_FILE, own);
+}
+
+impl OwnTable
+{
+    /// Add an entry, or replace the one with its id. Without an id it gets one from its name.
+    pub fn put(&mut self, mut entry: Entry) -> Result<String, AppError>
+    {
+        if entry.id.is_empty()
+        {
+            entry.id = self.free_id(&entry.name);
+        }
+        entry.check().map_err(AppError::Usage)?;
+        let id = entry.id.clone();
+        match self.table.entries.iter_mut().find(|known| return known.id == id)
+        {
+            Some(known) => *known = entry,
+            None => self.table.entries.push(entry),
+        }
+        return Ok(id);
+    }
+
+    fn free_id(&self, name: &str) -> String
+    {
+        let words = name.to_lowercase();
+        let words: Vec<&str> = words.split(|letter: char| return !letter.is_ascii_alphanumeric()).filter(|word| return !word.is_empty()).collect();
+        let stem = if words.is_empty() { "entry".to_string() } else { words.join("-") };
+        let numbered = |number: u32| return if number < 2 { stem.clone() } else { format!("{stem}-{number}") };
+        let is_free = |id: &String| return !self.table.entries.iter().any(|entry| return entry.id == *id);
+        return (1u32..).map(numbered).find(is_free).unwrap_or(stem);
+    }
+
+    /// Take over the entries and names of another table. Entries that have the id of one that is there
+    /// already get another. Returns how many there were.
+    pub fn take_in(&mut self, table: Table, names: Names) -> Result<usize, AppError>
+    {
+        let count = table.entries.len();
+        for mut entry in table.entries
+        {
+            if self.table.entries.iter().any(|known| return known.id == entry.id)
+            {
+                entry.id = self.free_id(&entry.name);
+            }
+            self.put(entry)?;
+        }
+        self.names.extend(names);
+        return Ok(count);
+    }
+
+    pub fn remove(&mut self, id: &str) -> Result<Entry, AppError>
+    {
+        let index = self.table.entries.iter().position(|entry| return entry.id == id);
+        let index = index.ok_or_else(|| return AppError::Usage(format!("your table has no entry `{id}`")))?;
+        return Ok(self.table.entries.remove(index));
+    }
+}
+
+/// The scripts that are on in this run of the program. Those of one that ended went with it.
+pub(super) fn switched_on(game_root: &Path, run: Run) -> BTreeMap<String, Applied>
+{
+    return kept_scripts(game_root, run, SCRIPTS_FILE);
+}
+
+fn kept_scripts(game_root: &Path, run: Run, file: &str) -> BTreeMap<String, Applied>
+{
+    let kept = fs::read(path_of(game_root, file)).ok();
+    let kept: Option<SwitchedOn> = kept.and_then(|text| return serde_json::from_slice(&text).ok());
+    let kept = kept.filter(|kept| return kept.process_id == run.process_id && kept.started == run.started);
+    return kept.map(|kept| return kept.scripts).unwrap_or_default();
+}
+
+pub(super) fn keep_switched_on(game_root: &Path, run: Run, scripts: &BTreeMap<String, Applied>) -> Result<(), AppError>
+{
+    let kept = SwitchedOn { process_id: run.process_id, started: run.started, scripts: scripts.clone() };
+    return write(game_root, SCRIPTS_FILE, &kept);
+}
+
+/// What was put into this run of the program to change its speed.
+pub(super) fn taken_clocks(game_root: &Path, run: Run) -> Option<Applied>
+{
+    return kept_scripts(game_root, run, CLOCKS_FILE).into_values().next();
+}
+
+pub(super) fn keep_taken_clocks(game_root: &Path, run: Run, taken: &Applied) -> Result<(), AppError>
+{
+    let scripts = BTreeMap::from([("clocks".to_string(), taken.clone())]);
+    return write(game_root, CLOCKS_FILE, &SwitchedOn { process_id: run.process_id, started: run.started, scripts });
+}
+
+/// Keep a search, for the next command to go on with.
+pub fn keep_scan(game_root: &Path, run: Run, scan: &Scan) -> Result<(), AppError>
+{
+    let mut bytes = run.process_id.to_le_bytes().to_vec();
+    bytes.extend(run.started.to_le_bytes());
+    bytes.extend(scan.to_bytes());
+    return write_bytes_atomic(&path_of(game_root, SCAN_FILE), &bytes);
+}
+
+/// The search that was begun in this run of the program.
+pub fn kept_scan(game_root: &Path, run: Run) -> Result<Scan, AppError>
+{
+    let begin = || return AppError::Usage("no search was begun in this run of the game; begin one with `memory scan`".to_string());
+    let bytes = fs::read(path_of(game_root, SCAN_FILE)).map_err(|_| return begin())?;
+    let (process_id, rest) = bytes.split_first_chunk().ok_or_else(begin)?;
+    let (started, scan) = rest.split_first_chunk().ok_or_else(begin)?;
+    if u32::from_le_bytes(*process_id) != run.process_id || u64::from_le_bytes(*started) != run.started
+    {
+        return Err(begin());
+    }
+    return Scan::from_bytes(scan).map_err(|why| return AppError::Usage(format!("the search cannot be read: {why}")));
+}
+
+pub fn forget_scan(game_root: &Path)
+{
+    let path = path_of(game_root, SCAN_FILE);
+    if path.is_file()
+        && let Err(error) = fs::remove_file(&path)
+    {
+        log_warn!("the last search stays in {}: {error}", path.display());
+    }
+}
+
+/// Keep the ways to a place that a pointer search found. They are tried again after the game was
+/// started anew, which is what tells a real way from a chance one.
+pub fn keep_ways(game_root: &Path, ways: &[Place]) -> Result<(), AppError>
+{
+    let ways: Vec<String> = ways.iter().map(ToString::to_string).collect();
+    return write(game_root, WAYS_FILE, &ways);
+}
+
+pub fn kept_ways(game_root: &Path) -> Result<Vec<Place>, AppError>
+{
+    let none = || return AppError::Usage("no ways are kept; look for some with `memory pointers <place>`".to_string());
+    let text = fs::read(path_of(game_root, WAYS_FILE)).map_err(|_| return none())?;
+    let ways: Vec<String> = serde_json::from_slice(&text).map_err(|_| return none())?;
+    return ways.iter().map(|way| return Place::parse(way).map_err(AppError::Usage)).collect();
+}

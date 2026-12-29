@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 description = "The memory of a running program: finding values, keeping them in a table, changing them, and what writes to them"
 
+[features]
+default = []
+# A program that is not there, for the tests of the crates above this one.
+test-support = []
+
 [lints]
 workspace = true
 

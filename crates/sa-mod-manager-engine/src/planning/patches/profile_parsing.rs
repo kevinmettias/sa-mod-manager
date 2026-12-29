@@ -1,6 +1,6 @@
 //! Reading a profile's `patches` map into validated line and key operations.
 
-use super::{BTreeMap, LinePatch, AppError, PatchOperation};
+use super::{BTreeMap, LinePatch, AppError, PatchOperation, byte_operations};
 
 /// Read a profile's `patches` map: target path -> ordered line operations.
 pub fn parse_profile_patches(
@@ -57,7 +57,12 @@ pub(super) fn parse_line_patch(value: &serde_json::Value) -> Result<LinePatch, S
         .map(str::trim)
         .filter(|key| !key.is_empty())
         .map(str::to_string);
-    let value = inline_text("value");
+    let value = inline_text("value").or_else(|| return inline_text("with"));
+    let place = inline_text("at").map(|text| {
+        let digits = text.trim().trim_start_matches("0x");
+        return usize::from_str_radix(digits, 16).map_err(|_| return format!("`at`: `{text}` is no place in hex"));
+    });
+    let place = place.transpose()?;
     let section = object
         .get("section")
         .and_then(serde_json::Value::as_str)
@@ -72,9 +77,10 @@ pub(super) fn parse_line_patch(value: &serde_json::Value) -> Result<LinePatch, S
         "append-line" => PatchOperation::AppendLine,
         "set-key" => PatchOperation::SetKey,
         "remove-key" => PatchOperation::RemoveKey,
+        "replace-bytes" => PatchOperation::ReplaceBytes,
         other => {
             return Err(format!(
-                "unknown op `{other}`; expected replace-line, remove-line, insert-after, append-line, set-key or remove-key"
+                "unknown op `{other}`; expected replace-line, remove-line, insert-after, append-line, set-key, remove-key or replace-bytes"
             ));
         }
     };
@@ -94,6 +100,7 @@ pub(super) fn parse_line_patch(value: &serde_json::Value) -> Result<LinePatch, S
         key,
         value,
         section,
+        place,
     });
 }
 
@@ -119,6 +126,7 @@ pub(super) fn validate_line_patch(operation: PatchOperation, fields: PatchFields
                 return Err("remove-key needs a non-empty `key`".to_string());
             }
         }
+        PatchOperation::ReplaceBytes => return byte_operations::validate(fields.match_text, fields.value),
         _ => return validate_line_operation(operation, fields),
     }
     return Ok(());
@@ -162,6 +170,7 @@ pub(super) fn operation_name(operation: PatchOperation) -> &'static str
         PatchOperation::AppendLine => "append-line",
         PatchOperation::SetKey => "set-key",
         PatchOperation::RemoveKey => "remove-key",
+        PatchOperation::ReplaceBytes => "replace-bytes",
     };
 }
 

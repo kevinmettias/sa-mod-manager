@@ -1,0 +1,470 @@
+//! What the Bytes page has open: a file as bytes, where the cursor is in it, what is marked, and what the
+//! lists beside it show.
+
+use std::path::{Path, PathBuf};
+use crate::byte_editing::comparison::{Difference, by_place};
+use crate::byte_editing::digest::{DigestKind, digests};
+use crate::byte_editing::search::{Expression, Match, Query, SearchOptions, find_all};
+use crate::byte_editing::source::ByteSource;
+use crate::byte_editing::values::{ValueKind, parse_place};
+use crate::capabilities::save_layout::annotated::AnnotatedField;
+use crate::prelude::AppError;
+use crate::workspace::byte_files::{ByteFile, KeptEdits, WrittenBytes, take_back_edit};
+
+mod template_run;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use self::template_run::{TemplateRow, TemplatesOfFile};
+
+/// The bytes in a line of the view.
+pub(crate) const COLUMNS: u64 = 16;
+
+const MOST_FOUND: usize = 10_000;
+const MOST_DIFFERENCES: usize = 10_000;
+
+/// What stands beside the bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum BytesSide
+{
+    /// What the bytes at the cursor are as numbers and texts.
+    #[default]
+    Values,
+    /// The names a package has for the places of a save.
+    Fields,
+    Found,
+    Code,
+    /// The places at which another file differs.
+    Compared,
+    Checksums,
+    /// The fields that a template finds.
+    Template,
+}
+
+/// Which of the two halves of a line is typed into.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TypedInto
+{
+    #[default]
+    Hex,
+    Text,
+}
+
+/// Another file beside the open one, and where the two differ.
+pub(crate) struct ComparedFile
+{
+    pub(crate) path: PathBuf,
+    pub(crate) differences: Vec<Difference>,
+    pub(crate) is_cut: bool,
+}
+
+/// The open file.
+pub(crate) struct OpenBytes
+{
+    pub(crate) file: ByteFile,
+    /// By their place.
+    pub(crate) fields: Vec<AnnotatedField>,
+    pub(crate) compared: Option<ComparedFile>,
+    pub(crate) checksums: Vec<(DigestKind, String)>,
+}
+
+/// The state of the page.
+#[derive(Default)]
+pub(crate) struct BytesPanelState
+{
+    pub(crate) open: Option<OpenBytes>,
+    pub(crate) cursor: u64,
+    /// The other end of what is marked; the cursor itself while nothing is.
+    pub(crate) anchor: u64,
+    /// The first of the two digits of a byte, once it is typed.
+    pub(crate) half: Option<u8>,
+    pub(crate) into: TypedInto,
+    /// Typing puts bytes in between instead of writing over the ones that are there.
+    pub(crate) is_inserting: bool,
+    pub(crate) first_row: u64,
+    /// The cursor went somewhere the view has to follow.
+    pub(crate) follows_cursor: bool,
+    pub(crate) side: BytesSide,
+    pub(crate) is_big_endian: bool,
+    pub(crate) goto: String,
+    pub(crate) search: String,
+    /// A kind as [`ValueKind::parse`] reads it.
+    pub(crate) search_kind: String,
+    pub(crate) found: Vec<Match>,
+    pub(crate) field_search: String,
+    pub(crate) wants_search: bool,
+    pub(crate) templates: TemplatesOfFile,
+    /// Closing or opening another file waits for an answer, because something is not written.
+    pub(crate) waits_with: Option<Option<PathBuf>>,
+}
+
+impl BytesPanelState
+{
+    pub(crate) fn has_unwritten(&self) -> bool
+    {
+        return self.open.as_ref().is_some_and(|open| return open.file.document.is_changed());
+    }
+
+    /// Open a file in place of the one that is open.
+    pub(crate) fn open(&mut self, path: &Path) -> Result<(), AppError>
+    {
+        let file = ByteFile::open(path)?;
+        let fields = named_places(&file);
+        let side = if fields.is_empty() && self.side == BytesSide::Fields { BytesSide::Values } else { self.side };
+        *self = Self {
+            open: Some(OpenBytes { file, fields, compared: None, checksums: Vec::new() }),
+            side,
+            is_big_endian: self.is_big_endian,
+            search_kind: std::mem::take(&mut self.search_kind),
+            search: std::mem::take(&mut self.search),
+            ..Self::default()
+        };
+        return Ok(());
+    }
+
+    pub(crate) fn close(&mut self)
+    {
+        *self = Self::default();
+    }
+
+    /// What is marked, the byte at the cursor at the least.
+    pub(crate) fn marked(&self) -> std::ops::Range<u64>
+    {
+        let end = self.open.as_ref().map_or(0, |open| return open.file.document.end());
+        let (from, to) = (self.cursor.min(self.anchor), self.cursor.max(self.anchor));
+        return from.min(end)..to.saturating_add(1).min(end);
+    }
+
+    /// Put the cursor at a place, and mark `length` bytes from there on.
+    pub(crate) fn go_to(&mut self, at: u64, length: u64)
+    {
+        let last = self.open.as_ref().map_or(0, |open| return open.file.document.end().saturating_sub(1));
+        self.cursor = at.min(last);
+        self.anchor = at.saturating_add(length.saturating_sub(1)).min(last);
+        self.half = None;
+        self.follows_cursor = true;
+    }
+
+    /// Move the cursor by so many bytes. `is_marking` leaves the other end where it is.
+    pub(crate) fn step(&mut self, by: i64, is_marking: bool)
+    {
+        let last = self.open.as_ref().map_or(0, |open| return open.file.document.end());
+        // Bytes can be put behind the last one, but nothing is written over there.
+        let last = if self.is_inserting { last } else { last.saturating_sub(1) };
+        self.cursor = self.cursor.saturating_add_signed(by).min(last);
+        if !is_marking
+        {
+            self.anchor = self.cursor;
+        }
+        self.half = None;
+        self.follows_cursor = true;
+    }
+
+    /// Go where the text says: a place, or `+` and `-` so many bytes from here.
+    pub(crate) fn go_where_asked(&mut self) -> Result<(), AppError>
+    {
+        let text = self.goto.trim().to_string();
+        let far = |digits: &str| return parse_hex_place(digits).map_err(AppError::Usage);
+        let at = if let Some(on) = text.strip_prefix('+')
+        {
+            self.cursor.saturating_add(far(on)?)
+        }
+        else if let Some(back) = text.strip_prefix('-')
+        {
+            self.cursor.saturating_sub(far(back)?)
+        }
+        else
+        {
+            far(&text)?
+        };
+        let end = self.open.as_ref().map_or(0, |open| return open.file.document.end());
+        if at >= end
+        {
+            return Err(AppError::Usage(format!("{at:X} is behind the end of the file, {end:X}")));
+        }
+        self.go_to(at, 1);
+        return Ok(());
+    }
+
+    /// Write one byte at the cursor, over the one that is there or in between, and go on.
+    pub(crate) fn type_byte(&mut self, byte: u8) -> Result<(), AppError>
+    {
+        let (at, is_inserting) = (self.cursor, self.is_inserting);
+        let Some(open) = &mut self.open else
+        {
+            return Ok(());
+        };
+        let document = &mut open.file.document;
+        let done = if is_inserting { document.insert(at, &[byte]) } else { document.overwrite(at, &[byte]) };
+        done.map_err(AppError::Usage)?;
+        self.step(1, false);
+        return Ok(());
+    }
+
+    /// Take one hex digit: the first of a byte is written at once, so that it is seen, and the second completes it.
+    pub(crate) fn type_digit(&mut self, digit: u8) -> Result<(), AppError>
+    {
+        let (at, is_inserting) = (self.cursor, self.is_inserting);
+        let first = self.half.take();
+        let Some(open) = &mut self.open else
+        {
+            return Ok(());
+        };
+        let document = &mut open.file.document;
+        let Some(first) = first else
+        {
+            let low = if is_inserting { 0 } else { document.bytes(at, 1).and_then(|bytes| return bytes.first().copied()).unwrap_or(0) & 0x0F };
+            let byte = digit << 4 | low;
+            let done = if is_inserting { document.insert(at, &[byte]) } else { document.overwrite(at, &[byte]) };
+            done.map_err(AppError::Usage)?;
+            self.anchor = at;
+            self.half = Some(digit);
+            return Ok(());
+        };
+        document.overwrite(at, &[first << 4 | digit]).map_err(AppError::Usage)?;
+        self.step(1, false);
+        return Ok(());
+    }
+
+    /// Take the marked bytes out. Only while bytes are put in between, so that no slip moves the rest of a file.
+    pub(crate) fn remove_marked(&mut self) -> Result<(), AppError>
+    {
+        let marked = self.marked();
+        if !self.is_inserting || marked.is_empty()
+        {
+            return Ok(());
+        }
+        let at = marked.start;
+        if let Some(open) = &mut self.open
+        {
+            open.file.document.remove(marked).map_err(AppError::Usage)?;
+        }
+        self.cursor = at;
+        self.anchor = at;
+        self.follows_cursor = true;
+        return Ok(());
+    }
+
+    /// Write `bytes` from the cursor on, as one change.
+    pub(crate) fn put(&mut self, bytes: &[u8]) -> Result<(), AppError>
+    {
+        let (at, is_inserting) = (self.marked().start, self.is_inserting);
+        let Some(open) = &mut self.open else
+        {
+            return Ok(());
+        };
+        let document = &mut open.file.document;
+        let done = if is_inserting { document.insert(at, bytes) } else { document.overwrite(at, bytes) };
+        done.map_err(AppError::Usage)?;
+        self.go_to(at, u64::try_from(bytes.len()).unwrap_or(1));
+        return Ok(());
+    }
+
+    pub(crate) fn undo(&mut self)
+    {
+        let at = self.open.as_mut().and_then(|open| return open.file.document.undo());
+        self.go_back_to(at);
+    }
+
+    pub(crate) fn redo(&mut self)
+    {
+        let at = self.open.as_mut().and_then(|open| return open.file.document.redo());
+        self.go_back_to(at);
+    }
+
+    fn go_back_to(&mut self, at: Option<u64>)
+    {
+        if let Some(at) = at
+        {
+            self.go_to(at, 1);
+        }
+    }
+
+    fn query(&self) -> Result<Query, AppError>
+    {
+        let kind = if self.search_kind.is_empty() { "hex" } else { self.search_kind.as_str() };
+        if kind == "regex"
+        {
+            return Expression::parse(&self.search, false).map(Query::Expression).map_err(AppError::Usage);
+        }
+        let query = match ValueKind::parse(kind).map_err(AppError::Usage)?
+        {
+            ValueKind::Text(kind) => Query::text_in_any_case(kind, &self.search),
+            kind => Query::of(kind, &self.search),
+        };
+        return query.map_err(AppError::Usage);
+    }
+
+    /// Find every place of what is asked for, and go to the first behind the cursor.
+    pub(crate) fn find(&mut self) -> Result<(), AppError>
+    {
+        let query = self.query()?;
+        let Some(open) = &self.open else
+        {
+            return Ok(());
+        };
+        let document = &open.file.document;
+        self.found = find_all(document, 0..document.end(), &query, SearchOptions { limit: MOST_FOUND, ..SearchOptions::default() });
+        self.side = BytesSide::Found;
+        self.go_to_found(true);
+        return Ok(());
+    }
+
+    /// Go to the next place that was found, or the one before, and round at the ends.
+    pub(crate) fn go_to_found(&mut self, is_forward: bool)
+    {
+        let at = self.marked().start;
+        let next = if is_forward
+        {
+            self.found.iter().find(|found| return found.at > at).or(self.found.first())
+        }
+        else
+        {
+            self.found.iter().rev().find(|found| return found.at < at).or(self.found.last())
+        };
+        if let Some(found) = next.copied()
+        {
+            self.go_to(found.at, u64::try_from(found.length).unwrap_or(1));
+        }
+    }
+
+    /// Put another file beside this one.
+    pub(crate) fn compare_with(&mut self, path: &Path) -> Result<(), AppError>
+    {
+        let other = ByteFile::open(path)?;
+        if let Some(open) = &mut self.open
+        {
+            let mut differences = by_place(&open.file.document, &other.document);
+            let is_cut = differences.len() > MOST_DIFFERENCES;
+            differences.truncate(MOST_DIFFERENCES);
+            open.compared = Some(ComparedFile { path: path.to_path_buf(), differences, is_cut });
+            self.side = BytesSide::Compared;
+        }
+        return Ok(());
+    }
+
+    /// Compute the checksums of what is marked, or of everything while only the cursor is.
+    pub(crate) fn sum_up(&mut self) -> Result<(), AppError>
+    {
+        let marked = self.marked();
+        if let Some(open) = &mut self.open
+        {
+            let document = &open.file.document;
+            let range = if marked.end.saturating_sub(marked.start) > 1 { marked } else { 0..document.end() };
+            open.checksums = digests(document, range, DigestKind::ALL.as_slice()).map_err(AppError::Usage)?;
+        }
+        return Ok(());
+    }
+
+    pub(crate) fn write(&mut self) -> Result<Option<WrittenBytes>, AppError>
+    {
+        let Some(open) = &mut self.open else
+        {
+            return Ok(None);
+        };
+        let written = open.file.write("bytes edited by hand")?;
+        open.fields = named_places(&open.file);
+        return Ok(Some(written));
+    }
+
+    /// Keep the changes in the active profile of the game. The file goes back to what is on the disk.
+    pub(crate) fn keep_in_profile(&mut self, game_root: &Path) -> Result<Option<KeptEdits>, AppError>
+    {
+        let Some(open) = &mut self.open else
+        {
+            return Ok(None);
+        };
+        let kept = open.file.keep_in_profile(game_root, None)?;
+        open.fields = named_places(&open.file);
+        return Ok(Some(kept));
+    }
+
+    /// Put the file on the disk back to what it was before the last edit, and open it anew.
+    pub(crate) fn take_back(&mut self) -> Result<String, AppError>
+    {
+        let path = self.open.as_ref().map(|open| return open.file.path().to_path_buf());
+        let path = path.ok_or_else(|| return AppError::Usage("no file is open".to_string()))?;
+        let what = take_back_edit(&path)?;
+        let (cursor, first_row) = (self.cursor, self.first_row);
+        self.open(&path)?;
+        self.go_to(cursor, 1);
+        self.first_row = first_row;
+        return Ok(what);
+    }
+
+    /// Show the page in the state that a setting of a picture names.
+    pub(crate) fn look(&mut self, key: &str, value: &str) -> Result<(), AppError>
+    {
+        match key
+        {
+            "bytes-at" =>
+            {
+                self.goto = value.to_string();
+                self.go_where_asked()?;
+            }
+            "bytes-find" =>
+            {
+                let (kind, sought) = value.split_once(':').unwrap_or(("hex", value));
+                (self.search_kind, self.search) = (kind.to_string(), sought.to_string());
+                self.find()?;
+            }
+            "bytes-type" =>
+            {
+                let digits = value.chars().filter_map(|digit| return u8::try_from(digit.to_digit(16)?).ok());
+                for digit in digits
+                {
+                    self.type_digit(digit)?;
+                }
+            }
+            "bytes-against" => self.compare_with(Path::new(value))?,
+            _ =>
+            {
+                self.side = match value
+                {
+                    "fields" => BytesSide::Fields,
+                    "found" => BytesSide::Found,
+                    "code" => BytesSide::Code,
+                    "compared" => BytesSide::Compared,
+                    "checksums" => BytesSide::Checksums,
+                    "template" => BytesSide::Template,
+                    _ => BytesSide::Values,
+                };
+            }
+        }
+        return Ok(());
+    }
+
+    /// The name a package has for the byte at `at`.
+    pub(crate) fn field_at(&self, at: u64) -> Option<&AnnotatedField>
+    {
+        let fields = &self.open.as_ref()?.fields;
+        return fields.iter().find(|field| return place_of(field).contains(&at));
+    }
+}
+
+/// The bytes a field takes up.
+pub(crate) fn place_of(field: &AnnotatedField) -> std::ops::Range<u64>
+{
+    let start = u64::try_from(field.offset).unwrap_or(u64::MAX);
+    return start..start.saturating_add(u64::try_from(field.length).unwrap_or(0));
+}
+
+fn named_places(file: &ByteFile) -> Vec<AnnotatedField>
+{
+    let mut fields = file.save_fields().map(|annotated| return annotated.fields).unwrap_or_default();
+    fields.retain(|field| return !field.in_file_name && field.length > 0);
+    fields.sort_by_key(|field| return field.offset);
+    return fields;
+}
+
+/// The page shows places in hex, so they are typed in hex too; `0n100` is a decimal one.
+pub(crate) fn parse_hex_place(text: &str) -> Result<u64, String>
+{
+    let text = text.trim();
+    if let Some(decimal) = text.strip_prefix("0n")
+    {
+        return parse_place(decimal);
+    }
+    let digits = text.strip_prefix("0x").or_else(|| return text.strip_prefix('$')).unwrap_or(text).trim_end_matches('h');
+    return u64::from_str_radix(digits, 16).map_err(|_| return format!("`{text}` is no place in hex"));
+}

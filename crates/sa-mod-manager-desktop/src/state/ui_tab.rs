@@ -15,11 +15,15 @@ pub(crate) enum UiTab
     Map,
     Steam,
     Game,
+    /// Any file as bytes.
+    Bytes,
+    /// The memory of the running game.
+    Memory,
 }
 
 impl UiTab
 {
-    pub(crate) const ALL: [UiTab; 14] =
+    pub(crate) const ALL: [UiTab; 16] =
     [
         UiTab::Home,
         UiTab::Profiles,
@@ -35,6 +39,8 @@ impl UiTab
         UiTab::Map,
         UiTab::Steam,
         UiTab::Game,
+        UiTab::Bytes,
+        UiTab::Memory,
     ];
 
     /// Whether the page is about the profile's mods, which then stand beside
@@ -62,6 +68,8 @@ impl UiTab
             UiTab::Map => "map",
             UiTab::Steam => "steam",
             UiTab::Game => "game",
+            UiTab::Bytes => "bytes",
+            UiTab::Memory => "memory",
         };
     }
 

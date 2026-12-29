@@ -299,6 +299,15 @@ pub(super) fn comparable_path(path: &Path) -> String
     return text.trim_end_matches('\\').to_ascii_lowercase();
 }
 
+/// Whether a file is somewhere in a folder, however the two paths are written.
+pub(crate) fn is_in_folder(file: &Path, folder: &Path) -> bool
+{
+    #[cfg(windows)]
+    return comparable_path(file).starts_with(&format!("{}\\", comparable_path(folder)));
+    #[cfg(not(windows))]
+    return file.starts_with(folder);
+}
+
 /// How long a launch that ended quickly is given for the game it handed off to.
 pub fn handoff_grace() -> Duration
 {

@@ -1,0 +1,137 @@
+//! `hex template` and `templates`: reading a file with a description of its format, and writing one of a
+//! save.
+
+use crate::byte_templates::{Field, Level, Outcome, RunOptions};
+use crate::byte_editing::values::parse_place;
+use crate::prelude::{AppError, Path, PathBuf};
+use crate::workspace::byte_files::ByteFile;
+use crate::workspace::byte_tools::exported_template;
+use crate::workspace::file_templates::{find_template, fitting_templates, known_templates, own_template_folder, read_template};
+use super::{Given, count, file, limit, print_json_report, told};
+
+const USUAL_FIELDS: usize = 200;
+
+fn template_for(given: &Given, file: &ByteFile) -> Result<PathBuf, AppError>
+{
+    if let Some(asked) = given.value("--with")
+    {
+        return find_template(asked);
+    }
+    let mut fitting = fitting_templates(&file.document);
+    if fitting.len() > 1
+    {
+        let names: Vec<&str> = fitting.iter().map(|known| return known.name.as_str()).collect();
+        return Err(told(format!("several templates fit this file; say which with --with: {}", names.join(", "))));
+    }
+    return fitting.pop().map(|known| return known.path).ok_or_else(|| {
+        return told("no template on this computer says that it is for a file like this; name one with --with <x.hexpat or x.bt>".to_string());
+    });
+}
+
+pub(super) fn run(mut given: Given) -> Result<(), AppError>
+{
+    let file = file(&mut given)?;
+    given.nothing_more()?;
+    if let Some(format) = given.value("--export")
+    {
+        return export(&given, &file, format);
+    }
+    let path = template_for(&given, &file)?;
+    let template = read_template(&path)?;
+    let options = RunOptions { start: given.parsed("--at", parse_place)?.unwrap_or(0), ..RunOptions::default() };
+    let outcome = template.run(&file.document, &options);
+    let deepest = given.parsed("--depth", count)?.unwrap_or(usize::MAX);
+    let sought = given.value("--search").unwrap_or_default().to_lowercase();
+    let is_wanted = |field: &Field| return !field.is_hidden && (sought.is_empty() || field.name.to_lowercase().contains(&sought));
+    let wanted: Vec<_> = outcome.walk().filter(|walked| return walked.depth < deepest && is_wanted(walked.field)).collect();
+    let shown = limit(&given, USUAL_FIELDS)?;
+    if given.is_json()
+    {
+        let fields: Vec<_> = wanted.iter().take(shown).map(|walked| {
+            let field = walked.field;
+            return serde_json::json!({
+                "depth": walked.depth, "name": field.name, "type": field.type_name, "at": field.at, "length": field.length,
+                "value": field.shown_value(&file.document), "comment": field.comment,
+            });
+        }).collect();
+        let messages: Vec<_> = outcome.messages.iter().map(|message| {
+            return serde_json::json!({ "level": level(message.level), "text": message.text });
+        }).collect();
+        return print_json_report(&serde_json::json!({
+            "template": path, "count": wanted.len(), "fields": fields, "messages": messages, "outputs": outcome.outputs,
+            "fault": outcome.fault.as_ref().map(ToString::to_string),
+        }));
+    }
+    println!("{}{}", path.display(), template.description().map(|words| return format!(": {words}")).unwrap_or_default());
+    for walked in wanted.iter().take(shown)
+    {
+        let field = walked.field;
+        let value = field.shown_value(&file.document);
+        let value = if value.is_empty() { value } else { format!(" = {value}") };
+        println!("{:08X} {:>8}  {}{} {}{value}", field.at, field.length, "  ".repeat(walked.depth), field.type_name, field.name);
+    }
+    let more = wanted.len().saturating_sub(shown);
+    if more > 0
+    {
+        println!("{more} more; see them with --limit, or fewer with --search and --depth");
+    }
+    return tell(&outcome);
+}
+
+fn level(level: Level) -> &'static str
+{
+    return match level
+    {
+        Level::Note => "note",
+        Level::Warning => "warning",
+        Level::Error => "error",
+    };
+}
+
+/// What the template said, and why it stopped, when it did.
+fn tell(outcome: &Outcome) -> Result<(), AppError>
+{
+    for message in &outcome.messages
+    {
+        println!("{}: {}", level(message.level), message.text);
+    }
+    for (name, value) in &outcome.outputs
+    {
+        println!("{name} = {value}");
+    }
+    return outcome.fault.as_ref().map_or(Ok(()), |fault| return Err(told(format!("the template stopped at {fault}"))));
+}
+
+fn export(given: &Given, file: &ByteFile, format: &str) -> Result<(), AppError>
+{
+    let fields = file.save_fields().ok_or_else(|| return told(format!("no package has names for the places of {}", file.path().display())))?;
+    let text = exported_template(&fields, format)?;
+    let Some(path) = given.value("--out") else
+    {
+        print!("{text}");
+        return Ok(());
+    };
+    crate::prelude::write_text_atomic(Path::new(path), &text)?;
+    println!("{} fields written to {path}", fields.fields.len());
+    return Ok(());
+}
+
+pub(super) fn list(given: Given) -> Result<(), AppError>
+{
+    given.nothing_more()?;
+    let known = known_templates();
+    if given.is_json()
+    {
+        let known: Vec<_> = known.iter().map(|known| return serde_json::json!({ "name": known.name, "path": known.path })).collect();
+        return print_json_report(&known);
+    }
+    for known in &known
+    {
+        println!("{:<32} {}", known.name, known.path.display());
+    }
+    if let Some(own) = own_template_folder()
+    {
+        println!("{} here; your own go in {}", known.len(), own.display());
+    }
+    return Ok(());
+}

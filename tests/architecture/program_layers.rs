@@ -27,6 +27,7 @@ const LAYERS: [Layer; 6] = [
         may_use: &[
             "sa-mod-manager-content-identity",
             "sa-mod-manager-foundation",
+            "sa-mod-manager-live-memory",
             "sa-mod-manager-map-drawing",
             "sa-mod-manager-plugin-contract",
             "sa-mod-manager-plugin-host",
@@ -35,9 +36,13 @@ const LAYERS: [Layer; 6] = [
     Layer {
         manifest: "crates/sa-mod-manager-engine/Cargo.toml",
         may_use: &[
+            "sa-mod-manager-byte-editing",
+            "sa-mod-manager-byte-templates",
             "sa-mod-manager-content-identity",
             "sa-mod-manager-file-system",
             "sa-mod-manager-foundation",
+            "sa-mod-manager-live-memory",
+            "sa-mod-manager-machine-code",
             "sa-mod-manager-packages",
             "sa-mod-manager-plugin-contract",
             "sa-mod-manager-plugin-host",

@@ -1,0 +1,119 @@
+//! What `system` has on Windows, for a computer that is not one: no program can be opened there, and
+//! whoever asks is told so. The crates above are the same everywhere for it.
+
+use crate::space::{Module, Region, Space};
+use sa_mod_manager_machine_code::Width;
+
+const NOT_HERE: &str = "the memory of a running program can only be looked at on Windows";
+
+/// What a program is opened for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access
+{
+    Read,
+    Change,
+}
+
+/// There is none.
+#[derive(Debug)]
+pub enum RunningProgram {}
+
+impl RunningProgram
+{
+    /// # Errors
+    /// Always.
+    pub fn open(_process_id: u32, _access: Access) -> Result<Self, String>
+    {
+        return Err(NOT_HERE.to_string());
+    }
+
+    #[must_use]
+    pub fn process_id(&self) -> u32
+    {
+        match *self {}
+    }
+
+    pub fn refresh_modules(&mut self)
+    {
+        match *self {}
+    }
+}
+
+impl Space for RunningProgram
+{
+    fn width(&self) -> Width
+    {
+        match *self {}
+    }
+
+    fn modules(&self) -> &[Module]
+    {
+        match *self {}
+    }
+
+    fn regions(&self) -> Vec<Region>
+    {
+        match *self {}
+    }
+
+    fn read(&self, _at: u64, _into: &mut [u8]) -> bool
+    {
+        match *self {}
+    }
+
+    fn write(&self, _at: u64, _bytes: &[u8]) -> Result<(), String>
+    {
+        match *self {}
+    }
+
+    fn reserve(&self, _near: Option<u64>, _size: usize) -> Result<u64, String>
+    {
+        match *self {}
+    }
+
+    fn release(&self, _at: u64) -> Result<(), String>
+    {
+        match *self {}
+    }
+}
+
+pub mod watch
+{
+    use super::RunningProgram;
+    use std::sync::atomic::AtomicBool;
+    use std::time::Duration;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Use
+    {
+        Write,
+        Access,
+        Run,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Hit
+    {
+        pub at: u64,
+        pub place: String,
+        pub text: String,
+        pub count: u64,
+        pub registers: Vec<(String, u64)>,
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    pub struct WatchOptions
+    {
+        pub place: u64,
+        pub length: u32,
+        pub purpose: Use,
+        pub most_time: Duration,
+    }
+
+    /// # Errors
+    /// Never: there is no program that it could be called for.
+    pub fn watch(program: &RunningProgram, _options: &WatchOptions, _is_stopped: &AtomicBool, _is_enough: &dyn Fn(&[Hit]) -> bool) -> Result<Vec<Hit>, String>
+    {
+        match *program {}
+    }
+}

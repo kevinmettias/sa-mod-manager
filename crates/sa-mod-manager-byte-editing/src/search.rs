@@ -1,11 +1,13 @@
 //! Finding bytes: a pattern that may leave bytes or halves of bytes open, a text in any
-//! case, or every number between two others.
+//! case, every number between two others, or a regular expression.
 
+mod expression;
 mod pattern;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub use self::expression::Expression;
 pub use self::pattern::BytePattern;
 
 use crate::source::ByteSource;
@@ -22,6 +24,8 @@ pub enum Query
     Pattern(BytePattern),
     /// Every number of this kind from `least` to `most`.
     Between { kind: NumberKind, endian: Endian, least: f64, most: f64 },
+    /// Its matches are as long as they happen to be.
+    Expression(Expression),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +73,7 @@ impl Query
         return Ok(Self::Pattern(BytePattern::in_any_case(&kind.encode(text)?)));
     }
 
+    /// How long a match is, and for an expression how long it can be at the most.
     #[must_use]
     pub fn length(&self) -> usize
     {
@@ -76,6 +81,7 @@ impl Query
         {
             Self::Pattern(pattern) => pattern.length(),
             Self::Between { kind, .. } => kind.length(),
+            Self::Expression(_) => Expression::LONGEST,
         };
     }
 
@@ -94,6 +100,17 @@ impl Query
                 });
                 found.map(|index| return index.saturating_add(from))
             }
+            Self::Expression(expression) => expression.first_in(bytes, from).map(|found| return found.start),
+        };
+    }
+
+    /// As [`Query::first_in`], with how long the match is.
+    fn next_in(&self, bytes: &[u8], from: usize) -> Option<(usize, usize)>
+    {
+        return match self
+        {
+            Self::Expression(expression) => expression.first_in(bytes, from).map(|found| return (found.start, found.len())),
+            _ => self.first_in(bytes, from).map(|index| return (index, self.length())),
         };
     }
 }
@@ -129,8 +146,13 @@ pub fn find_all(source: &dyn ByteSource, range: Range<u64>, query: &Query, optio
     while at < end && found.len() < options.limit && length > 0
     {
         let window = window_at(source, at, end);
+        let is_last = at.saturating_add(wide(window.len())) >= end;
+        // The last bytes may be the beginning of a match, unless the last one has them already.
+        let kept = window.len().saturating_sub(length.saturating_sub(1));
+        // What an expression finds there could go on behind the window.
+        let is_cut = |index: usize| return !is_last && index >= kept && matches!(query, Query::Expression(_));
         let mut from = 0;
-        while let Some(index) = query.first_in(&window, from)
+        while let Some((index, length)) = query.next_in(&window, from).filter(|(index, _)| return !is_cut(*index))
         {
             let place = at.saturating_add(wide(index));
             let is_wanted = place.checked_rem(options.alignment.max(1)) == Some(0);
@@ -144,12 +166,10 @@ pub fn find_all(source: &dyn ByteSource, range: Range<u64>, query: &Query, optio
             }
             from = index.saturating_add(if is_wanted && !options.may_overlap { length } else { 1 });
         }
-        if at.saturating_add(wide(window.len())) >= end
+        if is_last
         {
             break;
         }
-        // The last bytes may be the beginning of a match, unless the last one has them already.
-        let kept = window.len().saturating_sub(length.saturating_sub(1));
         at = at.saturating_add(wide(kept.max(from).max(1)));
     }
     return found;

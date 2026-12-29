@@ -9,6 +9,8 @@ use harness::*;
 // A test crate root resolves `mod` like a `mod.rs`, from `tests/`; each child
 // names its file under `smoke_runs/` so cargo does not build it as a test crate
 // of its own.
+#[path = "smoke_runs/byte_patches.rs"]
+mod byte_patches;
 #[path = "smoke_runs/cleanup_run.rs"]
 mod cleanup_run;
 #[path = "smoke_runs/deploy_history.rs"]

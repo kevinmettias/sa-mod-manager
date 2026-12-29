@@ -1,6 +1,7 @@
 use crate::prelude::*;
 
 mod profile_parsing;
+mod byte_operations;
 mod dispatch;
 mod line_operations;
 mod key_line;
@@ -8,6 +9,7 @@ mod key_operations;
 mod set_key_batch;
 
 pub use self::profile_parsing::parse_profile_patches;
+pub use self::byte_operations::{ByteEdit, BytePatchOutcome, apply_byte_patches, byte_patches_between};
 pub use self::key_line::key_value_of_line;
 use self::dispatch::apply_line_patches_to_unmarked_text;
 use self::line_operations::{replace_matching_lines, remove_matching_lines, insert_after_matching_lines};
@@ -31,6 +33,8 @@ pub enum PatchOperation
     SetKey,
     /// Remove every line carrying a key (within its section when given).
     RemoveKey,
+    /// Put other bytes where known ones stand, in a file that is no text.
+    ReplaceBytes,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,9 +46,12 @@ pub struct LinePatch
     /// Key operations: the key to match (exact, case-sensitive).
     pub key: Option<String>,
     /// `set-key`: the replacement key line (INI value, or the whole remainder).
+    /// `replace-bytes`: what is put there, in hex.
     pub value: Option<String>,
     /// Key operations: restrict the match to one `[Section]`.
     pub section: Option<String>,
+    /// `replace-bytes`: where the bytes stand in the file it was made for.
+    pub place: Option<usize>,
 }
 
 #[derive(Clone, Debug, Default)]

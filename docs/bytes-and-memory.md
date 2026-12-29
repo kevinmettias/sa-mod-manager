@@ -1,0 +1,133 @@
+# Bytes and memory
+
+What a hex editor and a memory tool do, as commands of the manager: `hex` for any file, `memory` for the
+game while it runs. The window has a page for each, [Bytes and Memory](#in-the-window). Both know what the packages know: the names of the places in a save, and the values of a
+running game. Every command that answers something takes `--json`.
+
+- [Files: `hex`](#files-hex)
+- [The running game: `memory`](#the-running-game-memory)
+- [In the window](#in-the-window)
+- [Other editors and memory tools](#other-editors-and-memory-tools)
+- [Adding a game or a tool](#adding-a-game-or-a-tool)
+
+## Files: `hex`
+
+A place in a file is a number, `4660` or `0x1234`.
+
+| To do this | Command |
+|---|---|
+| Look at bytes | `hex show <file> --at 0x100 --length 64` |
+| Read one place as every kind of number and text | `hex read <file> --at 0x100` |
+| List the places a package has names for | `hex fields <save> --search money` |
+| Find bytes; `??` is any byte | `hex find <file> "8B 45 ?? 89"` |
+| Find a value or a text | `hex find <file> 1500 --type i32`, `hex find <file> 10..20 --type f32`, `hex find <file> carl --type text --any-case` |
+| Find by a regular expression over bytes | `hex find <file> "[A-Z]{4}\x00+" --type regex` |
+| Write a value | `hex set <file> i32:5000 --at 0x100`, `hex set <file> hex:90 90 --at 0x100` |
+| Put bytes in between, or take some out | `hex set <file> hex:00 --at 8 --insert`, `hex remove <file> --at 8 --length 4` |
+| Replace what is found | `hex replace <file> "74 05" "EB 05"`, with `--all` when it is there several times |
+| Compute over a stretch | `hex change <file> xor --with 5A --at 0 --length 64`; also `fill`, `and`, `or`, `not`, `add`, `multiply`, `rotate`, `swap`, `reverse` |
+| Take the last edit back | `hex undo <file>` |
+| Compare two files | `hex compare <a> <b>`, and with `--moves` when bytes were put in or taken out |
+| List texts | `hex strings <file> --search weapon` |
+| Compute checksums | `hex digest <file>`, or of a stretch with `--at` and `--length` |
+| Read a file with a template | `hex template <file>` with the one that fits, or `--with <x.hexpat or x.bt>` |
+| See which parts are packed or encrypted | `hex survey <file>` |
+| Copy bytes into source code | `hex copy <file> --at 0 --length 16 --as c` |
+| Read machine code | `hex code <program> --address 0x53E9A0`, or `--at` for a place in the file |
+| Write machine code | `hex assemble "mov eax, 1; ret"` |
+| Make a patch | `hex patch make <before> <after> --out change.bps`; the ending chooses `bps`, `ips`, `ips32` or `1337` |
+| Apply a patch | `hex patch apply <file> change.bps` |
+| Keep a patch in a profile | `hex patch keep <game file> change.bps`; or a changed copy of the file in place of the patch |
+
+The kinds for `--type` and before a `:` are `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, each with `be` behind it
+when the highest byte comes first, and `text`, `latin1`, `utf16`, `utf16be` and `hex`.
+
+**Templates.** `hex template` runs the patterns of ImHex and the binary templates of 010 Editor itself; neither has
+to be installed. It lists every field it finds with its place, type and value; `--search`, `--depth` and `--limit`
+make the list shorter. `hex templates` lists the ones that are on this computer: your own, in
+`%APPDATA%\sa-mod-manager\templates`, and those of the editors that are installed. The other way round,
+`hex template <save> --export hexpat` or `bt` writes what the package knows about a save as a template.
+
+A command that writes shows each place with what was there and what is there now. `--dry-run` stops there, and
+`--out <new file>` leaves the file as it is. Otherwise the file from before is kept and named, and
+`hex undo` puts it back. Of a file above 128 MiB only the changed bytes are kept and written. A save that a
+running game plays from is not written, as with the save editor.
+
+**Edits that belong to a profile.** `hex patch keep`, and **Keep in the profile** on the Bytes page, leave the
+game's file as it is. The changed bytes go into the profile (the active one, or `--profile <name>`) as
+`replace-bytes` patches: a run puts them in after the mods are copied, and takes them out when it ends. Each
+names the bytes that stand there before, so in another version of the file it finds its place or is left out and
+reported. `profile-patches <profile> --preview <file>` shows what would change, `profile-unpatch` removes them,
+and they travel with an exported profile. Without a patch file, one edit is written as
+`profile-patch <profile> <file> --op replace-bytes --match "5E 74 ?? C3" --with "?? EB ?? ??"`.
+
+## The running game: `memory`
+
+A place in a program is written as memory tools write it, in hex: `B7CE50`, `main+77CE50`, where `main` is the
+program itself, or `[[main+76F5F0]+14]+30`, where `[…]` is the address that stands there. The id of an entry of
+the table stands for its place too.
+
+| To do this | Command |
+|---|---|
+| See what runs, and which version it is | `memory programs` |
+| See the table of the game | `memory table`, `memory table --search health` |
+| Read or write a value | `memory get money`, `memory set money 50000`, `memory get B7CE50 --type i32` |
+| Hold values | `memory hold health=100 armour=100`; `health+` may still rise and `money-` still fall |
+| Find a value | `memory scan 100 --type i32`, change it in the game, `memory next 95`, and so on |
+| Find a value that is not shown | `memory scan unknown --type f32`, then `memory next down`, `up`, `changed`, `same`, `down:5`, `>10` or `10..20` |
+| Find bytes or a text | `memory scan "8B 45 ?? 89" --type hex --all`; `--all` looks at code too |
+| Keep what was found | `memory add main+77CE50 --name Money --type i32 --max 999999` |
+| Find the way that lasts over a restart | `memory pointers <place>`, start the game anew, find the value again, `memory pointers <place> --again` |
+| See what is around a place | `memory show <place>`, `memory structure <place>`, `memory code <place>` |
+| See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |
+| Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
+| Switch a script on and off | `memory add --script <file> --name "No reload"`, `memory on no-reload`, `memory off no-reload` |
+
+Scripts are in the language of Cheat Engine's auto assembler: `[ENABLE]`, `[DISABLE]`, `aobscan`, `alloc`,
+`label`, `registersymbol`, `assert`, `db` and x86 instructions of 32 and 64 bits. Lua, `createthread` and
+`loadlibrary` are refused with their name.
+
+The speed is changed at the clocks that the files of the game ask for the time. A game that finds its clocks in
+another way says so and stays as it is, and one that counts pictures and not time does not change.
+
+Your own entries, the last search and the scripts that are on are in `<game>\.sa-mod-manager\memory\`.
+
+**When the memory is left alone.** The manager only opens the programs of the game in the folder it is asked
+about. It does not open them at all when the active profile is for playing online, or while a program runs that
+the package names as one that watches over the game. When the game can be played online, it changes nothing until
+the profile is said to be for one player: `profile-online <profile> single-player`. There is no way around an
+anti-cheat program here, and none is planned.
+
+What each command prints with `--json` is in `docs/api/bytes_and_memory_json.md`.
+
+## In the window
+
+**Bytes** (`Ctrl+H`) shows any file: open one there, or drop it on the page. Click a byte in the hex or the text half and
+type over it; `Tab` changes the half, `Insert` whether typing puts bytes in between. `Ctrl+Z` and `Ctrl+Y` undo
+and redo, `Ctrl+C` and `Ctrl+V` copy and paste, `Ctrl+F` goes to the search and `F3` to the next place that was
+found. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
+found, the machine code, the fields a template finds as a tree, the differences to another file, and checksums.
+Nothing is written before **Write**; **Keep in the profile** keeps the changes for a profile instead.
+
+**Memory** (`Ctrl+E`) follows the running game: its table, with each value to be typed over or held and each script to be
+switched, how fast the game goes, a search that is narrowed down step by step, and what is known about one place. What is held stays held
+while another page is open, until the window is closed.
+
+## Other editors and memory tools
+
+`hex tools` lists the ones that are here. `hex tools --set <tool> <program>` names one that is not at its usual
+place.
+
+- `hex open <file> --at 0x100 --length 8` opens a file at a place. Without `--in <tool>` it is the one that can be
+  told the most.
+- `hex open <save> --fields` hands over the names of the places in a save as a template of that editor: a pattern
+  file for ImHex, a binary template for 010 Editor.
+- `memory import <table.CT>` takes over a table of Cheat Engine, with its groups, choices, pointers and scripts.
+  What it cannot take over it says.
+- `memory export <table.CT>` writes one, and `memory open` hands the table of the game to Cheat Engine.
+
+## Adding a game or a tool
+
+Both are package data and need no change to the program: `memory.toml` says what a version of a game keeps where,
+and `byte-tools.toml` how another editor is found and what it is told.
+[package-authors.md](package-authors.md) describes their fields.

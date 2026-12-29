@@ -76,6 +76,9 @@ mod cut_off_play;
 mod play_sessions;
 mod program_icon;
 mod display_labels;
+mod bytes_panel;
+mod memory_panel;
+mod own_thread;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, TypedFolder, UiInputs};
 pub(super) use self::mod_details::{FileChoice, ModDetailsTab, ModDetailsEdits, ModDetailsView};
@@ -107,6 +110,8 @@ pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::saved_spots::SavedSpots;
 pub(super) use self::frame_update::TAB_KEYS;
+pub(super) use self::bytes_panel::{BytesPanelState, BytesSide, COLUMNS, TemplateRow, TypedInto, place_of};
+pub(super) use self::memory_panel::{Connection, EntryDraft, KeeperAsk, MOST_LISTED, MemoryPanelState, PlaceAnswer, PlaceSide, ShownEntry, ShownMemory};
 pub(super) use self::game_icons::{GameIcon, GameIcons};
 #[cfg(test)]
 pub(super) use self::game_icons::context_with_icons;
@@ -191,6 +196,7 @@ pub struct MapOpening
 
 pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapOpening>) -> Result<UiClosed, AppError>
 {
+    crate::taskbar_identity::claim();
     let preferences = UiPreferences::load();
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
     let window_size = preferences.window_size();
@@ -335,6 +341,8 @@ pub(super) struct ManagerWindow
     pub(super) leaving: LeavingState,
     /// The Completion panel's checklist report and separate manual marks.
     pub(super) completion: CompletionPanelState,
+    pub(super) bytes: BytesPanelState,
+    pub(super) memory: MemoryPanelState,
     pub(super) steam: SteamPanelState,
     /// The Map view's loaded map, filters and camera.
     pub(super) map_panel: MapPanelState,

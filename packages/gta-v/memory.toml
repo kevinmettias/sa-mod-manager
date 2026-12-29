@@ -1,0 +1,5 @@
+# BattlEye watches over the game when it is started through these. The manager then leaves its memory
+# alone, and nothing here gets around that.
+[guard]
+programs = ["GTA5_BE.exe", "GTA5_Enhanced_BE.exe", "BEService.exe", "BEService_x64.exe"]
+modules = ["BEClient_x64.dll"]

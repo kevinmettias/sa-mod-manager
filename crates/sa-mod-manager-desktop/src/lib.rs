@@ -8,6 +8,7 @@ mod map_file;
 mod preferences;
 mod window;
 mod state;
+mod taskbar_identity;
 mod theme;
 mod views;
 mod widgets;
@@ -17,7 +18,7 @@ pub use map_file::write_map_picture;
 pub use launch_dialog::{BuildProgressRequest, LaunchChoiceRequest, LaunchErrorReport, run_launch_choice, run_launch_error, run_with_build_progress};
 
 use sa_mod_manager_engine::{
-    capabilities, declared_names, game, game_launch, logging, model, planning, settings, workspace,
+    byte_editing, byte_templates, capabilities, declared_names, game, game_launch, live_memory, logging, machine_code, model, planning, settings, workspace,
 };
 #[cfg(test)]
 use sa_mod_manager_engine::reporting;

@@ -59,7 +59,9 @@ pub use install_lock::recover_interrupted_install;
 pub use install_lock::interrupted_install;
 pub(crate) use load_order::{LoadOrderConstraint, solve_load_order};
 pub use package_hold::{HeldOperation, hold_packages};
-pub use patches::{LinePatch, apply_line_patches, key_value_of_line, parse_profile_patches};
+pub use patches::{
+    ByteEdit, LinePatch, PatchOperation, apply_byte_patches, apply_line_patches, byte_patches_between, key_value_of_line, parse_profile_patches,
+};
 pub use profile_deployment::resolve_profile_deployment;
 pub use profile_deployment::{
     ProfileContent, ProfileDeployment, deployment_strategy_identity, order_profile, read_ordered_profile,

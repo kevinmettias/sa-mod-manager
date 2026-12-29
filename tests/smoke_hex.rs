@@ -1,0 +1,192 @@
+//! Smoke tests for `hex`: a file is looked at, changed, patched and put back by the real program.
+
+mod harness;
+
+use harness::*;
+use std::fs;
+use std::path::Path;
+
+fn out(root: &Path, args: &[&str]) -> String
+{
+    return String::from_utf8_lossy(&run(root, args).stdout).into_owned();
+}
+
+fn json(root: &Path, args: &[&str]) -> serde_json::Value
+{
+    let args: Vec<&str> = args.iter().copied().chain(["--json"]).collect();
+    return serde_json::from_str(&out(root, &args)).expect("a JSON document");
+}
+
+fn refusal(root: &Path, args: &[&str]) -> String
+{
+    return String::from_utf8_lossy(&run_failing(root, args).stderr).into_owned();
+}
+
+#[test]
+fn a_value_is_found_changed_and_taken_back()
+{
+    let root = temp_root("hex-change");
+    let path = root.join("config.bin");
+    let mut bytes = b"HEAD\0\0\0\0".to_vec();
+    bytes.extend(1500i32.to_le_bytes());
+    bytes.extend(b"a name\0");
+    fs::write(&path, &bytes).expect("the file");
+    let file = path.to_str().expect("a plain path");
+
+    let shown = out(&root, &["hex", "show", file]);
+    assert!(shown.contains("48 45 41 44") && shown.contains("HEAD"), "{shown}");
+    assert_eq!(json(&root, &["hex", "find", file, "1500", "--type", "i32"])[0]["at"], 8);
+    assert_eq!(json(&root, &["hex", "find", file, "48 ?? 41"])[0]["at"], 0);
+    assert_eq!(json(&root, &["hex", "find", file, "A NAME", "--type", "text", "--any-case"])[0]["at"], 12);
+    assert_eq!(json(&root, &["hex", "strings", file, "--shortest", "6"])[0]["text"], "a name");
+    assert_eq!(json(&root, &["hex", "read", file, "--at", "8"])["at"], 8);
+
+    let dry = out(&root, &["hex", "set", file, "i32:99", "--at", "0x8", "--dry-run"]);
+    assert!(dry.contains("DC 05 00 00") && dry.contains("nothing was written"), "{dry}");
+    assert_eq!(fs::read(&path).expect("the file"), bytes, "a dry run writes nothing");
+
+    let written = out(&root, &["hex", "set", file, "i32:99", "--at", "0x8"]);
+    let backup = written.lines().find_map(|line| return line.strip_prefix("backup: ")).expect("a backup is named");
+    assert_eq!(fs::read(backup).expect("the backup"), bytes);
+    assert_eq!(fs::read(&path).expect("the file")[8..12], 99i32.to_le_bytes());
+
+    out(&root, &["hex", "undo", file]);
+    assert_eq!(fs::read(&path).expect("the file"), bytes);
+}
+
+#[test]
+fn a_change_goes_to_a_new_file_and_leaves_the_first_alone()
+{
+    let root = temp_root("hex-copy");
+    let path = root.join("a.bin");
+    fs::write(&path, b"one two two").expect("the file");
+    let file = path.to_str().expect("a plain path");
+    let copy = root.join("b.bin");
+    let copy_name = copy.to_str().expect("a plain path");
+    let refused = refusal(&root, &["hex", "replace", file, "two", "three", "--type", "text", "--out", copy_name]);
+    assert!(refused.contains("2 times") && refused.contains("--all"), "{refused}");
+    out(&root, &["hex", "replace", file, "two", "three", "--type", "text", "--all", "--out", copy_name]);
+    assert_eq!(fs::read(&copy).expect("the copy"), b"one three three");
+    assert_eq!(fs::read(&path).expect("the file"), b"one two two");
+    assert!(refusal(&root, &["hex", "remove", file, "--at", "0", "--length", "4", "--out", copy_name]).contains("cannot create"));
+    let moved = json(&root, &["hex", "compare", file, copy_name, "--moves"]);
+    assert_eq!(moved[0]["first"]["at"], 5);
+}
+
+#[test]
+fn a_patch_carries_a_change_from_one_copy_to_another()
+{
+    let root = temp_root("hex-patch");
+    let paths = ["before.bin", "after.bin", "other.bin"].map(|name| return root.join(name));
+    let mut bytes: Vec<u8> = (0..=255).cycle().take(5000).collect();
+    fs::write(&paths[0], &bytes).expect("before");
+    fs::write(&paths[2], &bytes).expect("other");
+    bytes[1234] = 0x90;
+    bytes[4000..4004].copy_from_slice(b"\xDE\xAD\xBE\xEF");
+    fs::write(&paths[1], &bytes).expect("after");
+    let [before, after, other] = paths.each_ref().map(|path| return path.to_str().expect("a plain path"));
+    for name in ["change.bps", "change.ips", "change.ips32", "change.1337"]
+    {
+        let patch = root.join(name);
+        let patch = patch.to_str().expect("a plain path");
+        out(&root, &["hex", "patch", "make", before, after, "--out", patch]);
+        let applied = out(&root, &["hex", "patch", "apply", other, patch]);
+        assert!(applied.contains("000004D2"), "{name}: {applied}");
+        assert_eq!(fs::read(&paths[2]).expect("patched"), bytes, "{name}");
+        out(&root, &["hex", "undo", other]);
+    }
+    fs::write(&paths[2], b"something else").expect("other");
+    let patch = root.join("change.bps");
+    let refused = refusal(&root, &["hex", "patch", "apply", other, patch.to_str().expect("a plain path")]);
+    assert!(refused.contains("change.bps"), "{refused}");
+    assert_eq!(fs::read(&paths[2]).expect("other"), b"something else", "a patch for another file changes nothing");
+}
+
+#[test]
+fn code_is_read_from_a_program_by_its_address_and_written_as_text()
+{
+    let root = temp_root("hex-code");
+    let program = binary();
+    let code = json(&root, &["hex", "code", program, "--limit", "8"]);
+    assert_eq!(code["instructions"].as_array().map(Vec::len), Some(8));
+    let address = code["instructions"][3]["at"].as_u64().expect("an address").to_string();
+    let same = json(&root, &["hex", "code", program, "--address", &address, "--limit", "1"]);
+    assert_eq!(same["instructions"][0]["text"], code["instructions"][3]["text"]);
+    assert_eq!(out(&root, &["hex", "assemble", "mov eax, 1; ret"]).trim(), "B8 01 00 00 00 C3");
+}
+
+#[test]
+fn the_tools_of_other_makers_are_listed_and_one_can_be_named()
+{
+    let root = temp_root("hex-tools");
+    let ids = |found: &serde_json::Value| {
+        return found.as_array().expect("a list").iter().map(|tool| return tool["id"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>();
+    };
+    let found = json(&root, &["hex", "tools"]);
+    let known = ids(&found);
+    assert!(known.len() >= 4, "{known:?}");
+    let program = root.join("editor.exe");
+    assert!(refusal(&root, &["hex", "tools", "--set", &known[0], "nowhere.exe"]).contains("is not a program"));
+    fs::write(&program, b"").expect("a file");
+    out(&root, &["hex", "tools", "--set", &known[0], program.to_str().expect("a plain path")]);
+    assert!(json(&root, &["hex", "tools"])[0]["program"].as_str().expect("found").ends_with("editor.exe"));
+    assert!(refusal(&root, &["hex", "tools", "--set", "nobody", "editor.exe"]).contains("no package describes"));
+}
+
+#[test]
+fn a_file_is_read_with_a_template_and_says_where_each_field_is()
+{
+    let root = temp_root("hex-template");
+    fs::write(root.join("pairs.bin"), [b"PAIR".as_slice(), &2u32.to_le_bytes(), &[1, 0, 2, 0], &[3, 0, 4, 0]].concat()).expect("the file");
+    fs::write(root.join("pair.pat"), "struct Pair { u16 one; u16 two; };").expect("what it shares");
+    let pattern = "#include <pair.pat>\n#pragma magic [ 50 41 49 52 ] @ 0x00\nchar mark[4] @ 0;\nu32 count @ 4;\nPair pairs[count] @ 8;";
+    fs::write(root.join("pairs.hexpat"), pattern).expect("the pattern");
+    let binary = "LittleEndian();\nchar mark[4];\nuint count;\nstruct Pair { ushort one; ushort two; } pairs[count];";
+    fs::write(root.join("pairs.bt"), binary).expect("the binary template");
+    let (file, pattern, binary) = (root.join("pairs.bin"), root.join("pairs.hexpat"), root.join("pairs.bt"));
+    let [file, pattern, binary] = [&file, &pattern, &binary].map(|path| return path.to_str().expect("a plain path"));
+    for template in [pattern, binary]
+    {
+        let found = json(&root, &["hex", "template", file, "--with", template]);
+        assert_eq!(found["fault"], serde_json::Value::Null, "{found}");
+        let two = found["fields"].as_array().expect("fields").iter().filter(|field| return field["name"] == "two").map(|field| return (field["at"].clone(), field["value"].clone()));
+        assert_eq!(two.collect::<Vec<_>>(), [(10.into(), "2".into()), (14.into(), "4".into())], "{template}: {found}");
+    }
+    let listed = out(&root, &["hex", "template", file, "--with", pattern, "--search", "count"]);
+    assert!(listed.contains("count = 2") && !listed.contains("mark"), "{listed}");
+    let refused = refusal(&root, &["hex", "template", file, "--with", "no-such-template"]);
+    assert!(refused.contains("there is no template"), "{refused}");
+}
+
+/// What a package knows about a save goes out as a template, and a template that is run finds the same.
+#[test]
+fn the_named_places_of_a_save_go_out_as_a_template_and_come_back()
+{
+    let root = temp_root("hex-template-export");
+    let packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let save = packages.join("saints-row-2").join("fixtures").join("progress_fixture.bbsave");
+    let copy = root.join("sr2save_00.bbsave");
+    fs::copy(save, &copy).expect("a copy of the sample save");
+    let copy = copy.to_str().expect("a plain path");
+    let packages = packages.display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str())];
+    let read = |args: &[&str]| -> serde_json::Value {
+        return serde_json::from_slice(&run_with_env(&root, args, &env).stdout).expect("a JSON document");
+    };
+    let known = read(&["hex", "fields", copy, "--json"]);
+    let known = known.as_array().expect("the named places");
+    assert!(known.len() > 100, "the package knows this save: {}", known.len());
+    for format in ["hexpat", "bt"]
+    {
+        let template = root.join(format!("save.{format}"));
+        let template = template.to_str().expect("a plain path");
+        run_with_env(&root, &["hex", "template", copy, "--export", format, "--out", template], &env);
+        let found = read(&["hex", "template", copy, "--with", template, "--limit", "1000000", "--json"]);
+        assert_eq!(found["fault"], serde_json::Value::Null, "{format}");
+        let places = |fields: &[serde_json::Value], at: &str| -> std::collections::BTreeSet<(u64, u64)> {
+            let places = fields.iter().filter_map(|field| return Some((field[at].as_u64()?, field["length"].as_u64()?)));
+            return places.filter(|(_, length)| return *length > 0).collect();
+        };
+        assert_eq!(places(found["fields"].as_array().expect("fields"), "at"), places(known, "offset"), "{format}");
+    }
+}

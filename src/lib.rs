@@ -6,7 +6,7 @@ mod cli;
 pub use sa_mod_manager_engine::api;
 use sa_mod_manager_desktop as ui;
 use sa_mod_manager_engine::{
-    capabilities, game, game_launch, logging, model, parsing, planning, reporting, settings, workspace,
+    byte_editing, byte_templates, capabilities, game, game_launch, live_memory, logging, machine_code, model, parsing, planning, reporting, settings, workspace,
 };
 #[cfg(test)]
 use sa_mod_manager_engine::test_support;
@@ -119,7 +119,7 @@ mod prelude
         collect_doctor_report, copy_profile, apply_load_order, export_profile_order, import_loot_order,
         import_profile_order, export_loot_userlist, ExternalOrderFormat, ImportOrderOptions, RuleClear,
         update_profile_order_rules, plan_load_order, ConstraintReport, OrderedMod, AddProfilePatch,
-        PatchPreview, add_profile_patch, clear_profile_patches, PatchMerge, export_profile_patches,
+        PatchPreview, add_profile_patch, add_profile_patch_operations, clear_profile_patches, PatchMerge, export_profile_patches,
         import_profile_patches, list_profile_patches, preview_profile_patch, create_profile,
         delete_profile, DifferenceDetail, explain_target_with_diff, learn_bootstrap_baseline,
         patch_template_for_target, collect_dependency_status, export_tool_package, fetch_dependency,

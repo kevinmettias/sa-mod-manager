@@ -1,0 +1,385 @@
+# What the running game keeps where. The addresses are those of version 1.0 US, the one that mods are
+# written for. Source: https://gtamods.com/wiki/Memory_Addresses_(SA).
+
+[[version]]
+name = "1.0 US"
+base = 0x400000
+# The same mark as [[live]] of world-map.toml.
+known_by = { at = [0x82457C], is = 0x94BF }
+
+[[version.value]]
+id = "money"
+name = "Money"
+group = "Player"
+at = [0xB7CE50]
+type = "i32"
+min = -99999999
+max = 999999999
+
+[[version.value]]
+id = "health"
+name = "Health"
+group = "Player"
+note = "The game keeps it at or below the most he can have, which grows with the health skill."
+at = [0xB6F5F0, 0x540]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "max-health"
+name = "Most health he can have"
+group = "Player"
+at = [0xB6F5F0, 0x544]
+type = "f32"
+min = 1
+max = 1000
+
+[[version.value]]
+id = "armour"
+name = "Armour"
+group = "Player"
+at = [0xB6F5F0, 0x548]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "wanted-level"
+name = "Wanted level shown"
+group = "Player"
+note = "The stars on the screen. The police go by a level of their own, so writing here does not call them off."
+at = [0xBAA420]
+type = "i32"
+min = 0
+max = 6
+
+[[version.value]]
+id = "most-wanted-level"
+name = "Highest wanted level"
+group = "Player"
+note = "0 keeps the police away."
+at = [0x8CDEE4]
+type = "i32"
+min = 0
+max = 6
+
+[[version.value]]
+id = "position-x"
+name = "Place, east"
+group = "Player/Place"
+at = [0xB6F5F0, 0x14, 0x30]
+type = "f32"
+
+[[version.value]]
+id = "position-y"
+name = "Place, north"
+group = "Player/Place"
+at = [0xB6F5F0, 0x14, 0x34]
+type = "f32"
+
+[[version.value]]
+id = "position-z"
+name = "Place, height"
+group = "Player/Place"
+at = [0xB6F5F0, 0x14, 0x38]
+type = "f32"
+
+[[version.value]]
+id = "vehicle-health"
+name = "Condition of the vehicle"
+group = "Vehicle"
+note = "Of the one he drives or drove last. 1000 is undamaged; below 250 it burns."
+at = [0xB6F5F0, 0x58C, 0x4C0]
+type = "f32"
+min = 0
+max = 100000
+
+[[version.value]]
+id = "hour"
+name = "Hour"
+group = "World"
+at = [0xB70153]
+type = "u8"
+min = 0
+max = 23
+
+[[version.value]]
+id = "minute"
+name = "Minute"
+group = "World"
+at = [0xB70152]
+type = "u8"
+min = 0
+max = 59
+
+[[version.value]]
+id = "weekday"
+name = "Day of the week"
+group = "World"
+at = [0xB7014E]
+type = "u8"
+min = 1
+max = 7
+choices = [
+    { value = "1", name = "Sunday" }, { value = "2", name = "Monday" }, { value = "3", name = "Tuesday" },
+    { value = "4", name = "Wednesday" }, { value = "5", name = "Thursday" }, { value = "6", name = "Friday" },
+    { value = "7", name = "Saturday" },
+]
+
+[[version.value]]
+id = "days"
+name = "Days passed"
+group = "World"
+at = [0xB79038]
+type = "i32"
+min = 0
+
+[[version.value]]
+id = "minute-length"
+name = "Length of a minute"
+group = "World"
+note = "In thousandths of a second; 1000 unless it was changed."
+at = [0xB7015C]
+type = "u32"
+min = 1
+
+[[version.value]]
+id = "gravity"
+name = "Gravity"
+group = "World"
+note = "0.008 unless it was changed."
+at = [0x863984]
+type = "f32"
+min = -1
+max = 1
+
+[[version.value]]
+id = "speed"
+name = "Speed of the game"
+group = "World"
+note = "1 is the usual speed."
+at = [0xB7CB64]
+type = "f32"
+min = 0
+max = 10
+
+[[version.value]]
+id = "fat"
+name = "Fat"
+group = "Body"
+at = [0xB793D4]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "stamina"
+name = "Stamina"
+group = "Body"
+at = [0xB793D8]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "muscle"
+name = "Muscle"
+group = "Body"
+at = [0xB793DC]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "health-skill"
+name = "Health skill"
+group = "Body"
+at = [0xB793E0]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "sex-appeal"
+name = "Sex appeal"
+group = "Body"
+at = [0xB793E4]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "lung-capacity"
+name = "Lung capacity"
+group = "Body"
+at = [0xB791A4]
+type = "i32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "respect"
+name = "Respect"
+group = "Body"
+at = [0xB79480]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "driving-skill"
+name = "Driving"
+group = "Skills"
+at = [0xB790A0]
+type = "i32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "flying-skill"
+name = "Flying"
+group = "Skills"
+at = [0xB7919C]
+type = "i32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "bike-skill"
+name = "Motorcycles"
+group = "Skills"
+at = [0xB791B4]
+type = "i32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "cycling-skill"
+name = "Cycling"
+group = "Skills"
+at = [0xB791B8]
+type = "i32"
+min = 0
+max = 1000
+
+[[version.value]]
+id = "endless-health"
+name = "Endless health"
+group = "Cheats"
+note = "The switch of the cheat that the game itself has."
+at = [0x96916D]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "endless-air"
+name = "Endless air under water"
+group = "Cheats"
+at = [0x96916E]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "endless-ammo"
+name = "Endless ammunition"
+group = "Cheats"
+at = [0x969178]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "high-jumps"
+name = "High jumps"
+group = "Cheats"
+at = [0x96916C]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "hard-punches"
+name = "Hard punches"
+group = "Cheats"
+at = [0x969173]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "flying-cars"
+name = "Flying cars"
+group = "Cheats"
+at = [0x969160]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "cars-on-water"
+name = "Cars drive on water"
+group = "Cheats"
+at = [0x969152]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "wanted-level-stays"
+name = "The wanted level stays as it is"
+group = "Cheats"
+at = [0x969171]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "aiming-from-cars"
+name = "Free aiming from vehicles"
+group = "Cheats"
+at = [0x969179]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "never-hungry"
+name = "Never hungry"
+group = "Cheats"
+at = [0x969174]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+[[version.value]]
+id = "radar"
+name = "Radar"
+group = "Screen"
+at = [0xBA676C]
+type = "u8"
+min = 0
+max = 2
+choices = [{ value = "0", name = "map and marks" }, { value = "1", name = "marks alone" }, { value = "2", name = "off" }]
+
+[[version.value]]
+id = "display"
+name = "Health, money and weapon on the screen"
+group = "Screen"
+at = [0xBA6769]
+type = "u8"
+min = 0
+max = 1
+choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]

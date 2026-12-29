@@ -17,6 +17,10 @@ pub mod workspace;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 
+pub use sa_mod_manager_byte_editing as byte_editing;
+pub use sa_mod_manager_byte_templates as byte_templates;
+pub use sa_mod_manager_live_memory as live_memory;
+pub use sa_mod_manager_machine_code as machine_code;
 pub use sa_mod_manager_packages as capabilities;
 pub use sa_mod_manager_packages::adapter_codecs;
 pub use sa_mod_manager_packages::declared_names;
@@ -140,7 +144,7 @@ mod prelude
         collect_cross_kind_collisions, BootstrapCollision, collect_bootstrap_plan, collect_bootstrap_installs,
         collect_profile_conflict_report, ShadowedMod, CrossKindCollision, suggest_step_choices, ManualStepTarget,
         ManualStepTargetReport, is_config_conflict_target, collect_bootstrap_report, collect_doctor_report,
-        RuleClear, ConstraintReport, AddProfilePatch, add_profile_patch, collect_declared_requirements,
+        RuleClear, ConstraintReport, AddProfilePatch, add_profile_patch, add_profile_patch_operations, collect_declared_requirements,
         DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
         DECLARED_STATUS_VERSION_MISMATCH, DeclaredRequirement, inspect_tool_package, tool_package_target_label, PlanDetail,
         RunPlan, collect_run_plan_including_runtime, collect_run_plan_with_identity, GameCompatEvaluation,

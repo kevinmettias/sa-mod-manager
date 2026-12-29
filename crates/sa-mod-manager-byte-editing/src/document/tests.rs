@@ -89,6 +89,20 @@ fn several_changes_are_one_step()
 }
 
 #[test]
+fn a_new_content_changes_only_what_differs()
+{
+    let mut edited = Document::new(b"one two three".to_vec());
+    edited.replace_content("Patch", b"one TWO threE").expect("it can be read");
+    assert_eq!(edited.changed_stretches(), [ChangedStretch { at: 4, length: 3 }, ChangedStretch { at: 12, length: 1 }]);
+    edited.replace_content("Patch", b"four").expect("it can be read");
+    assert_eq!(text(&edited), "four");
+    edited.undo();
+    assert_eq!(text(&edited), "one TWO threE");
+    edited.undo();
+    assert!(!edited.is_changed());
+}
+
+#[test]
 fn many_random_changes_give_what_a_plain_list_of_bytes_gives()
 {
     let mut plain: Vec<u8> = (0..=255).collect();

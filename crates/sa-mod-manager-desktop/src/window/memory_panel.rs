@@ -1,0 +1,334 @@
+//! What the Memory page shows of the running game: its table, kept up to date and held by a thread of
+//! its own, the search for a value, and what was asked about one place.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
+use eframe::egui;
+use crate::byte_editing::search::BytePattern;
+use crate::byte_editing::values::{Endian, ValueKind, hex};
+use crate::live_memory::place::Place;
+use crate::live_memory::pointer_search::{PointerMap, PointerOptions, still_leading};
+use crate::live_memory::scan::{Area, Condition, Progress, Scan, Sought};
+use crate::live_memory::space::{Space, SpaceBytes};
+use crate::live_memory::structure::{Likely, members};
+use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
+use crate::machine_code::reading::{LONGEST, instructions, starts_before};
+use crate::prelude::AppError;
+use crate::workspace::game_memory::kept::{keep_ways, kept_ways};
+use crate::workspace::game_memory::{GameMemory, Purpose, Run};
+
+use super::own_thread::Job;
+
+mod keeper;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use self::keeper::{Connection, Keeper, KeeperAsk, ShownEntry, ShownMemory};
+
+/// So many of the places that were found are listed.
+pub(crate) const MOST_LISTED: usize = 200;
+
+/// A place that a search found, with the text by which it is found again after a restart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FoundPlace
+{
+    pub(crate) at: u64,
+    pub(crate) place: String,
+}
+
+/// A search that was begun, between two of its steps.
+pub(crate) struct OpenSearch
+{
+    run: Run,
+    scan: Scan,
+    /// The kind it is for, as an entry of the table has it.
+    pub(crate) kind: String,
+    pub(crate) count: u64,
+    pub(crate) is_everything: bool,
+    pub(crate) places: Vec<FoundPlace>,
+}
+
+/// What is asked about one place.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PlaceSide
+{
+    /// What instructions write there.
+    #[default]
+    Writers,
+    Readers,
+    /// What is around it, read as a structure.
+    Around,
+    Code,
+    /// The ways to it over pointers.
+    Ways,
+}
+
+/// The answer to it.
+pub(crate) enum PlaceAnswer
+{
+    Hits(Vec<Hit>),
+    Lines(Vec<PlaceLine>),
+    Ways(Vec<String>),
+}
+
+/// A line about a place in the memory, and where it leads.
+#[derive(Clone, Debug)]
+pub(crate) struct PlaceLine
+{
+    pub(crate) text: String,
+    pub(crate) hint: String,
+    pub(crate) leads_to: Option<u64>,
+}
+
+/// The state of the page.
+#[derive(Default)]
+pub(crate) struct MemoryPanelState
+{
+    keeper: Option<Keeper>,
+    pub(crate) table_search: String,
+    /// What is typed for a search, and the kind it is for.
+    pub(crate) search_text: String,
+    pub(crate) search_kind: String,
+    pub(crate) looks_at_code: bool,
+    pub(crate) search: Option<OpenSearch>,
+    pub(crate) searching: Option<Job<OpenSearch>>,
+    /// The place that is asked about, as it was written.
+    pub(crate) place: String,
+    pub(crate) place_side: PlaceSide,
+    pub(crate) asking: Option<Job<PlaceAnswer>>,
+    pub(crate) answer: Option<PlaceAnswer>,
+    /// The entry that is being added by hand.
+    pub(crate) draft: Option<EntryDraft>,
+}
+
+/// An entry as it is typed.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct EntryDraft
+{
+    pub(crate) name: String,
+    pub(crate) group: String,
+    pub(crate) at: String,
+    pub(crate) kind: String,
+    pub(crate) script: Option<String>,
+}
+
+impl MemoryPanelState
+{
+    /// Keep up with the game in this folder, and take in what was finished. Returns what went wrong.
+    pub(crate) fn follow(&mut self, context: &egui::Context, root: &Path) -> Option<AppError>
+    {
+        if self.keeper.as_ref().is_none_or(|keeper| return keeper.game_root() != root)
+        {
+            *self = Self {
+                keeper: Some(Keeper::begin(context, root)),
+                search_kind: if self.search_kind.is_empty() { "i32".to_string() } else { std::mem::take(&mut self.search_kind) },
+                ..Self::default()
+            };
+        }
+        if let Some(keeper) = &self.keeper
+        {
+            keeper.is_watched();
+        }
+        let mut problem = self.keeper.as_ref().and_then(Keeper::take_problem);
+        if let Some(done) = self.searching.as_ref().and_then(Job::take)
+        {
+            self.searching = None;
+            match done
+            {
+                Ok(search) => {
+                    if let (Some(keeper), Ok(kind)) = (&self.keeper, ValueKind::parse(&search.kind))
+                    {
+                        keeper.ask(KeeperAsk::Look { places: search.places.iter().map(|place| return place.at).collect(), kind });
+                    }
+                    self.search = Some(search);
+                }
+                Err(why) => problem = Some(why),
+            }
+        }
+        if let Some(done) = self.asking.as_ref().and_then(Job::take)
+        {
+            self.asking = None;
+            match done
+            {
+                Ok(answer) => self.answer = Some(answer),
+                Err(why) => problem = Some(why),
+            }
+        }
+        return problem;
+    }
+
+    /// Whether it is not known yet how the game stands, or something is still looked for.
+    pub(crate) fn is_loading(&self) -> bool
+    {
+        return self.shown().connection == Connection::Unknown || self.searching.is_some() || self.asking.is_some();
+    }
+
+    pub(crate) fn shown(&self) -> ShownMemory
+    {
+        return self.keeper.as_ref().map(Keeper::shown).unwrap_or_default();
+    }
+
+    pub(crate) fn ask(&self, ask: KeeperAsk)
+    {
+        if let Some(keeper) = &self.keeper
+        {
+            keeper.ask(ask);
+        }
+    }
+
+    fn game_root(&self) -> PathBuf
+    {
+        return self.keeper.as_ref().map(|keeper| return keeper.game_root().to_path_buf()).unwrap_or_default();
+    }
+
+    /// Begin a search, or go on with the one that is open.
+    pub(crate) fn begin_search(&mut self, context: &egui::Context, text: &str, is_first: bool)
+    {
+        let (root, text, kind) = (self.game_root(), text.to_string(), self.search_kind.clone());
+        let is_everywhere = self.looks_at_code;
+        let open = if is_first { None } else { self.search.take() };
+        if is_first
+        {
+            self.search = None;
+        }
+        self.searching = Some(Job::begin(context, move |progress| {
+            let memory = GameMemory::open(&root, None, Purpose::Look)?;
+            return match open
+            {
+                Some(open) => next_step(&memory, open, &text, progress),
+                None => first_step(&memory, kind, &text, is_everywhere, progress),
+            };
+        }));
+    }
+
+    /// Find out what is asked about the place.
+    pub(crate) fn ask_about_place(&mut self, context: &egui::Context, is_again: bool)
+    {
+        let (root, place, side) = (self.game_root(), self.place.clone(), self.place_side);
+        self.answer = None;
+        self.asking = Some(Job::begin(context, move |progress| return about_place(&root, &place, side, is_again, progress)));
+    }
+}
+
+fn sought(kind: ValueKind, text: &str) -> Result<(Sought, Condition), String>
+{
+    return match kind
+    {
+        ValueKind::Number(kind, _) => Ok((Sought::Number(kind), Condition::parse(kind, text)?)),
+        ValueKind::Bytes => Ok((Sought::Pattern(BytePattern::parse(text)?), Condition::Unknown)),
+        ValueKind::Text(_) => Ok((Sought::Pattern(BytePattern::exact(&kind.encode(text)?)), Condition::Unknown)),
+    };
+}
+
+fn first_step(memory: &GameMemory, kind: String, text: &str, is_everywhere: bool, progress: &Progress) -> Result<OpenSearch, AppError>
+{
+    let (sought, condition) = ValueKind::parse(&kind).and_then(|kind| return sought(kind, text)).map_err(AppError::Usage)?;
+    let area = Area { is_only_writable: !is_everywhere, has_mapped: is_everywhere, ..Area::default() };
+    let scan = Scan::first(&memory.program, sought, &condition, &area, progress).map_err(AppError::Usage)?;
+    return Ok(opened(memory, scan, kind));
+}
+
+fn next_step(memory: &GameMemory, open: OpenSearch, text: &str, progress: &Progress) -> Result<OpenSearch, AppError>
+{
+    if open.run != memory.run
+    {
+        return Err(AppError::Usage("the game was started anew since this search was begun; begin it again".to_string()));
+    }
+    let OpenSearch { mut scan, kind, .. } = open;
+    let condition = match scan.sought()
+    {
+        Sought::Number(kind) => Condition::parse(*kind, text).map_err(AppError::Usage)?,
+        Sought::Pattern(_) => Condition::Unchanged,
+    };
+    scan.again(&memory.program, &condition, progress).map_err(AppError::Usage)?;
+    return Ok(opened(memory, scan, kind));
+}
+
+fn opened(memory: &GameMemory, scan: Scan, kind: String) -> OpenSearch
+{
+    let places = scan.places(MOST_LISTED).iter().map(|found| {
+        return FoundPlace { at: found.at, place: Place::of(&memory.program, found.at).to_string() };
+    });
+    return OpenSearch { run: memory.run, count: scan.count(), is_everything: scan.is_everything(), places: places.collect(), scan, kind };
+}
+
+/// So long instructions are waited for that use a place.
+const WATCHED_FOR: Duration = Duration::from_secs(60);
+const LINES_OF_CODE: usize = 40;
+const LINES_BEFORE: usize = 12;
+const STRUCTURE_BYTES: usize = 0x200;
+
+fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progress: &Progress) -> Result<PlaceAnswer, AppError>
+{
+    let is_watch = matches!(side, PlaceSide::Writers | PlaceSide::Readers);
+    let memory = GameMemory::open(root, None, if is_watch { Purpose::Change } else { Purpose::Look })?;
+    let at = memory.place(place)?;
+    return match side
+    {
+        PlaceSide::Writers | PlaceSide::Readers => {
+            let purpose = if side == PlaceSide::Writers { Use::Write } else { Use::Access };
+            let options = WatchOptions { place: at, length: 4, purpose, most_time: WATCHED_FOR };
+            let is_stopped: &AtomicBool = &progress.is_cancelled;
+            watch(&memory.program, &options, is_stopped, &|_| return false).map(PlaceAnswer::Hits).map_err(AppError::Usage)
+        }
+        PlaceSide::Around => Ok(PlaceAnswer::Lines(around(&memory, at))),
+        PlaceSide::Code => Ok(PlaceAnswer::Lines(code(&memory, at))),
+        PlaceSide::Ways => {
+            let ways = if is_again
+            {
+                still_leading(&memory.program, &kept_ways(root)?, at)
+            }
+            else
+            {
+                PointerMap::of(&memory.program).ways_to(&memory.program, at, PointerOptions::default())
+            };
+            keep_ways(root, &ways)?;
+            Ok(PlaceAnswer::Ways(ways.iter().map(ToString::to_string).collect()))
+        }
+    };
+}
+
+fn around(memory: &GameMemory, at: u64) -> Vec<PlaceLine>
+{
+    let found = members(&memory.program, at, STRUCTURE_BYTES).into_iter().map(|member| {
+        let (kind, leads_to) = match member.likely
+        {
+            Likely::Value(kind) => (kind.id(), None),
+            Likely::Pointer(to) => ("pointer".to_string(), Some(to)),
+        };
+        let place = at.saturating_add(member.offset);
+        return PlaceLine { text: format!("+{:03X}  {kind:<8} {}", member.offset, member.text), hint: memory.program.name_of(place), leads_to };
+    });
+    return found.collect();
+}
+
+fn code(memory: &GameMemory, at: u64) -> Vec<PlaceLine>
+{
+    let space = SpaceBytes(&memory.program);
+    let width = memory.program.width();
+    let back = u64::try_from(LINES_BEFORE.saturating_mul(LONGEST)).unwrap_or(0).min(at);
+    use crate::byte_editing::source::ByteSource;
+    let before = space.bytes(at.saturating_sub(back), usize::try_from(back).unwrap_or(0)).unwrap_or_default();
+    let from = starts_before(&before, at, width, LINES_BEFORE).first().copied().unwrap_or(at);
+    let bytes = space.bytes_up_to(from, LINES_OF_CODE.saturating_mul(LONGEST));
+    let rows = instructions(&bytes, from, width, LINES_OF_CODE).into_iter().map(|row| {
+        let mark = if row.at == at { '>' } else { ' ' };
+        return PlaceLine {
+            text: format!("{mark} {:<24} {}", memory.program.name_of(row.at), row.text),
+            hint: hex(&row.bytes),
+            leads_to: row.target.or(row.memory),
+        };
+    });
+    return rows.collect();
+}
+
+/// What stands at a place, as a kind of value.
+fn value_at(memory: &GameMemory, at: u64, kind: ValueKind) -> Option<String>
+{
+    let ValueKind::Number(number, _) = kind else
+    {
+        return memory.program.bytes(at, kind.length().unwrap_or(16)).and_then(|bytes| return kind.show(&bytes));
+    };
+    return number.decode(&memory.program.bytes(at, number.length())?, Endian::Little).map(|number| return number.to_string());
+}

@@ -10,9 +10,13 @@ pub mod pointer_search;
 pub mod scan;
 pub mod script;
 pub mod space;
+pub mod speed;
 pub mod structure;
 pub mod table;
-#[cfg(test)]
-mod made_up;
+#[cfg(any(test, feature = "test-support"))]
+pub mod made_up;
 #[cfg(windows)]
+pub mod system;
+#[cfg(not(windows))]
+#[path = "no_system.rs"]
 pub mod system;

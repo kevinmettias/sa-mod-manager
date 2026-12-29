@@ -48,6 +48,37 @@ pub enum Condition
 
 impl Condition
 {
+    /// Read a condition as people write it: `100`, `!=100`, `>5`, `<5`, `10..20`, `unknown`, `changed`,
+    /// `same`, `up`, `down`, `up:5` and `down:5`.
+    ///
+    /// # Errors
+    /// When the number in it is none of this kind.
+    pub fn parse(kind: NumberKind, text: &str) -> Result<Self, String>
+    {
+        let text = text.trim();
+        let wanted = |text: &str| return Wanted::parse(kind, text);
+        if let Some((least, most)) = text.split_once("..")
+        {
+            return Ok(Self::Between(wanted(least)?, wanted(most)?));
+        }
+        for (sign, condition) in [("!=", Self::IsNot as fn(Wanted) -> Self), (">", Self::Above), ("<", Self::Below), ("up:", Self::IncreasedBy), ("down:", Self::DecreasedBy)]
+        {
+            if let Some(number) = text.strip_prefix(sign)
+            {
+                return wanted(number).map(condition);
+            }
+        }
+        return match text
+        {
+            "unknown" => Ok(Self::Unknown),
+            "changed" => Ok(Self::Changed),
+            "same" => Ok(Self::Unchanged),
+            "up" => Ok(Self::Increased),
+            "down" => Ok(Self::Decreased),
+            number => wanted(number).map(Self::Is),
+        };
+    }
+
     #[must_use]
     pub fn needs_earlier(&self) -> bool
     {

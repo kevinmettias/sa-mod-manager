@@ -1,6 +1,7 @@
 //! The instructions of x86 and x64 programs as text, and text as instructions. Nothing
 //! here reads a program: it is handed bytes and the place they stand at.
 
+pub mod image;
 pub mod reading;
 pub mod writing;
 
