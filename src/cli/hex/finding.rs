@@ -5,10 +5,14 @@ use crate::byte_editing::search::{Expression, Query, SearchOptions, find_all};
 use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::survey::texts;
 use crate::byte_editing::values::{ValueKind, hex, parse_place};
-use crate::prelude::AppError;
+use crate::prelude::{AppError, Path, PathBuf};
+use crate::workspace::byte_files::{ByteFile, files_of_folder, files_of_mods, find_in_files};
+use std::sync::atomic::AtomicBool;
 use super::{Given, count, file, held, limit, print_json_report, stretch, told, usage_error};
 
 const USUAL_MATCHES: usize = 100;
+/// So many places of each file are listed when many files are searched.
+const USUAL_IN_EACH: usize = 3;
 /// Moves are looked for in memory, and in files of this size at most.
 const MOST_FOR_MOVES: u64 = 64 * 1024 * 1024;
 
@@ -29,9 +33,62 @@ pub(super) fn query(given: &Given, text: &str) -> Result<Query, AppError>
     return query.map_err(told);
 }
 
+/// Search a folder, or with `--mods` the files of every mod of the game. The words are what to find.
+fn find_in_many(given: &mut Given, folder: Option<&Path>) -> Result<(), AppError>
+{
+    let text = given.rest("what to find")?;
+    let query = query(given, &text)?;
+    let names: Vec<String> = given.value("--name").map(|names| return names.split(';').map(|name| return name.trim().to_string()).collect()).unwrap_or_default();
+    let groups = match folder
+    {
+        Some(folder) => files_of_folder(folder, &names)?,
+        None => files_of_mods(&given.game_root(), &names)?,
+    };
+    let alignment = given.parsed("--step", parse_place)?.unwrap_or(1).max(1);
+    let options = SearchOptions { limit: limit(given, USUAL_IN_EACH)?, alignment, ..SearchOptions::default() };
+    let found = find_in_files(&groups, &query, options, &AtomicBool::new(false));
+    if given.is_json()
+    {
+        let files: Vec<_> = found.files.iter().map(|file| {
+            let places: Vec<_> = file.places.iter().map(|(place, _)| return serde_json::json!({ "at": place.at, "length": place.length })).collect();
+            let owner = Some(&file.group).filter(|group| return !group.is_empty());
+            return serde_json::json!({ "mod": owner, "file": file.path, "places": places, "has_more": file.is_cut });
+        }).collect();
+        let not_read: Vec<_> = found.not_read.iter().map(|(path, why)| return serde_json::json!({ "file": path, "why": why })).collect();
+        return print_json_report(&serde_json::json!({ "searched": found.searched, "files": files, "not_read": not_read }));
+    }
+    for file in &found.files
+    {
+        println!("{}{}", if file.group.is_empty() { String::new() } else { format!("{}: ", file.group) }, file.name);
+        for (place, bytes) in &file.places
+        {
+            println!("  {:08X}  {}  {}", place.at, hex(bytes), crate::byte_editing::listing::readable(bytes));
+        }
+        if file.is_cut
+        {
+            println!("  and more: --limit says how many of each file are shown");
+        }
+    }
+    for (path, why) in &found.not_read
+    {
+        println!("not read: {}: {why}", path.display());
+    }
+    println!("in {} of {} files", found.files.len(), found.searched);
+    return Ok(());
+}
+
 pub(super) fn find(mut given: Given) -> Result<(), AppError>
 {
-    let file = file(&mut given)?;
+    if given.has("--mods")
+    {
+        return find_in_many(&mut given, None);
+    }
+    let path = PathBuf::from(given.word("file")?);
+    if path.is_dir()
+    {
+        return find_in_many(&mut given, Some(&path));
+    }
+    let file = ByteFile::open(&path)?;
     let text = given.rest("what to find")?;
     let query = query(&given, &text)?;
     let from = given.parsed("--from", parse_place)?.unwrap_or(0);

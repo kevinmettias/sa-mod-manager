@@ -12,6 +12,7 @@ use crate::live_memory::pointer_search::{PointerMap, PointerOptions, still_leadi
 use crate::live_memory::scan::{Area, Condition, Progress, Scan, Sought};
 use crate::live_memory::space::{Space, SpaceBytes};
 use crate::live_memory::structure::{Likely, members};
+use crate::live_memory::system::trace::End;
 use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions, starts_before};
 use crate::prelude::AppError;
@@ -58,6 +59,8 @@ pub(crate) enum PlaceSide
     #[default]
     Writers,
     Readers,
+    /// What the game does from there on, instruction by instruction.
+    Steps,
     /// What is around it, read as a structure.
     Around,
     Code,
@@ -301,12 +304,13 @@ fn opened(memory: &GameMemory, scan: Scan, kind: String) -> OpenSearch
 /// So long instructions are waited for that use a place.
 const WATCHED_FOR: Duration = Duration::from_secs(60);
 const LINES_OF_CODE: usize = 40;
+const MOST_STEPS: usize = 500;
 const LINES_BEFORE: usize = 12;
 const STRUCTURE_BYTES: usize = 0x200;
 
 fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progress: &Progress) -> Result<PlaceAnswer, AppError>
 {
-    let is_watch = matches!(side, PlaceSide::Writers | PlaceSide::Readers);
+    let is_watch = matches!(side, PlaceSide::Writers | PlaceSide::Readers | PlaceSide::Steps);
     let memory = GameMemory::open(root, None, if is_watch { Purpose::Change } else { Purpose::Look })?;
     let at = memory.place(place)?;
     return match side
@@ -317,6 +321,7 @@ fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progre
             let is_stopped: &AtomicBool = &progress.is_cancelled;
             watch(&memory.program, &options, is_stopped, &|_| return false).map(PlaceAnswer::Hits).map_err(AppError::Usage)
         }
+        PlaceSide::Steps => steps(&memory, at, &progress.is_cancelled).map(PlaceAnswer::Lines),
         PlaceSide::Around => Ok(PlaceAnswer::Lines(around(&memory, at))),
         PlaceSide::Code => Ok(PlaceAnswer::Lines(code(&memory, at))),
         PlaceSide::Ways => {
@@ -332,6 +337,21 @@ fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progre
             Ok(PlaceAnswer::Ways(ways.iter().map(ToString::to_string).collect()))
         }
     };
+}
+
+/// Each instruction that is run from there on, with the registers that the one before it changed.
+fn steps(memory: &GameMemory, at: u64, is_stopped: &AtomicBool) -> Result<Vec<PlaceLine>, AppError>
+{
+    let trace = memory.trace(at, MOST_STEPS, false, WATCHED_FOR, is_stopped)?;
+    if trace.end == End::NeverThere
+    {
+        return Err(AppError::Usage("the game did not come to this place while it was watched".to_string()));
+    }
+    let before = std::iter::once(None).chain(trace.steps.iter().map(Some));
+    return Ok(trace.steps.iter().zip(before).map(|(step, before)| {
+        let registers: Vec<String> = step.registers.iter().map(|(name, value)| return format!("{name} = {value:X}")).collect();
+        return PlaceLine { text: format!("{}  {}   {}", step.place, step.text, step.news_since(before)), hint: registers.join("\n"), leads_to: None };
+    }).collect());
 }
 
 fn around(memory: &GameMemory, at: u64) -> Vec<PlaceLine>

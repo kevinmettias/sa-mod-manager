@@ -118,6 +118,64 @@ pub mod watch
     }
 }
 
+pub mod trace
+{
+    use super::RunningProgram;
+    use std::sync::atomic::AtomicBool;
+    use std::time::Duration;
+
+    pub struct TraceOptions<'a>
+    {
+        pub place: u64,
+        pub most_steps: usize,
+        pub goes_into_calls: bool,
+        pub most_time: Duration,
+        pub is_of_game: &'a dyn Fn(u64) -> bool,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Step
+    {
+        pub at: u64,
+        pub place: String,
+        pub text: String,
+        pub depth: usize,
+        pub registers: Vec<(&'static str, u64)>,
+    }
+
+    impl Step
+    {
+        #[must_use]
+        pub fn news_since(&self, _before: Option<&Self>) -> String
+        {
+            return String::new();
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum End
+    {
+        NeverThere,
+        Returned,
+        Enough,
+        Stopped,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Trace
+    {
+        pub steps: Vec<Step>,
+        pub end: End,
+    }
+
+    /// # Errors
+    /// Never: there is no program that it could be called for.
+    pub fn trace(program: &RunningProgram, _options: &TraceOptions<'_>, _is_stopped: &AtomicBool) -> Result<Trace, String>
+    {
+        match *program {}
+    }
+}
+
 /// The keyboard is not asked here, as there is no game to play.
 pub mod keys
 {

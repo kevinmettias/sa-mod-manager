@@ -11,15 +11,19 @@ use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
 use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, take_back_edit};
 
+mod many_files;
 mod notes;
 mod overview;
+mod script_run;
 mod template_run;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub(crate) use self::many_files::{ManyRow, SearchOfMany};
 pub(crate) use self::notes::{NoteDraft, TextsOfFile};
 pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
+pub(crate) use self::script_run::{ScriptResult, ScriptsOfFile};
 pub(crate) use self::template_run::{TemplateRow, TemplatesOfFile};
 
 /// The bytes in a line of the view.
@@ -44,6 +48,8 @@ pub(crate) enum BytesSide
     Checksums,
     /// The fields that a template finds.
     Template,
+    /// What a script changes.
+    Script,
     /// What a person noted about places.
     Notes,
     /// The runs of letters in it.
@@ -107,6 +113,10 @@ pub(crate) struct BytesPanelState
     pub(crate) field_search: String,
     pub(crate) wants_search: bool,
     pub(crate) templates: TemplatesOfFile,
+    pub(crate) scripts: ScriptsOfFile,
+    pub(crate) many: SearchOfMany,
+    /// A file that a line of the page leads to, to be opened when the page is drawn.
+    pub(crate) wants_open: Option<PathBuf>,
     /// The note that is being typed.
     pub(crate) note: NoteDraft,
     pub(crate) texts: TextsOfFile,
@@ -135,8 +145,13 @@ impl BytesPanelState
             is_big_endian: self.is_big_endian,
             search_kind: std::mem::take(&mut self.search_kind),
             search: std::mem::take(&mut self.search),
+            many: std::mem::take(&mut self.many),
             ..Self::default()
         };
+        if let Some((at, length)) = self.many.place_in(path)
+        {
+            self.go_to(at, length);
+        }
         return Ok(());
     }
 
@@ -322,6 +337,8 @@ impl BytesPanelState
             return Ok(());
         };
         let document = &open.file.document;
+        // What is found in this file takes the place of what was found in many.
+        self.many = SearchOfMany::default();
         self.found = find_all(document, 0..document.end(), &query, SearchOptions { limit: MOST_FOUND, ..SearchOptions::default() });
         self.side = BytesSide::Found;
         self.go_to_found(true);
@@ -447,6 +464,7 @@ impl BytesPanelState
                     "compared" => BytesSide::Compared,
                     "checksums" => BytesSide::Checksums,
                     "template" => BytesSide::Template,
+                    "script" => BytesSide::Script,
                     "notes" => BytesSide::Notes,
                     "texts" => BytesSide::Texts,
                     "overview" => BytesSide::Overview,

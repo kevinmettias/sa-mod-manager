@@ -4,6 +4,7 @@ use super::Table;
 use crate::machine::{Machine, Stop, Value};
 use crate::syntax::Scalar;
 use sa_mod_manager_byte_editing::search::{BytePattern, Expression, Match, Query, SearchOptions, find_all, find_next, find_previous};
+use std::ops::Range;
 use std::rc::Rc;
 
 pub(super) const TEMPLATES: Table = &[("RegExMatch", matches_whole), ("RegExMatchW", matches_whole)];
@@ -107,23 +108,10 @@ fn end_of_group(text: &str) -> Option<usize>
     return None;
 }
 
-/// The bytes of what is looked for. A number has as many as its type, or four.
-fn bytes_of(machine: &mut Machine<'_>, given: &[Value]) -> Result<Vec<u8>, Stop>
-{
-    return match machine.given(given, 0)?
-    {
-        Value::Text(_) => machine.given_text(given, 0),
-        value => {
-            let scalar = given.first().and_then(|value| return machine.scalar_of_value(value)).unwrap_or(Scalar::unsigned(4));
-            Ok(crate::machine::encode(&value, scalar, machine.endian))
-        }
-    };
-}
-
 /// What `(data, matches_case, whole_word, method, ...)` asks for. `None` is found nowhere.
 fn wanted_of(machine: &mut Machine<'_>, given: &[Value]) -> Result<Option<Wanted>, Stop>
 {
-    let bytes = bytes_of(machine, given)?;
+    let bytes = machine.given_bytes(given, 0)?;
     let is_any_case = machine.given_whole_or(given, 1, 1)? == 0;
     let method = machine.given_whole_or(given, 3, 0)?;
     if bytes.is_empty()
@@ -188,9 +176,8 @@ fn find_first(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
     }
 }
 
-/// `FindAll(what, matches_case, whole_word, method, tolerance, forward, start, size)`: how
-/// often it is there, and where and how long each of them is.
-fn find_every(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
+/// Everything that `FindAll` finds when it is given this.
+fn found_by(machine: &mut Machine<'_>, given: &[Value]) -> Result<Vec<Match>, Stop>
 {
     let wanted = wanted_of(machine, given)?;
     let range = stretch_of(machine, given, 6)?;
@@ -201,6 +188,21 @@ fn find_every(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
         found = find_all(machine.reader.source(), range, &wanted.query, options);
         found.retain(|found| return wanted.fits(machine, *found));
     }
+    return Ok(found);
+}
+
+/// The same as the stretches of the file.
+pub(super) fn places_of(machine: &mut Machine<'_>, given: &[Value]) -> Result<Vec<Range<u64>>, Stop>
+{
+    let found = found_by(machine, given)?;
+    return Ok(found.iter().map(|found| return found.at..found.at.saturating_add(u64::try_from(found.length).unwrap_or(u64::MAX))).collect());
+}
+
+/// `FindAll(what, matches_case, whole_word, method, tolerance, forward, start, size)`: how
+/// often it is there, and where and how long each of them is.
+fn find_every(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
+{
+    let found = found_by(machine, given)?;
     machine.pay_for(found.len().saturating_mul(size_of::<Value>()).saturating_mul(2))?;
     let start = found.iter().map(|found| return Value::Whole(machine.address(found.at))).collect();
     let size = found.iter().map(|found| return Value::of_length(u64::try_from(found.length).unwrap_or(u64::MAX))).collect();

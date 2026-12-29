@@ -235,6 +235,26 @@ hints! {
         why: "You see how the value is stored and what stands next to it.",
         when: "When you want to change this value byte by byte, or look around it.",
     }
+    FIND_IN_MODS = "Find in all mods" {
+        what: "Looks for what you typed in every file of every mod of this game, switched on or not. Nothing is changed.",
+        why: "It tells which mod has a text, a value or a piece of code in it.",
+        when: "When you see something in the game and want to know which mod it is from.",
+    }
+    FIND_IN_FOLDER = "In a folder…" {
+        what: "Looks for what you typed in every file of a folder that you choose, and in the folders in it.",
+        why: "You need not open one file after the other.",
+        when: "When it is not in a mod, but in the game itself or in something you downloaded.",
+    }
+    STOP_FINDING = "Stop" {
+        what: "Ends the search now, and shows what was found up to here.",
+        why: "A large game has many gigabytes to look through.",
+        when: "When you have seen enough or chose the wrong folder.",
+    }
+    A_FOUND_FILE = "A file that has it" {
+        what: "The mod and the file, with the places below it. Click it to open the file at the first place.",
+        why: "Up to 20 places of each file are listed.",
+        when: "When you want to see what stands around it. The list stays while you go through the files.",
+    }
     A_FOUND_PLACE = "A place that was found" {
         what: "The place and the bytes from there on. Click it to go there.",
         why: "The bytes behind a match often show at once whether it is the right one.",
@@ -269,6 +289,36 @@ hints! {
         what: "Chooses a template from a file. Those that end in .hexpat, .pat and .bt can be read.",
         why: "There are hundreds of them on the internet for all kinds of formats.",
         when: "When you downloaded a template or wrote one yourself.",
+    }
+    SCRIPT = "Script" {
+        what: "Changes the file with a script written for 010 Editor: it computes over many bytes, repairs a header, or takes a part out into a file of its own.",
+        why: "What takes hundreds of clicks by hand is done in one, the same way every time.",
+        when: "When the same change is needed in many places, or somebody shared a script for it.",
+    }
+    KNOWN_SCRIPT = "A script on this computer" {
+        what: "Runs this script over what you marked, or over the whole file when nothing is marked. The file on the disk stays as it is until you press Write.",
+        why: "You see what it did before anything is written, and Ctrl+Z takes it back.",
+        when: "When you know what the script is for.",
+    }
+    CHOOSE_SCRIPT = "Script…" {
+        what: "Chooses a script from a file. Those that end in .1sc can be run, and templates that end in .bt.",
+        why: "Many are shared on the internet. One gets only a copy of this file, and reaches nothing else on your computer.",
+        when: "When you downloaded a script or wrote one yourself.",
+    }
+    SCRIPT_ANSWER = "Your answer" {
+        what: "What the script asked. At first this is the answer that the script suggests itself.",
+        why: "A key, a size or a text can be changed without changing the script.",
+        when: "Type another answer, and run the script again.",
+    }
+    SCRIPT_AGAIN = "Run it again" {
+        what: "Takes back what the script changed last, and runs it once more over the file as it was before.",
+        why: "You can try answers until the result is right.",
+        when: "After you typed another answer or marked another part.",
+    }
+    KEEP_MADE = "Write them to a folder…" {
+        what: "Writes the files that the script made into a folder that you choose. A file that is there already is never replaced.",
+        why: "A script cannot write anywhere on your computer by itself.",
+        when: "When the script is one that takes something out of the file.",
     }
     TEMPLATE_AGAIN = "Read the file with it again" {
         what: "Reads the template and the bytes once more and shows the fields anew.",

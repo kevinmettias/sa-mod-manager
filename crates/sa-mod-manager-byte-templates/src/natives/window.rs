@@ -37,16 +37,22 @@ pub(super) const TEMPLATES: Table = &[
     ("GetBookmarkArraySize", nothing),
     ("GetBookmarkName", |_, _| return Ok(Value::text(""))),
     ("GetBookmarkType", |_, _| return Ok(Value::text(""))),
-    ("SetCursorPos", nothing),
-    ("GetCursorPos", nothing),
-    ("GetSelStart", nothing),
-    ("GetSelSize", nothing),
-    ("SetSelection", nothing),
     ("SetProgress", nothing),
     ("ThemeAutoScaleColors", nothing),
     ("DisasmSetMode", nothing),
     ("InsertFile", nothing),
     ("Sleep", nothing),
+    ("DisableUndo", nothing),
+    ("EnableUndo", nothing),
+    ("IsUndoEnabled", nothing),
+    ("IsNoUIMode", nothing),
+    ("SetFileInterface", nothing),
+    ("GetFileInterface", |_, _| return Ok(Value::text("Hex"))),
+    ("GetSectorSize", |_, _| return Ok(Value::Whole(512))),
+    ("GetBytesPerLine", |_, _| return Ok(Value::Whole(16))),
+    ("ProcessLocalToHeapAddress", same),
+    ("Random", random),
+    ("SRand", seed),
 ];
 /// What stands for no colour at all.
 const NO_COLOR: i128 = 0xFFFF_FFFF;
@@ -94,6 +100,26 @@ pub(super) fn constant(name: &str) -> Option<i128>
         _ if ["CHARSET_", "DISASM_", "HIGHLIGHT_"].iter().any(|kind| return name.starts_with(kind)) => 0,
         _ => return None,
     });
+}
+
+/// `Random(most)`: a number from 0 up to one below `most`. The first begins somewhere else each time.
+fn random(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
+{
+    let most = u64::try_from(machine.given_whole(given, 0)?).unwrap_or_default();
+    let clock = || return std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |since| return u64::from(since.subsec_nanos()) ^ since.as_secs());
+    // Each number is the last one plus a fixed step, stirred well.
+    let state = machine.script.random.unwrap_or_else(clock).wrapping_add(0x9E37_79B9_7F4A_7C15);
+    machine.script.random = Some(state);
+    let stirred = (state ^ (state >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    let stirred = (stirred ^ (stirred >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    return Ok(Value::of_length((stirred ^ (stirred >> 31)).checked_rem(most).unwrap_or(0)));
+}
+
+fn seed(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
+{
+    let seed = machine.given_whole(given, 0)?;
+    machine.script.random = Some(u64::try_from(seed & i128::from(u64::MAX)).unwrap_or_default());
+    return Ok(Value::Nothing);
 }
 
 fn set_back_color(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>

@@ -6,7 +6,7 @@ use super::types::Kind;
 use super::values::Value;
 use super::{Flow, Machine, Stop};
 use crate::fault::Place;
-use crate::syntax::{Callee, Expression, Parameter, Role};
+use crate::syntax::{Callee, Expression, ExpressionKind, Parameter, Role, Scalar};
 use std::rc::Rc;
 
 impl<'t> Machine<'t>
@@ -22,16 +22,35 @@ impl<'t> Machine<'t>
             }
             Some(Callee::Writer(_)) => {
                 let mut given = Vec::with_capacity(arguments.len());
+                let mut kinds = Vec::with_capacity(arguments.len());
                 for argument in arguments
                 {
                     given.push(self.reference(argument)?);
+                    kinds.push(self.kind_said_by(argument)?);
                 }
+                // Only now, as an argument can be such a function itself.
+                self.script.kinds = kinds;
                 given
             }
             _ => self.hand_over(&[], arguments)?,
         };
         self.place = place;
         return self.call(callee, given);
+    }
+
+    /// The type that stands before a value, as in `(ushort)5`.
+    fn kind_said_by(&mut self, argument: &'t Expression) -> Result<Option<Scalar>, Stop>
+    {
+        let ExpressionKind::Cast(to, _) = &argument.kind else
+        {
+            return Ok(None);
+        };
+        let concrete = self.resolve(to)?;
+        return Ok(match self.hold_of(&concrete)?
+        {
+            Hold::Plain(scalar) | Hold::Entry(_, scalar) => Some(scalar),
+            _ => None,
+        });
     }
 
     /// Works out what a function is given. What is taken by reference stays the variable it is.

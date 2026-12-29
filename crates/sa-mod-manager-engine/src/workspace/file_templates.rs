@@ -55,7 +55,7 @@ fn template_folders() -> Vec<PathBuf>
     return own.chain(folders_of_packages()).chain(folders_of_tools(|tool| return tool.template_folders)).collect();
 }
 
-fn collect(folder: &Path, deeper: usize, into: &mut Vec<KnownTemplate>)
+fn collect(folder: &Path, deeper: usize, is_wanted: fn(Dialect) -> bool, into: &mut Vec<KnownTemplate>)
 {
     let Ok(entries) = fs::read_dir(folder) else
     {
@@ -69,10 +69,10 @@ fn collect(folder: &Path, deeper: usize, into: &mut Vec<KnownTemplate>)
         {
             if let Some(deeper) = deeper.checked_sub(1)
             {
-                collect(&path, deeper, into);
+                collect(&path, deeper, is_wanted, into);
             }
         }
-        else if Dialect::of_file_name(&name).is_some()
+        else if Dialect::of_file_name(&name).is_some_and(is_wanted)
         {
             let name = path.file_stem().map(|stem| return stem.to_string_lossy().into_owned()).unwrap_or(name);
             into.push(KnownTemplate { name, path });
@@ -83,10 +83,21 @@ fn collect(folder: &Path, deeper: usize, into: &mut Vec<KnownTemplate>)
 /// Every template that is on this computer, by name.
 pub fn known_templates() -> Vec<KnownTemplate>
 {
+    return known(|dialect| return dialect != Dialect::Script);
+}
+
+/// Every script that is on this computer, by name. They lie in the same folders as the templates.
+pub fn known_scripts() -> Vec<KnownTemplate>
+{
+    return known(|dialect| return dialect == Dialect::Script);
+}
+
+fn known(is_wanted: fn(Dialect) -> bool) -> Vec<KnownTemplate>
+{
     let mut known = Vec::new();
     for folder in template_folders()
     {
-        collect(&folder, DEEPEST_FOLDER, &mut known);
+        collect(&folder, DEEPEST_FOLDER, is_wanted, &mut known);
     }
     known.sort();
     known.dedup();
@@ -128,26 +139,59 @@ fn text_of(path: &Path) -> Result<String, AppError>
 /// The file that `asked` means: a path, or the name of a template that is known.
 pub fn find_template(asked: &str) -> Result<PathBuf, AppError>
 {
+    return find(asked, "template", known_templates);
+}
+
+/// The same for a script.
+pub fn find_script(asked: &str) -> Result<PathBuf, AppError>
+{
+    return find(asked, "script", known_scripts);
+}
+
+fn find(asked: &str, what: &str, known: fn() -> Vec<KnownTemplate>) -> Result<PathBuf, AppError>
+{
     let path = PathBuf::from(asked);
     if path.is_file()
     {
         return Ok(path);
     }
-    let known = known_templates().into_iter().find(|known| {
+    let known = known().into_iter().find(|known| {
         return known.name.eq_ignore_ascii_case(asked) || known.path.file_name().is_some_and(|name| return name.eq_ignore_ascii_case(asked));
     });
     return known.map(|known| return known.path).ok_or_else(|| {
         let own = own_template_folder().map(|folder| return format!(", and your own go in {}", folder.display())).unwrap_or_default();
-        return AppError::Usage(format!("there is no template `{asked}`; name its file, or one of `hex templates`{own}"));
+        return AppError::Usage(format!("there is no {what} `{asked}`; name its file, or one of `hex {what}s`{own}"));
     });
 }
 
 /// Read a template and what it shares with others.
 pub fn read_template(path: &Path) -> Result<Template, AppError>
 {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let dialect = Dialect::of_file_name(&name)
-        .ok_or_else(|| return AppError::Usage(format!("{} is no template: its name ends in neither .hexpat, .pat nor .bt", path.display())))?;
+    return match dialect_of(path)
+    {
+        Some(Dialect::Script) => Err(AppError::Usage(format!("{} is a script, which changes a file: `hex script` runs it", path.display()))),
+        Some(dialect) => read(path, dialect),
+        None => Err(AppError::Usage(format!("{} is no template: its name ends in neither .hexpat, .pat nor .bt", path.display()))),
+    };
+}
+
+/// Read a script. A template of the same editor is one as well, when it is to change what it finds.
+pub fn read_script(path: &Path) -> Result<Template, AppError>
+{
+    return match dialect_of(path)
+    {
+        Some(dialect @ (Dialect::Script | Dialect::Template)) => read(path, dialect),
+        _ => Err(AppError::Usage(format!("{} is no script: its name ends in neither .1sc nor .bt", path.display()))),
+    };
+}
+
+fn dialect_of(path: &Path) -> Option<Dialect>
+{
+    return Dialect::of_file_name(&path.file_name()?.to_string_lossy());
+}
+
+fn read(path: &Path, dialect: Dialect) -> Result<Template, AppError>
+{
     let beside = path.parent().map(Path::to_path_buf);
     let folders = beside.into_iter().chain(own_template_folder()).chain(folders_of_tools(|tool| return tool.include_folders));
     return Template::parse(&text_of(path)?, dialect, &Shared { folders: folders.collect() })

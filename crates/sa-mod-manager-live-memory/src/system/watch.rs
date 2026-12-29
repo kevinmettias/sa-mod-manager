@@ -60,15 +60,15 @@ pub struct WatchOptions
 }
 
 /// The number that tells the processor what to watch at the first of its four places.
-fn control(options: &WatchOptions) -> Result<u32, String>
+pub(super) fn control_of(purpose: Use, length: u32) -> Result<u32, String>
 {
-    let kind = match options.purpose
+    let kind = match purpose
     {
         Use::Run => 0,
         Use::Write => 1,
         Use::Access => 3,
     };
-    let length = match (options.purpose, options.length)
+    let length = match (purpose, length)
     {
         (Use::Run, _) | (_, 1) => 0,
         (_, 2) => 1,
@@ -76,15 +76,21 @@ fn control(options: &WatchOptions) -> Result<u32, String>
         (_, 8) => 2,
         (_, other) => return Err(format!("the processor watches 1, 2, 4 or 8 bytes, not {other}")),
     };
+    return Ok(1 | (kind << 16) | (length << 18));
+}
+
+fn control(options: &WatchOptions) -> Result<u32, String>
+{
+    let control = control_of(options.purpose, options.length)?;
     if options.purpose != Use::Run && options.place.checked_rem(u64::from(options.length)) != Some(0)
     {
         return Err(format!("{:#x} is no multiple of {}, and the processor watches no other place", options.place, options.length));
     }
-    return Ok(1 | (kind << 16) | (length << 18));
+    return Ok(control);
 }
 
 /// The program while it is debugged. It is let go of when this is dropped, whatever happened.
-struct Debugged
+pub(super) struct Debugged
 {
     process_id: u32,
     threads: BTreeMap<u32, Thread>,
@@ -92,7 +98,7 @@ struct Debugged
 
 impl Debugged
 {
-    fn attach(process_id: u32) -> Result<Self, String>
+    pub(super) fn attach(process_id: u32) -> Result<Self, String>
     {
         // SAFETY: takes a plain number.
         if unsafe { DebugActiveProcess(process_id) } == 0
@@ -110,6 +116,54 @@ impl Debugged
         for thread in self.threads.values()
         {
             thread.set_watch(0, 0);
+        }
+    }
+
+    /// Leaves only one thread watched.
+    pub(super) fn unwatch_others(&self, thread_id: u32)
+    {
+        for (_, thread) in self.threads.iter().filter(|(own, _)| return **own != thread_id)
+        {
+            thread.set_watch(0, 0);
+        }
+    }
+
+    pub(super) fn thread(&self, thread_id: u32) -> Option<&Thread>
+    {
+        return self.threads.get(&thread_id);
+    }
+
+    /// Has every thread that there is now stop at a place.
+    pub(super) fn watch_all(&mut self, program: &RunningProgram, place: u64, control: u32) -> Result<(), String>
+    {
+        for thread_id in threads_of(self.process_id)
+        {
+            self.take_on(program, thread_id, Some(place), control);
+        }
+        return if self.threads.is_empty() { Err("no thread of the program can be watched".to_string()) } else { Ok(()) };
+    }
+
+    fn take_on(&mut self, program: &RunningProgram, thread_id: u32, place: Option<u64>, control: u32)
+    {
+        if let Some(thread) = Thread::open(thread_id, program.width())
+        {
+            if let Some(place) = place
+            {
+                thread.set_watch(place, control);
+            }
+            self.threads.insert(thread_id, thread);
+        }
+    }
+
+    /// Takes in what the event says about files and threads.
+    pub(super) fn keep_up(&mut self, program: &RunningProgram, event: &DEBUG_EVENT, place: Option<u64>, control: u32)
+    {
+        close_files(event);
+        match event.dwDebugEventCode
+        {
+            CREATE_THREAD_DEBUG_EVENT if !self.threads.contains_key(&event.dwThreadId) => self.take_on(program, event.dwThreadId, place, control),
+            EXIT_THREAD_DEBUG_EVENT => drop(self.threads.remove(&event.dwThreadId)),
+            _ => {}
         }
     }
 }
@@ -134,7 +188,7 @@ impl Drop for Debugged
     }
 }
 
-fn next_event() -> Option<DEBUG_EVENT>
+pub(super) fn next_event() -> Option<DEBUG_EVENT>
 {
     let mut event = DEBUG_EVENT::default();
     // SAFETY: the event is ours to be written.
@@ -145,6 +199,19 @@ fn go_on(event: &DEBUG_EVENT, answer: NTSTATUS)
 {
     // SAFETY: takes plain numbers, those of the event that is being answered.
     unsafe { ContinueDebugEvent(event.dwProcessId, event.dwThreadId, answer) };
+}
+
+/// Whether the processor stopped a thread because it was asked to.
+pub(super) fn single_step(event: &DEBUG_EVENT) -> bool
+{
+    return matches!(exception_of(event), Some(SINGLE_STEP | SINGLE_STEP_32));
+}
+
+/// Lets the program go on after an event. Says whether it has ended.
+pub(super) fn go_on_after(event: &DEBUG_EVENT) -> bool
+{
+    go_on(event, answer_to(event));
+    return event.dwDebugEventCode == EXIT_PROCESS_DEBUG_EVENT;
 }
 
 fn exception_of(event: &DEBUG_EVENT) -> Option<NTSTATUS>
@@ -213,48 +280,23 @@ pub fn watch(program: &RunningProgram, options: &WatchOptions, is_stopped: &Atom
     let mut debugged = Debugged::attach(program.process_id())?;
     let mut hits: Vec<Hit> = Vec::new();
     let begin = Instant::now();
-    for thread_id in threads_of(program.process_id())
-    {
-        if let Some(thread) = Thread::open(thread_id, program.width())
-        {
-            thread.set_watch(options.place, control);
-            debugged.threads.insert(thread_id, thread);
-        }
-    }
-    if debugged.threads.is_empty()
-    {
-        return Err("no thread of the program can be watched".to_string());
-    }
+    debugged.watch_all(program, options.place, control)?;
     while begin.elapsed() < options.most_time && !is_stopped.load(Ordering::Relaxed) && !is_enough(&hits)
     {
         let Some(event) = next_event() else
         {
             continue;
         };
-        close_files(&event);
-        match event.dwDebugEventCode
+        debugged.keep_up(program, &event, Some(options.place), control);
+        if single_step(&event)
         {
-            CREATE_THREAD_DEBUG_EVENT if !debugged.threads.contains_key(&event.dwThreadId) => {
-                if let Some(thread) = Thread::open(event.dwThreadId, program.width())
-                {
-                    thread.set_watch(options.place, control);
-                    debugged.threads.insert(event.dwThreadId, thread);
-                }
+            let state = debugged.thread(event.dwThreadId).and_then(|thread| return thread.take_state(options.purpose == Use::Run));
+            if let Some(state) = state.filter(|state| return state.reasons & 1 != 0)
+            {
+                count(program, options.purpose, state.at, &state.registers, &mut hits);
             }
-            EXIT_THREAD_DEBUG_EVENT => {
-                debugged.threads.remove(&event.dwThreadId);
-            }
-            EXCEPTION_DEBUG_EVENT if matches!(exception_of(&event), Some(SINGLE_STEP | SINGLE_STEP_32)) => {
-                let state = debugged.threads.get(&event.dwThreadId).and_then(|thread| return thread.take_state(options.purpose == Use::Run));
-                if let Some(state) = state.filter(|state| return state.reasons & 1 != 0)
-                {
-                    count(program, options.purpose, state.at, &state.registers, &mut hits);
-                }
-            }
-            _ => {}
         }
-        go_on(&event, answer_to(&event));
-        if event.dwDebugEventCode == EXIT_PROCESS_DEBUG_EVENT
+        if go_on_after(&event)
         {
             break;
         }

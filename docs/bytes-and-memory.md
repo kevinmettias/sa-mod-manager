@@ -22,6 +22,7 @@ A place in a file is a number, `4660` or `0x1234`.
 | Find bytes; `??` is any byte | `hex find <file> "8B 45 ?? 89"` |
 | Find a value or a text | `hex find <file> 1500 --type i32`, `hex find <file> 10..20 --type f32`, `hex find <file> carl --type text --any-case` |
 | Find by a regular expression over bytes | `hex find <file> "[A-Z]{4}\x00+" --type regex` |
+| Find it in every file of a folder, or of all mods of the game | `hex find <folder> "8B 45 ?? 89" --name "*.asi;*.dll"`, `hex find --mods carl --type text` |
 | Write a value | `hex set <file> i32:5000 --at 0x100`, `hex set <file> hex:90 90 --at 0x100` |
 | Put bytes in between, or take some out | `hex set <file> hex:00 --at 8 --insert`, `hex remove <file> --at 8 --length 4` |
 | Replace what is found | `hex replace <file> "74 05" "EB 05"`, with `--all` when it is there several times |
@@ -35,6 +36,7 @@ A place in a file is a number, `4660` or `0x1234`.
 | Copy bytes into source code | `hex copy <file> --at 0 --length 16 --as c` |
 | Read machine code | `hex code <program> --address 0x53E9A0`, or `--at` for a place in the file |
 | Write machine code | `hex assemble "mov eax, 1; ret"` |
+| Change it with a script of 010 Editor | `hex script <file> fix.1sc`, with `--at` and `--length` for what is marked, `--answer <text>` for each thing it asks, and `--files <folder>` for the files it makes |
 | Make a patch | `hex patch make <before> <after> --out change.bps`; the ending chooses `bps`, `ips`, `ips32` or `1337` |
 | Apply a patch | `hex patch apply <file> change.bps` |
 | Note what a place is | `hex note <file> money --at 0x1E030 --type i32 --note "what you know"`, `hex notes <file>`, `hex note <file> money --delete` |
@@ -50,6 +52,17 @@ make the list shorter. `hex templates` lists the ones that are on this computer:
 `%APPDATA%\sa-mod-manager\templates`, those that packages bring along (programs of Windows, `.img` archives,
 `.dff` and `.txd` files so far), and those of the editors that are installed. The other way round,
 `hex template <save> --export hexpat` or `bt` writes what the package knows about a save as a template.
+
+**Scripts.** `hex script`, and the side **Script** on the Bytes page, run the scripts of 010 Editor (`.1sc`). A script
+gets a copy of the file and nothing else: it can start no program, write nowhere by itself, and open another file
+only when an answer of yours names it with its whole path.
+What it makes of the copy is one change, with everything that belongs to a change here: `--dry-run`, `--out`,
+`hex undo` and the right checksum of a save. When it stops with a fault, nothing is changed. A question is answered with
+`--answer`, in the order in which the script asks; without an answer the one that it suggests is taken and shown.
+`FileNew` and `FileSave` with a name make new files, which are only written with `--files`, under the last part of
+their name and never over another. `hex scripts` lists the scripts that lie in the folders of the templates. A template
+(`.bt`) run with `hex script` may change the fields it finds: `head.version = 3;`. Not there: `RunTemplate`, and
+scripts that need a template to have been run before.
 
 A command that writes shows each place with what was there and what is there now. `--dry-run` stops there, and
 `--out <new file>` leaves the file as it is. Otherwise the file from before is kept and named, and
@@ -91,6 +104,7 @@ the table stands for its place too.
 | Read a structure with a template | `memory template <place> --with player.hexpat`; with `--absolute` the template sees addresses and can follow them |
 | Make a file of a part of the memory | `memory copy <place> --length 4096 --out part.bin`, for the Bytes page or another editor |
 | See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |
+| Follow the game from a place in its code | `memory trace <place> --limit 200`, with the registers that each instruction changed; `--calls` goes into the functions that it calls |
 | See which mods changed the program | `memory changes`, and `memory changes --by <mod or file>` for the places of one |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
 | Switch an entry while playing | `memory key money Num1`, `memory key money none` |
@@ -129,8 +143,9 @@ What each command prints with `--json` is in `docs/api/bytes_and_memory_json.md`
 **Bytes** (`Ctrl+H`) shows any file: open one there, or drop it on the page. Click a byte in the hex or the text half and
 type over it; `Tab` changes the half, `Insert` whether typing puts bytes in between. `Ctrl+Z` and `Ctrl+Y` undo
 and redo, `Ctrl+C` and `Ctrl+V` copy and paste, `Ctrl+F` goes to the search and `F3` to the next place that was
-found. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
-found, the machine code, the fields a template finds as a tree, your notes, the texts in the file, how full
+found. **Find in all mods** looks through every file of every mod, also while no file is open, and a click opens the
+file at the place. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
+found, the machine code, the fields a template finds as a tree, a script to change the file with, your notes, the texts in the file, how full
 each part of it is, the differences to another file, and checksums. To note something, mark it, name it and say what it is; it is there again whenever
 you open the file, and **Write out** turns the notes into a template or into fields for a package.
 Nothing is written before **Write**; **Keep in the profile** keeps the changes for a profile instead.

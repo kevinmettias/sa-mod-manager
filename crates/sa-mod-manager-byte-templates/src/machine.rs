@@ -17,6 +17,7 @@ mod operators;
 mod past_end;
 mod placing;
 mod reading;
+mod script;
 mod sections;
 mod statements;
 #[cfg(test)]
@@ -38,8 +39,8 @@ use self::enumerations::EnumTable;
 use self::frames::{Frame, FrameKind};
 use self::nodes::Nodes;
 use self::reading::Reader;
+use self::script::Script;
 use self::view::View;
-use crate::dialect::Dialect;
 use crate::fault::{Place, Refusal, Stack};
 use crate::names::Name;
 use crate::outcome::{Level, Message, Outcome, RunOptions};
@@ -146,6 +147,7 @@ pub(crate) struct Machine<'t>
     sections: Vec<Vec<u8>>,
     /// Which of them is read now; 0 is the file.
     section: usize,
+    pub script: Script,
 }
 
 impl<'t> Machine<'t>
@@ -190,6 +192,7 @@ impl<'t> Machine<'t>
             line_begins: None,
             sections: Vec::new(),
             section: 0,
+            script: Script::new(options),
         };
         let mut top = Frame::new(FrameKind::Group, Nodes::ROOT);
         top.is_file = true;
@@ -207,6 +210,7 @@ impl<'t> Machine<'t>
         {
             stopped = self.call_function(main, Vec::new()).map(drop);
         }
+        self.end_script();
         if let Err(Stop::Limit(_)) = self.dress_later()
         {
             self.say(Level::Warning, "showing all the fields the way the template says takes too long, so some are shown plainly");
@@ -218,12 +222,14 @@ impl<'t> Machine<'t>
         };
         let outputs = self.outputs();
         let fields = self.harvest();
-        return (Outcome::new(fields, self.messages, outputs, fault), self.stack.is_used_up);
+        let mut outcome = Outcome::new(fields, std::mem::take(&mut self.messages), outputs, fault);
+        self.hand_out(&mut outcome);
+        return (outcome, self.stack.is_used_up);
     }
 
     pub fn is_template(&self) -> bool
     {
-        return self.program.dialect == Dialect::Template;
+        return self.program.dialect.is_of_editor();
     }
 
     /// A fault where the template is now.

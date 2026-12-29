@@ -3,6 +3,7 @@
 
 #![expect(clippy::unnecessary_wraps, reason = "every built-in function has the one signature that the tables ask for")]
 
+mod changing;
 mod checksums;
 mod conversions;
 mod core;
@@ -11,12 +12,14 @@ mod file_names;
 mod files;
 mod formats;
 mod given;
+mod hex_operation;
 mod json;
 mod layout;
 mod library_types;
 mod maths;
 mod memory;
 mod moments;
+mod open_files;
 mod printing;
 mod questions;
 mod scanning;
@@ -25,6 +28,7 @@ mod sections;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
+mod selection;
 mod text_lines;
 mod texts;
 mod window;
@@ -44,7 +48,10 @@ pub(crate) type Run = for<'m, 't, 'v> fn(&'m mut Machine<'t>, &'v [Value]) -> Re
 type Table = &'static [(&'static str, Run)];
 
 const PATTERNS: [Table; 9] = [core::PATTERNS, checksums::PATTERNS, sections::PATTERNS, window::PATTERNS, formats::PATTERNS, memory::PATTERNS, texts::PATTERNS, maths::PATTERNS, moments::PATTERNS];
-const TEMPLATES: [Table; 12] = [
+const TEMPLATES: [Table; 15] = [
+    changing::TEMPLATES,
+    open_files::TEMPLATES,
+    selection::TEMPLATES,
     files::TEMPLATES,
     printing::TEMPLATES,
     texts::TEMPLATES,
@@ -59,7 +66,10 @@ const TEMPLATES: [Table; 12] = [
     text_lines::TEMPLATES,
 ];
 /// The ones that write into something that they are given.
-const WRITERS: [Table; 9] = [
+const WRITERS: [Table; 12] = [
+    changing::WRITERS,
+    hex_operation::WRITERS,
+    selection::WRITERS,
     files::WRITERS,
     printing::WRITERS,
     texts::WRITERS,
@@ -78,8 +88,8 @@ pub(crate) fn find(dialect: Dialect, name: &str) -> Option<Callee>
     return match dialect
     {
         Dialect::Pattern => among(&PATTERNS).map(Callee::Native),
-        Dialect::Template if window::is_for_colored_text(name) => Some(Callee::Native(given::nothing)),
-        Dialect::Template => among(&TEMPLATES).map(Callee::Native).or_else(|| return among(&WRITERS).map(Callee::Writer)),
+        Dialect::Template | Dialect::Script if window::is_for_colored_text(name) => Some(Callee::Native(given::nothing)),
+        Dialect::Template | Dialect::Script => among(&TEMPLATES).map(Callee::Native).or_else(|| return among(&WRITERS).map(Callee::Writer)),
     };
 }
 
@@ -90,5 +100,5 @@ pub(crate) fn constants(program: &Program) -> HashMap<Name, Value>
     {
         return HashMap::new();
     }
-    return program.names.all().filter_map(|(name, text)| return window::constant(text).or_else(|| return digests::constant(text)).or_else(|| return questions::constant(text)).map(|number| return (name, Value::Whole(number)))).collect();
+    return program.names.all().filter_map(|(name, text)| return window::constant(text).or_else(|| return hex_operation::constant(text)).or_else(|| return digests::constant(text)).or_else(|| return questions::constant(text)).map(|number| return (name, Value::Whole(number)))).collect();
 }

@@ -183,15 +183,21 @@ impl<'t> Machine<'t>
         };
     }
 
-    /// Only a field that is nowhere but in the template can be changed.
-    fn store_in_field(&mut self, node: NodeId, given: Value) -> Result<(), Stop>
+    /// Whether what is given to a field goes into bytes: those of a section, or of the file when it may be changed.
+    fn is_kept_in_bytes(&self, node: NodeId) -> bool
     {
         let own = self.nodes.get(node);
-        if own.section != 0
+        return own.section != 0 || (self.options.may_change && !own.is_detached);
+    }
+
+    /// Without leave to change the file only a field that is nowhere but in the template can be changed.
+    fn store_in_field(&mut self, node: NodeId, given: Value) -> Result<(), Stop>
+    {
+        if self.is_kept_in_bytes(node)
         {
-            return self.store_in_section(node, given);
+            return self.store_in_bytes(node, given);
         }
-        if !own.is_detached
+        if !self.nodes.get(node).is_detached
         {
             self.warn_once("the template would write into the file here, which is left out");
             return Ok(());
@@ -209,10 +215,14 @@ impl<'t> Machine<'t>
         return Ok(());
     }
 
-    fn store_in_section(&mut self, node: NodeId, given: Value) -> Result<(), Stop>
+    fn store_in_bytes(&mut self, node: NodeId, given: Value) -> Result<(), Stop>
     {
         let own = self.nodes.get(node);
         let at = own.at;
+        if matches!(own.shape, Shape::Bits(_)) && own.section == 0
+        {
+            return Err(self.fault("a part of a number cannot be written into the file yet; write the whole number"));
+        }
         let (Shape::Plain(scalar, endian) | Shape::Entry { scalar, endian, .. }) = own.shape else
         {
             let mut bytes = self.raw_bytes(&given)?;
@@ -247,10 +257,11 @@ impl<'t> Machine<'t>
         {
             let own = self.nodes.get(node);
             let (at, length) = (own.at, own.length);
+            let is_kept_in_bytes = self.is_kept_in_bytes(node);
             let entry = match own.shape
             {
-                Shape::Row { scalar, endian, .. } if own.section != 0 => Some((scalar, endian)),
-                Shape::Text { bytes, .. } if own.section != 0 => Some((Scalar::Character { bytes }, self.endian)),
+                Shape::Row { scalar, endian, .. } if is_kept_in_bytes => Some((scalar, endian)),
+                Shape::Text { bytes, .. } if is_kept_in_bytes => Some((Scalar::Character { bytes }, self.endian)),
                 _ => None,
             };
             if let Some((scalar, endian)) = entry

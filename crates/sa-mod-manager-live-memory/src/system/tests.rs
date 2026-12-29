@@ -1,3 +1,4 @@
+use super::trace::{End, TraceOptions, trace};
 use super::watch::{Use, WatchOptions, watch};
 use super::*;
 use crate::place::Names;
@@ -151,6 +152,41 @@ fn the_instruction_that_writes_is_found_and_switched_off()
     switch_off(&program, &script, &Names::new(), &applied).expect("switched off");
     std::thread::sleep(Duration::from_millis(60));
     assert!(game.health() < held);
+}
+
+#[test]
+fn a_program_is_followed_from_a_place_on_and_runs_on_afterwards()
+{
+    let game = Game::begin();
+    let program = game.open(Access::Change);
+    let options = WatchOptions { place: game.health, length: 4, purpose: Use::Write, most_time: Duration::from_secs(10) };
+    let hits = watch(&program, &options, &AtomicBool::new(false), &|hits| return !hits.is_empty()).expect("watched");
+    let main = program.modules().first().expect("the program").clone();
+    let is_of_game = |at: u64| return main.holds(at);
+    let mut options = TraceOptions { place: hits[0].at, most_steps: 12, goes_into_calls: true, most_time: Duration::from_secs(10), is_of_game: &is_of_game };
+    let followed = trace(&program, &options, &AtomicBool::new(false)).expect("followed");
+    assert_eq!(followed.steps[0].at, hits[0].at);
+    assert!(followed.steps[0].text.starts_with("lock "), "{:?}", followed.steps[0]);
+    assert!(followed.steps.len() > 1 && followed.steps.iter().all(|step| return main.holds(step.at)), "{followed:#x?}");
+    let behind = followed.steps[0].at + u64::try_from(instructions_length(&program, hits[0].at)).expect("short");
+    assert_eq!(followed.steps[1].at, behind, "{followed:#x?}");
+
+    // To the end of its function, with everything that it calls left out.
+    options.goes_into_calls = false;
+    options.most_steps = 5_000;
+    let whole = trace(&program, &options, &AtomicBool::new(false)).expect("followed");
+    assert!(whole.steps.iter().all(|step| return step.depth == 0), "{whole:#x?}");
+    assert_eq!(whole.end, End::Returned, "{whole:#x?}");
+
+    let after = game.health();
+    std::thread::sleep(Duration::from_millis(60));
+    assert!(game.health() < after, "it still runs");
+    options.place = main.base + 0x1000;
+    options.most_time = Duration::from_millis(100);
+    assert_eq!(trace(&program, &options, &AtomicBool::new(false)).expect("waited").end, End::NeverThere);
+    let after = game.health();
+    std::thread::sleep(Duration::from_millis(60));
+    assert!(game.health() < after, "it still runs");
 }
 
 fn instructions_length(program: &RunningProgram, at: u64) -> usize

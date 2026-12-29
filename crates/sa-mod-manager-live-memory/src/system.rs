@@ -3,6 +3,7 @@
 pub mod keys;
 mod regions;
 mod threads;
+pub mod trace;
 pub mod watch;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]

@@ -10,8 +10,11 @@ use sa_mod_manager_live_memory::place::{Names, Place};
 use sa_mod_manager_live_memory::script::{Applied, switch_off, switch_on};
 use sa_mod_manager_live_memory::space::{Module, Space};
 use sa_mod_manager_live_memory::speed;
+use sa_mod_manager_live_memory::system::trace::{Trace, TraceOptions, trace};
 use sa_mod_manager_live_memory::system::{Access, RunningProgram};
 use sa_mod_manager_live_memory::table::{Entry, Table};
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 pub mod changed_code;
 pub mod kept;
@@ -204,6 +207,18 @@ impl GameMemory
 
 impl GameMemory
 {
+    /// What the game does from a place in its code on. Only its own files are followed, those of its mods
+    /// included, and what they call of the system is run and not shown.
+    pub fn trace(&self, place: u64, most_steps: usize, goes_into_calls: bool, most_time: Duration, is_stopped: &AtomicBool) -> Result<Trace, AppError>
+    {
+        let is_own = |module: &&Module| return is_in_folder(Path::new(&module.path), &self.game_root);
+        let own: Vec<&Module> = self.program.modules().iter().filter(is_own).collect();
+        // Code that a mod or a script made while the game ran is in no file, and no other program's either.
+        let is_of_game = |at: u64| return own.iter().any(|module| return module.holds(at)) || !self.program.modules().iter().any(|module| return module.holds(at));
+        let options = TraceOptions { place, most_steps, goes_into_calls, most_time, is_of_game: &is_of_game };
+        return trace(&self.program, &options, is_stopped).map_err(AppError::Usage);
+    }
+
     /// How fast time goes for the game, where 1 is as usual.
     #[must_use]
     pub fn speed(&self) -> f64

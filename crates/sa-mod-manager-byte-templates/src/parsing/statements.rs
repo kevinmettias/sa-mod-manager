@@ -31,7 +31,7 @@ impl Parser<'_>
         return match self.dialect()
         {
             Dialect::Pattern => self.pattern_statement(into),
-            Dialect::Template => self.template_statement(into),
+            Dialect::Template | Dialect::Script => self.template_statement(into),
         };
     }
 
@@ -83,7 +83,7 @@ impl Parser<'_>
     /// Reads a statement that begins with one of the words for it.
     fn flow_of_control(&mut self) -> Result<Option<StatementKind>, Refusal>
     {
-        let is_template = self.dialect() == Dialect::Template;
+        let is_template = self.dialect().is_of_editor();
         let is_bracket_next = self.is_mark_ahead(1, "(");
         let kind = match self.text_here()
         {
@@ -161,7 +161,7 @@ impl Parser<'_>
             match self.dialect()
             {
                 Dialect::Pattern => self.pattern_declaration_or_value(&mut before)?,
-                Dialect::Template => self.template_declaration_or_values(&mut before)?,
+                Dialect::Template | Dialect::Script => self.template_declaration_or_values(&mut before)?,
             }
         }
         self.next_of_for()?;

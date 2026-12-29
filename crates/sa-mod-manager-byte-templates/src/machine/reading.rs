@@ -3,7 +3,7 @@
 
 use crate::syntax::Scalar;
 use sa_mod_manager_byte_editing::source::ByteSource;
-use sa_mod_manager_byte_editing::values::{Endian, Number};
+use sa_mod_manager_byte_editing::values::{Endian, Number, NumberKind};
 use super::values::Value;
 
 /// The memory of a program is there or not in pages of this size, so a page is never half there.
@@ -20,6 +20,8 @@ struct Page
 pub(crate) struct Reader<'s>
 {
     source: &'s dyn ByteSource,
+    /// The bytes in place of those of the source, once a script changes them.
+    own: Option<Vec<u8>>,
     end: u64,
     /// Each page has one place where it is kept, so that finding it takes no search.
     pages: Vec<Page>,
@@ -30,22 +32,51 @@ impl<'s> Reader<'s>
     pub fn new(source: &'s dyn ByteSource) -> Self
     {
         let pages = (0..KEPT_PAGES).map(|_| return Page { number: u64::MAX, bytes: Vec::new() }).collect();
-        return Self { source, end: source.end(), pages };
+        return Self { source, own: None, end: source.end(), pages };
     }
 
     pub fn end(&self) -> u64
     {
-        return self.end;
+        return self.own.as_ref().map_or(self.end, ByteSource::end);
     }
 
-    pub fn source(&self) -> &'s dyn ByteSource
+    pub fn source(&self) -> &dyn ByteSource
     {
-        return self.source;
+        return match &self.own
+        {
+            Some(own) => own,
+            None => self.source,
+        };
+    }
+
+    pub fn is_own(&self) -> bool
+    {
+        return self.own.is_some();
+    }
+
+    /// The bytes, to be changed. Nothing when the source cannot be read as a whole.
+    pub fn own(&mut self) -> Option<&mut Vec<u8>>
+    {
+        if self.own.is_none()
+        {
+            self.own = Some(self.source.bytes(0, usize::try_from(self.end).ok()?)?);
+        }
+        return self.own.as_mut();
+    }
+
+    /// Reads other bytes from now on, or those of the source. Returns the ones it had of its own.
+    pub fn swap(&mut self, own: Option<Vec<u8>>) -> Option<Vec<u8>>
+    {
+        return std::mem::replace(&mut self.own, own);
     }
 
     /// Fills `into` from `at` on, or says that not all of it can be read.
     pub fn read(&mut self, at: u64, into: &mut [u8]) -> bool
     {
+        if let Some(own) = &self.own
+        {
+            return own.read(at, into);
+        }
         if self.read_kept(at, into).is_some()
         {
             return true;
@@ -90,7 +121,7 @@ impl<'s> Reader<'s>
     pub fn bytes(&mut self, at: u64, length: usize) -> Option<Vec<u8>>
     {
         let last = at.checked_add(u64::try_from(length).ok()?)?;
-        if last > self.end
+        if last > self.end()
         {
             return None;
         }
@@ -101,7 +132,7 @@ impl<'s> Reader<'s>
     /// Whether there is something at both ends of a stretch.
     pub fn is_there(&mut self, at: u64, length: u64) -> bool
     {
-        let Some(last) = at.checked_add(length).filter(|last| return *last <= self.end) else
+        let Some(last) = at.checked_add(length).filter(|last| return *last <= self.end()) else
         {
             return false;
         };
@@ -135,6 +166,11 @@ pub(crate) fn encode(value: &Value, scalar: Scalar, endian: Endian) -> Vec<u8>
     let number = match (value, scalar)
     {
         (_, Scalar::Real { bytes: 8 }) => u128::from(value.real().unwrap_or_default().to_bits()),
+        #[expect(clippy::cast_possible_truncation, reason = "a number of this width is what is kept")]
+        (_, Scalar::Real { bytes: 2 }) => {
+            let half = NumberKind::F16.encode(Number::Single(value.real().unwrap_or_default() as f32), Endian::Little).unwrap_or_default();
+            half.first_chunk().map_or(0, |half| return u128::from(u16::from_le_bytes(*half)))
+        }
         #[expect(clippy::cast_possible_truncation, reason = "a number of this width is what is kept")]
         (_, Scalar::Real { .. }) => u128::from((value.real().unwrap_or_default() as f32).to_bits()),
         _ => value.whole().unwrap_or_default().cast_unsigned(),

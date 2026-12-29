@@ -215,6 +215,48 @@ fn the_named_places_of_a_save_go_out_as_a_template_and_come_back()
     }
 }
 
+#[test]
+fn something_is_found_in_all_files_of_a_folder_and_in_all_mods()
+{
+    let root = temp_root("hex-find-many");
+    let folder = root.join("many");
+    fs::create_dir_all(folder.join("deep")).expect("folders");
+    fs::write(folder.join("one.asi"), b"--CARL--CARL").expect("a file");
+    fs::write(folder.join("deep").join("two.txt"), b"carl").expect("a file");
+    let place = folder.to_str().expect("a plain path");
+    let told = out(&root, &["hex", "find", place, "carl", "--type", "text", "--any-case"]);
+    assert!(told.contains("one.asi") && told.contains("two.txt") && told.contains("in 2 of 2 files"), "{told}");
+    let found = json(&root, &["hex", "find", place, "CARL", "--type", "text", "--name", "*.asi", "--limit", "1"]);
+    assert_eq!((&found["searched"], &found["files"][0]["places"][0]["at"], &found["files"][0]["has_more"]), (&1.into(), &2.into(), &true.into()), "{found}");
+    assert!(out(&root, &["hex", "find", "--mods", "carl", "--type", "text", "--game", place]).contains("in 0 of 0 files"));
+}
+
+#[test]
+fn a_script_changes_a_file_and_makes_others()
+{
+    let root = temp_root("hex-script");
+    let [file, script, folder] = ["data.bin", "key.1sc", "made"].map(|name| return root.join(name).to_str().expect("a plain path").to_string());
+    fs::write(&file, [1, 2, 3, 4]).expect("the file");
+    let text = "int key = InputNumber(\"Key\", \"Which key?\", \"255\");\nHexOperation(HEXOP_BINARY_XOR, GetSelStart(), GetSelSize(), (uchar)key);\nFileSaveRange(\"C:\\\\part.bin\", 0, 2);\nPrintf(\"done with %d\", key);\n";
+    fs::write(&script, text).expect("the script");
+    let dry = out(&root, &["hex", "script", &file, &script, "--dry-run"]);
+    assert!(dry.contains("asked: Which key? -> 255") && dry.contains("done with 255") && dry.contains("part.bin with 2 bytes"), "{dry}");
+    assert_eq!(fs::read(&file).expect("the file"), [1, 2, 3, 4], "a dry run writes nothing");
+
+    let told = out(&root, &["hex", "script", &file, &script, "--at", "1", "--length", "2", "--answer", "0x0F", "--files", &folder]);
+    assert!(told.contains("written to") && told.contains("Which key? -> 0x0F"), "{told}");
+    assert_eq!(fs::read(&file).expect("the file"), [1, 0x0D, 0x0C, 4]);
+    assert_eq!(fs::read(Path::new(&folder).join("part.bin")).expect("the new file"), [1, 0x0D]);
+    assert!(refusal(&root, &["hex", "script", &file, &script, "--files", &folder]).contains("there already"));
+    out(&root, &["hex", "undo", &file]);
+    assert_eq!(fs::read(&file).expect("the file"), [1, 2, 3, 4]);
+
+    fs::write(&script, "WriteByte(0, 9); ReadByte(100);").expect("a script with a fault");
+    assert!(refusal(&root, &["hex", "script", &file, &script]).contains("nothing was changed"));
+    assert_eq!(fs::read(&file).expect("the file"), [1, 2, 3, 4]);
+    assert!(refusal(&root, &["hex", "template", &file, "--with", &script]).contains("is a script"));
+}
+
 /// A game does not load a save whose checksum is wrong, so an edit of its bytes brings the right one along.
 #[test]
 fn a_changed_save_keeps_a_checksum_that_fits()

@@ -111,6 +111,11 @@ hints! {
         why: "It leads from a number to the part of the game that decides about it.",
         when: "When you found a value and want more than to change it once.",
     }
+    STEPS = "Step by step" {
+        what: "Waits until the game comes to this place in its code, and lists every instruction that it runs from there to the end of the function, with the registers that each one changed.",
+        why: "You see which way the game took and with which numbers, and not only what could happen.",
+        when: "When you found the instruction that changes a value and want to know where its number comes from.",
+    }
     CHANGED_CODE = "What mods changed" {
         what: "Compares the program of the running game with its file, and follows every jump that is new to the mod it leads to.",
         why: "It tells which mod really works in the game, and where two of them are in each other's way.",

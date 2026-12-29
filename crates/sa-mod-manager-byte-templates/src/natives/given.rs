@@ -1,6 +1,7 @@
 //! What a function was given, as what it needs.
 
-use crate::machine::{Machine, Stop, Texts, Value};
+use crate::machine::{Machine, Stop, Texts, Value, encode};
+use crate::syntax::Scalar;
 
 impl Machine<'_>
 {
@@ -42,6 +43,24 @@ impl Machine<'_>
             Value::Text(text) => texts.cut(text).to_vec(),
             other => self.shown_plainly(other).into_bytes(),
         });
+    }
+
+    /// What kind of number stands at `index`, for the functions that are handed variables: that of the
+    /// variable, or the one that the template says there.
+    pub(super) fn given_scalar(&self, given: &[Value], index: usize) -> Option<Scalar>
+    {
+        let said = self.script.kinds.get(index).copied().flatten();
+        return said.or_else(|| return given.get(index).and_then(|value| return self.scalar_of_value(value)));
+    }
+
+    /// The value at `index` as bytes. A text has no zero at its end, and a number as many as its type, or four.
+    pub(super) fn given_bytes(&mut self, given: &[Value], index: usize) -> Result<Vec<u8>, Stop>
+    {
+        return match self.given(given, index)?
+        {
+            Value::Text(_) => self.given_text(given, index),
+            value => Ok(encode(&value, self.given_scalar(given, index).unwrap_or(Scalar::unsigned(4)), self.endian)),
+        };
     }
 
     /// The place in the file whose address stands at `index`, or the place of now.

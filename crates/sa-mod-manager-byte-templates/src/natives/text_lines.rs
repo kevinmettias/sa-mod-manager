@@ -11,6 +11,7 @@ pub(super) const TEMPLATES: Table = &[
     ("TextAddressToColumn", column_of_address),
     ("TextLineToAddress", address_of_line),
     ("TextColumnToAddress", address_of_column),
+    ("TextWriteLine", write_line),
 ];
 pub(super) const WRITERS: Table = &[("TextReadLine", read_line), ("TextReadLineW", read_line)];
 
@@ -115,6 +116,16 @@ fn address_of_column(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value
     let (from, to) = stretch(machine, given, 0, true)?;
     let column = u64::try_from(machine.given_whole(given, 1)?).unwrap_or_default();
     return Ok(Value::Whole(machine.address(from.saturating_add(column).min(to))));
+}
+
+/// `TextWriteLine(text, line, with_end)`: puts a text in place of a line. Without its end, that stays.
+fn write_line(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
+{
+    let text = machine.given_text(given, 0)?;
+    let has_end = machine.given_whole_or(given, 2, 1)? != 0;
+    let (from, to) = stretch(machine, given, 1, has_end)?;
+    machine.replace_places(&[from..to], &text)?;
+    return Ok(Value::Nothing);
 }
 
 /// `TextReadLine(into, line, most, with_end)`: how many bytes it has.

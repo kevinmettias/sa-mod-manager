@@ -21,7 +21,7 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
         ui.horizontal_wrapped(|ui| {
             for (side, hint) in [
                 (PlaceSide::Writers, &hints::WHAT_WRITES), (PlaceSide::Readers, &hints::WHAT_USES), (PlaceSide::Around, &hints::AROUND),
-                (PlaceSide::Code, &hints::CODE_THERE), (PlaceSide::Ways, &hints::WAYS),
+                (PlaceSide::Code, &hints::CODE_THERE), (PlaceSide::Steps, &hints::STEPS), (PlaceSide::Ways, &hints::WAYS),
             ]
             {
                 choice(ui, &mut panel.place_side, side, hint.name, None).explained(hint);
@@ -31,10 +31,11 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
         {
             panel.answer = None;
         }
-        let is_watch = matches!(panel.place_side, PlaceSide::Writers | PlaceSide::Readers);
+        let is_watch = matches!(panel.place_side, PlaceSide::Writers | PlaceSide::Readers | PlaceSide::Steps);
         told(ui, match panel.place_side
         {
             PlaceSide::Writers | PlaceSide::Readers => "The game is watched for up to a minute: go back to it and let the value change",
+            PlaceSide::Steps => "The place has to be code. As soon as the game comes there, it is followed instruction by instruction to the end of the function, which makes it stand still for a moment",
             PlaceSide::Around => "The bytes from there on, read as what they most likely are",
             PlaceSide::Code => "The machine code around it",
             PlaceSide::Ways => "Chains of pointers that begin at a fixed place of the program. Look again after the game was started anew: only the ones that still lead there are kept",

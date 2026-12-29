@@ -115,7 +115,7 @@ impl<'t> Scanner<'t>
                 // What an editor or a wrong encoding left between the words.
                 _ if rest.starts_with(['\u{FEFF}', '\u{FFFD}']) => 3,
                 // A template only has letters of ASCII outside of its texts.
-                _ if self.dialect == Dialect::Template && !rest.is_empty() && !rest.starts_with(|first: char| return first.is_ascii()) => {
+                _ if self.dialect.is_of_editor() && !rest.is_empty() && !rest.starts_with(|first: char| return first.is_ascii()) => {
                     rest.chars().next().map_or(1, char::len_utf8)
                 }
                 // A line may go on in the next one.
@@ -147,7 +147,7 @@ impl<'t> Scanner<'t>
         }
         if first.is_alphabetic() || first == '_'
         {
-            let is_ascii = self.dialect == Dialect::Template;
+            let is_ascii = self.dialect.is_of_editor();
             let belongs = |character: char| return character == '_' || if is_ascii { character.is_ascii_alphanumeric() } else { character.is_alphanumeric() };
             let length = rest.find(|character: char| return !belongs(character)).unwrap_or(rest.len());
             return Some(Word::Name(names.of(self.take(length))));
@@ -159,7 +159,7 @@ impl<'t> Scanner<'t>
             return Some(word);
         }
         // `$name` is only the name in a template, and `$` a place in a pattern.
-        if first == '$' && self.dialect == Dialect::Template && rest.chars().nth(1).is_some_and(|next| return next.is_alphabetic() || next == '_')
+        if first == '$' && self.dialect.is_of_editor() && rest.chars().nth(1).is_some_and(|next| return next.is_alphabetic() || next == '_')
         {
             self.take(1);
             return self.next_word(false, names);

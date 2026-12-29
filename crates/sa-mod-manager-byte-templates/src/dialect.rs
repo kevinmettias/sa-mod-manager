@@ -1,4 +1,4 @@
-//! The two languages, and where the other files come from that a template asks for.
+//! The languages, and where the other files come from that a template asks for.
 
 /// The language a template is written in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -8,10 +8,19 @@ pub enum Dialect
     Pattern,
     /// A binary template of the 010 Editor: `.bt`.
     Template,
+    /// A script of the 010 Editor: `.1sc`. It is written like a template, but what it declares is its own
+    /// and not in the file.
+    Script,
 }
 
 impl Dialect
 {
+    /// Whether it is the language of the 010 Editor, which templates and scripts share.
+    pub(crate) fn is_of_editor(self) -> bool
+    {
+        return matches!(self, Self::Template | Self::Script);
+    }
+
     /// The language that files of this name are written in.
     #[must_use]
     pub fn of_file_name(name: &str) -> Option<Self>
@@ -21,6 +30,7 @@ impl Dialect
         {
             "hexpat" | "pat" => Some(Self::Pattern),
             "bt" => Some(Self::Template),
+            "1sc" => Some(Self::Script),
             _ => None,
         };
     }

@@ -38,23 +38,6 @@ pub(super) const TEMPLATES: Table = &[
     ("BitfieldLeftToRight", |machine, _| return set_bits_from_low(machine, false)),
     ("BitfieldEnablePadding", |machine, _| return set_bit_padding(machine, true)),
     ("BitfieldDisablePadding", |machine, _| return set_bit_padding(machine, false)),
-    ("WriteByte", left_out),
-    ("WriteUByte", left_out),
-    ("WriteShort", left_out),
-    ("WriteUShort", left_out),
-    ("WriteInt", left_out),
-    ("WriteUInt", left_out),
-    ("WriteInt64", left_out),
-    ("WriteUInt64", left_out),
-    ("WriteFloat", left_out),
-    ("WriteDouble", left_out),
-    ("WriteString", left_out),
-    ("WriteWString", left_out),
-    ("WriteBytes", left_out),
-    ("InsertBytes", left_out),
-    ("OverwriteBytes", left_out),
-    ("DeleteBytes", left_out),
-    ("FileSave", left_out),
 ];
 
 pub(super) const WRITERS: Table = &[("ReadBytes", read_bytes)];
@@ -202,12 +185,5 @@ fn set_bits_from_low(machine: &mut Machine<'_>, is_from_low: bool) -> Result<Val
 fn set_bit_padding(machine: &mut Machine<'_>, has_padding: bool) -> Result<Value, Stop>
 {
     machine.bit_order.is_padded = has_padding;
-    return Ok(Value::Whole(0));
-}
-
-/// A template is run to look at a file, which it must not change.
-fn left_out(machine: &mut Machine<'_>, _given: &[Value]) -> Result<Value, Stop>
-{
-    machine.warn_once("the template writes into the file, which is left out");
     return Ok(Value::Whole(0));
 }

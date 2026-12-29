@@ -85,7 +85,7 @@ pub(in crate::cli) fn run_over(given: &Given, path: &Path, source: &dyn ByteSour
     return tell(&outcome);
 }
 
-fn level(level: Level) -> &'static str
+pub(super) fn level(level: Level) -> &'static str
 {
     return match level
     {

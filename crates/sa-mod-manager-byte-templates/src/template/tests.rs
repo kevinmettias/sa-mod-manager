@@ -3,6 +3,7 @@
 mod damaged;
 mod editor;
 mod patterns;
+mod scripts;
 mod speed;
 mod templates;
 

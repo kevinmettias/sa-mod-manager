@@ -31,8 +31,62 @@ pub(super) struct State
     pub(super) reasons: u64,
 }
 
+/// What a stopped thread does when it goes on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Next
+{
+    /// One instruction, and stop again.
+    Step,
+    /// Run until it comes to a place.
+    Until(u64),
+    /// Run, and not stop any more.
+    Free,
+}
+
+/// The processor stops after the next instruction when this is set.
+const TRAP: u32 = 1 << 8;
+
+impl Next
+{
+    /// The place that the processor watches for it, and the number that says how.
+    fn watched(self) -> (u64, u32)
+    {
+        return if let Self::Until(place) = self { (place, 1) } else { (0, 0) };
+    }
+
+    fn flags(self) -> u32
+    {
+        return if self == Self::Step { TRAP } else { 0 };
+    }
+}
+
 impl Thread
 {
+    /// Say how a thread goes on that an event has stopped.
+    pub(super) fn go(&self, next: Next) -> bool
+    {
+        let (place, control) = next.watched();
+        if self.width == Width::Bits32
+        {
+            let mut context = WOW64_CONTEXT { ContextFlags: WOW64_CONTEXT_CONTROL | WOW64_CONTEXT_DEBUG_REGISTERS, ..WOW64_CONTEXT::default() };
+            // SAFETY: the context is ours, and says which part of it is wanted.
+            let is_read = unsafe { Wow64GetThreadContext(self.handle.0, &raw mut context) } != 0;
+            context.Dr0 = u32::try_from(place).unwrap_or(0);
+            context.Dr7 = control;
+            context.EFlags = (context.EFlags & !TRAP) | next.flags();
+            // SAFETY: as above.
+            return is_read && unsafe { Wow64SetThreadContext(self.handle.0, &raw const context) } != 0;
+        }
+        let mut context = Aligned(CONTEXT { ContextFlags: CONTEXT_CONTROL_AMD64 | CONTEXT_DEBUG_REGISTERS_AMD64, ..CONTEXT::default() });
+        // SAFETY: the context is ours, aligned as asked for, and says which part of it is wanted.
+        let is_read = unsafe { GetThreadContext(self.handle.0, &raw mut context.0) } != 0;
+        context.0.Dr0 = place;
+        context.0.Dr7 = u64::from(control);
+        context.0.EFlags = (context.0.EFlags & !TRAP) | next.flags();
+        // SAFETY: as above.
+        return is_read && unsafe { SetThreadContext(self.handle.0, &raw const context.0) } != 0;
+    }
+
     pub(super) fn open(thread_id: u32, width: Width) -> Option<Self>
     {
         let rights = THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_SUSPEND_RESUME | THREAD_QUERY_INFORMATION;

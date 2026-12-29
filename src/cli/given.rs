@@ -10,6 +10,8 @@ pub(super) struct KnownFlags
 {
     pub(super) with_value: &'static [&'static str],
     pub(super) without: &'static [&'static str],
+    /// Those that have a value and may be given several times.
+    pub(super) repeated: &'static [&'static str],
 }
 
 /// What a command was given.
@@ -18,6 +20,7 @@ pub(super) struct Given
 {
     words: VecDeque<String>,
     values: BTreeMap<String, String>,
+    lists: BTreeMap<String, Vec<String>>,
     switches: Vec<String>,
 }
 
@@ -41,6 +44,11 @@ impl Given
                 {
                     return Err(usage_error(&format!("{argument} is given twice")));
                 }
+            }
+            else if known.repeated.contains(&argument.as_str())
+            {
+                let value = waiting.next().ok_or_else(|| return usage_error(&format!("{argument} needs a value")))?;
+                given.lists.entry(argument).or_default().push(value);
             }
             else if known.without.contains(&argument.as_str())
             {
@@ -88,6 +96,12 @@ impl Given
     pub(super) fn value(&self, flag: &str) -> Option<&str>
     {
         return self.values.get(flag).map(String::as_str);
+    }
+
+    /// Every value of a flag that may be given several times, in their order.
+    pub(super) fn all_of(&self, flag: &str) -> &[String]
+    {
+        return self.lists.get(flag).map_or(&[], Vec::as_slice);
     }
 
     /// The value of a flag, read by `read`, with the flag in the message when it cannot be.

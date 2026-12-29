@@ -41,6 +41,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             choice(ui, &mut panel.side, BytesSide::Compared, "Differences", None).explained(&hints::DIFFERENCES);
         }
         choice(ui, &mut panel.side, BytesSide::Template, "Template", None).explained(&hints::TEMPLATE);
+        choice(ui, &mut panel.side, BytesSide::Script, "Script", None).explained(&hints::SCRIPT);
         let noted = panel.open.as_ref().map(|open| return open.notes.len()).filter(|count| return *count > 0);
         choice(ui, &mut panel.side, BytesSide::Notes, "Notes", noted).explained(&hints::NOTES);
         choice(ui, &mut panel.side, BytesSide::Texts, "Texts", None).explained(&hints::TEXTS);
@@ -57,10 +58,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
                 fields(ui, panel);
                 Ok(())
             }
-            BytesSide::Found => {
-                found(ui, panel);
-                Ok(())
-            }
+            BytesSide::Found => found(ui, panel),
             BytesSide::Code => {
                 code(ui, panel);
                 Ok(())
@@ -71,6 +69,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             }
             BytesSide::Checksums => checksums(ui, panel),
             BytesSide::Template => super::template_tree::show(ui, panel),
+            BytesSide::Script => super::script_side::show(ui, panel),
             BytesSide::Notes => super::notes::notes(ui, panel),
             BytesSide::Texts => super::notes::texts(ui, panel),
             BytesSide::Overview => super::overview::show(ui, panel),
@@ -229,12 +228,17 @@ fn fields(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     }
 }
 
-fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState)
+fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
+    if panel.many.is_busy() || panel.many.found.is_some()
+    {
+        panel.wants_open = super::many_list::show(ui, panel)?;
+        return Ok(());
+    }
     if panel.found.is_empty()
     {
         nothing_here(ui, "Nothing was found", "Type what to find over the bytes. F3 goes to the next place");
-        return;
+        return Ok(());
     }
     ui.label(theme::muted(ui, format!("{} places", thousands(panel.found.len()))));
     let mut goes_to = None;
@@ -256,6 +260,7 @@ fn found(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     {
         panel.go_to(found.at, u64::try_from(found.length).unwrap_or(1));
     }
+    return Ok(());
 }
 
 /// The machine code from the cursor on, with the addresses it has in the running program.

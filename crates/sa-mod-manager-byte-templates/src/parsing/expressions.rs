@@ -54,6 +54,27 @@ fn before_equals(mark: &str, dialect: Dialect) -> Option<BinaryOperator>
     return binary(mark.strip_suffix('=')?, dialect).map(|(_, operator)| return operator);
 }
 
+/// `target = value`. In the language of the 010 Editor `0 != x = f()` and `a ? x = 1 : y = 2` give the last
+/// name before the `=` the value, and not the whole that stands there.
+fn assigned(dialect: Dialect, place: Place, target: Expression, operator: Option<BinaryOperator>, value: Expression) -> Expression
+{
+    let is_loose = dialect.is_of_editor();
+    return match target.kind
+    {
+        ExpressionKind::Binary(own, sides) if is_loose => {
+            let (first, last) = *sides;
+            let last = assigned(dialect, place, last, operator, value);
+            made(target.place, ExpressionKind::Binary(own, Box::new((first, last))))
+        }
+        ExpressionKind::Choice(sides) if is_loose => {
+            let (condition, then, last) = *sides;
+            let last = assigned(dialect, place, last, operator, value);
+            made(target.place, ExpressionKind::Choice(Box::new((condition, then, last))))
+        }
+        kind => made(place, ExpressionKind::Assign(operator, Box::new((made(target.place, kind), value)))),
+    };
+}
+
 fn made(place: Place, kind: ExpressionKind) -> Expression
 {
     return Expression { kind, place };
@@ -78,7 +99,7 @@ impl Parser<'_>
         }
         self.advance();
         let value = self.expression()?;
-        return Ok(made(place, ExpressionKind::Assign(operator, Box::new((target, value)))));
+        return Ok(assigned(self.dialect(), place, target, operator, value));
     }
 
     /// An expression that gives nothing a new value.
@@ -90,7 +111,7 @@ impl Parser<'_>
         {
             return Ok(condition);
         }
-        let then = self.value()?;
+        let then = if self.dialect().is_of_editor() { self.expression()? } else { self.value()? };
         self.expect_mark(":")?;
         let otherwise = self.value()?;
         return Ok(made(place, ExpressionKind::Choice(Box::new((condition, then, otherwise)))));
@@ -164,7 +185,7 @@ impl Parser<'_>
                 self.advance();
                 return self.unary();
             }
-            "(" if self.dialect() == Dialect::Template => {
+            "(" if self.dialect().is_of_editor() => {
                 if let Some(cast) = self.cast_in_brackets(place)?
                 {
                     return Ok(cast);
@@ -399,7 +420,7 @@ impl Parser<'_>
     /// The type that stands here, when it is one and nothing else is in the brackets.
     fn type_before_bracket(&mut self) -> Result<Option<TypeUse>, Refusal>
     {
-        if self.dialect() == Dialect::Template
+        if self.dialect().is_of_editor()
         {
             let is_type = self.type_end_ahead(0).is_some_and(|end| return self.is_mark_ahead(end, ")"));
             return if is_type { self.template_type().map(Some) } else { Ok(None) };

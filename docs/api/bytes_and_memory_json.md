@@ -15,13 +15,14 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex fields` | a list of the named places of a save, with `path`, `offset`, `length` and the value |
 | `hex digest` | the checksums, each under its name |
 | `hex find` | a list of `at`, `length` |
+| `hex find <folder>`, `hex find --mods` | `searched`; `files` with `mod`, `file`, `places` (`at`, `length`), `has_more`; `not_read` with `file`, `why` |
 | `hex strings` | a list of `at`, `kind`, `text` |
 | `hex compare` | a list of `first` and `second`, each with `at` and `length`; a length of 0 is a gap |
 | `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
 | `hex code` | `instructions` with `at`, `bytes`, `text`, `target`, `memory`; and `pattern`, which finds them in another version |
 | `hex template` | `template`, `count`, `fields` with `depth`, `name`, `type`, `at`, `length`, `value`, `comment`; `messages` with `level`, `text`; `outputs`; `fault` |
 | `hex notes` | a list of `name`, `at`, `length`, `type`, `value`, `note` |
-| `hex templates` | a list of `name`, `path` |
+| `hex templates`, `hex scripts` | a list of `name`, `path` |
 | `hex tools` | a list of `id`, `name`, `program`, `website`, `opens_files`, `goes_to_places`, `template_format`, `opens_tables` |
 | `memory programs` | `programs` with `id`, `name`; `not_changed_because` |
 | `memory table` | `version`, `entries` with `entry`, `found_at`, `value`, `is_on` |
@@ -31,6 +32,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value` |
 | `memory template` | as `hex template` |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers` |
+| `memory trace` | `steps` with `at`, `place`, `text`, `depth`, `registers` (before the instruction); `end`: `never-there`, `returned`, `enough` or `stopped` |
 | `memory changes` | `program`; `count` and `places` with `at`, `place`, `is_code`, `before`, `now`, `text_before`, `text_now`, `leads_to`, `author`; `authors` with `author`, `count`; `side_by_side` with `place`, `first`, `second`; `packed`. An author has `kind` (`game`, `outside`, `memory`, `unknown`), `file`, `mod` |
 | `memory speed` | `speed`, where 1 is as usual |
 

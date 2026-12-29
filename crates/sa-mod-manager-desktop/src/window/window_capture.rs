@@ -347,6 +347,17 @@ fn apply_view(
             _ => ui.open_save_editor_for(&PathBuf::from(value).into(), Path::new(value)),
         },
         "bytes" => ui.bytes.open(Path::new(value))?,
+        "bytes-script" =>
+        {
+            ui.bytes.look("bytes-side", "script")?;
+            ui.bytes.run_script(&egui::Context::default(), Path::new(value), Vec::new())?;
+        }
+        "bytes-in-folder" =>
+        {
+            let (sought, folder) = value.split_once('|').unwrap_or((value, "."));
+            (ui.bytes.search_kind, ui.bytes.search) = ("text".to_string(), sought.to_string());
+            ui.bytes.find_in_many(&egui::Context::default(), Path::new(folder), Some(PathBuf::from(folder)))?;
+        }
         "bytes-at" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" => ui.bytes.look(key, value)?,
         "bytes-template" =>
         {

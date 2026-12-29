@@ -14,6 +14,7 @@ mod code;
 mod finding;
 mod notes;
 mod patching;
+mod scripts;
 mod showing;
 mod templates;
 mod tools;
@@ -22,15 +23,16 @@ pub(super) use self::code::print_code;
 pub(super) use self::templates::run_over;
 pub(super) use self::tools::print_started;
 
-const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, assemble, patch, template, templates, note, notes, open, tools";
+const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, assemble, patch, template, templates, script, scripts, note, notes, open, tools";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--profile",
         "--at", "--length", "--columns", "--type", "--limit", "--from", "--shortest", "--search", "--kind", "--as", "--bits", "--address",
-        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note",
+        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note", "--files", "--name",
     ],
-    without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete"],
+    repeated: &["--answer"],
+    without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete", "--mods"],
 };
 
 pub(super) fn told(why: String) -> AppError
@@ -63,6 +65,8 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "assemble" => code::assemble(given),
         "template" => templates::run(given),
         "templates" => templates::list(given),
+        "script" => scripts::run(given),
+        "scripts" => scripts::list(given),
         "note" => notes::note(given),
         "notes" => notes::notes(given),
         "open" => tools::open(given),

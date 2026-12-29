@@ -9,15 +9,17 @@ use super::hints::{bytes as hints, window};
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{nothing_here, notice, page_head, text_field};
 use super::search_field::search_field;
-use super::super::window::{BytesPanelState, ManagerWindow};
+use super::super::window::{BytesPanelState, BytesSide, ManagerWindow};
 use crate::prelude::AppError;
 use crate::theme::{self, colors};
 use crate::workspace::byte_tools::{ToolRequest, found_tools, open_in_tool};
 
 mod beside;
 mod hex_view;
+mod many_list;
 mod notes;
 mod overview;
+mod script_side;
 mod template_tree;
 mod typing;
 
@@ -47,6 +49,25 @@ enum Wish
     Close,
 }
 
+/// What is looked for, and as what. Says whether Enter was pressed in it.
+fn search_words(ui: &mut egui::Ui, bytes: &mut BytesPanelState) -> bool
+{
+    let kind = SEARCHED.iter().find(|(id, _)| return *id == bytes.search_kind).map_or("Bytes", |(_, words)| return *words);
+    let kinds = egui::ComboBox::from_id_salt("bytes_search_kind").selected_text(kind).show_ui(ui, |ui| {
+        for (id, words) in SEARCHED
+        {
+            ui.selectable_value(&mut bytes.search_kind, id.to_string(), words);
+        }
+    });
+    kinds.response.explained(&hints::SEARCH_KIND);
+    let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, &hints::SEARCH);
+    if std::mem::take(&mut bytes.wants_search)
+    {
+        field.request_focus();
+    }
+    return field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+}
+
 impl ManagerWindow
 {
     pub(crate) fn bytes_panel(&mut self, ui: &mut egui::Ui)
@@ -62,6 +83,8 @@ impl ManagerWindow
             {
                 wish = Some(Wish::Open);
             }
+            ui.add_space(24.0);
+            self.search_without_file(ui);
         }
         else
         {
@@ -92,6 +115,36 @@ impl ManagerWindow
         if let Some(wish) = wish
         {
             self.do_with_bytes(wish);
+        }
+        if let Some(path) = self.bytes.wants_open.take()
+        {
+            self.open_or_ask(Some(path));
+        }
+    }
+
+    /// Without a file the question is mostly which one has something in it.
+    fn search_without_file(&mut self, ui: &mut egui::Ui)
+    {
+        let root = self.game_root();
+        let mut done = Ok(());
+        card_frame(ui).show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let is_asked = search_words(ui, &mut self.bytes);
+                done = self::many_list::buttons(ui, &mut self.bytes, &root);
+                if is_asked && !self.bytes.search.is_empty()
+                {
+                    done = self.bytes.find_in_many(ui.ctx(), &root, None);
+                }
+            });
+            match self::many_list::show(ui, &mut self.bytes)
+            {
+                Ok(path) => self.bytes.wants_open = path,
+                Err(problem) => done = Err(problem),
+            }
+        });
+        if let Err(problem) = done
+        {
+            self.record_error(problem);
         }
     }
 
@@ -174,6 +227,7 @@ impl ManagerWindow
     fn bytes_tools(&mut self, ui: &mut egui::Ui)
     {
         let mut problem: Option<AppError> = None;
+        let root = self.game_root();
         let bytes = &mut self.bytes;
         ui.horizontal_wrapped(|ui| {
             let (undo, redo) = bytes.open.as_ref().map_or((None, None), |open| {
@@ -204,23 +258,18 @@ impl ManagerWindow
                 problem = bytes.go_where_asked().err();
             }
             ui.separator();
-            let kind = SEARCHED.iter().find(|(id, _)| return *id == bytes.search_kind).map_or("Bytes", |(_, words)| return *words);
-            let kinds = egui::ComboBox::from_id_salt("bytes_search_kind").selected_text(kind).show_ui(ui, |ui| {
-                for (id, words) in SEARCHED
-                {
-                    ui.selectable_value(&mut bytes.search_kind, id.to_string(), words);
-                }
-            });
-            kinds.response.explained(&hints::SEARCH_KIND);
-            let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, &hints::SEARCH);
-            if std::mem::take(&mut bytes.wants_search)
-            {
-                field.request_focus();
-            }
-            let is_asked = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+            let is_asked = search_words(ui, bytes);
             if (is_asked || labeled_button(ui, Icon::Search, "Find", Weight::Plain).explained(&hints::FIND).clicked()) && !bytes.search.is_empty()
             {
                 problem = bytes.find().err();
+            }
+            if let Err(refused) = self::many_list::buttons(ui, bytes, &root)
+            {
+                problem = Some(refused);
+            }
+            if bytes.many.is_busy()
+            {
+                bytes.side = BytesSide::Found;
             }
         });
         if let Some(problem) = problem

@@ -8,6 +8,7 @@ mod tests;
 use self::places::Places;
 use crate::fault::Fault;
 use crate::field::Field;
+use std::ops::Range;
 use std::sync::OnceLock;
 
 /// What a template may use, and what it is given.
@@ -26,13 +27,24 @@ pub struct RunOptions
     pub most_depth: usize,
     /// The values of its `in` variables, by their names.
     pub inputs: Vec<(String, String)>,
+    /// Whether it may change the bytes. It changes a copy, and what became of it is in the outcome.
+    pub may_change: bool,
+    /// What the file is called, and the script itself, for a script that asks.
+    pub file_name: String,
+    pub script_name: String,
+    /// The other files that a script may open. It can open none that is not here.
+    pub other_files: Vec<MadeFile>,
+    /// What is marked in the file. It begins where the cursor is.
+    pub selection: Range<u64>,
+    /// The answers to what it asks, in the order in which it does.
+    pub answers: Vec<String>,
 }
 
 impl Default for RunOptions
 {
     fn default() -> Self
     {
-        return Self { start: 0, base: 0, most_fields: 500_000, most_steps: 100_000_000, most_depth: 128, inputs: Vec::new() };
+        return Self { start: 0, base: 0, most_fields: 500_000, most_steps: 100_000_000, most_depth: 128, inputs: Vec::new(), may_change: false, file_name: String::new(), script_name: String::new(), other_files: Vec::new(), selection: 0..0, answers: Vec::new() };
     }
 }
 
@@ -52,6 +64,25 @@ pub struct Message
     pub text: String,
 }
 
+/// A file that a script made, or that it may open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MadeFile
+{
+    /// As the script calls it, with a folder when it names one. Empty when it gave it no name.
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+/// Something that a script asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Question
+{
+    pub text: String,
+    pub answer: String,
+    /// Whether the answer was given beforehand, and is not only the one that the script suggests.
+    pub is_given: bool,
+}
+
 /// What a template found. What was found before a fault is in it.
 #[derive(Clone, Debug, Default)]
 pub struct Outcome
@@ -61,6 +92,14 @@ pub struct Outcome
     /// What its `out` variables held at the end.
     pub outputs: Vec<(String, String)>,
     pub fault: Option<Fault>,
+    /// All the bytes of the file as they are to be, when a script changed any.
+    pub written: Option<Vec<u8>>,
+    pub made: Vec<MadeFile>,
+    pub questions: Vec<Question>,
+    /// What a script put there.
+    pub clipboard: Option<Vec<u8>>,
+    /// What is marked at the end.
+    pub selection: Range<u64>,
     /// Which field each byte belongs to, worked out when somebody asks for the first time.
     places: OnceLock<Places>,
 }
@@ -78,7 +117,7 @@ impl Outcome
     #[must_use]
     pub fn new(fields: Vec<Field>, messages: Vec<Message>, outputs: Vec<(String, String)>, fault: Option<Fault>) -> Self
     {
-        return Self { fields, messages, outputs, fault, places: OnceLock::new() };
+        return Self { fields, messages, outputs, fault, ..Self::default() };
     }
 
     /// Every field, each before those that are in it.

@@ -4,6 +4,7 @@ mod declarations;
 mod declared_types;
 
 use super::{Context, Parser, known_types};
+use crate::dialect::Dialect;
 use crate::fault::Refusal;
 use crate::syntax::{Attribute, AttributeKind, Expression, ExpressionKind, Function, Parameter, Role, Statement, TypeBase, TypeUse};
 use crate::words::Word;
@@ -75,6 +76,9 @@ impl Parser<'_>
             {
                 return Ok(());
             }
+            // What a script declares is its own. Only the members of a structure are placed in it.
+            let is_own = self.dialect() == Dialect::Script && matches!(self.context, Context::Top | Context::Function);
+            let role = if role == Role::Placed && is_own { Role::Local } else { role };
             return self.template_declared(&type_use, role, into);
         }
         loop

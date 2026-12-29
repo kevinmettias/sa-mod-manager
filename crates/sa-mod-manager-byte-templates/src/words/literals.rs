@@ -70,7 +70,7 @@ fn read_number(text: &str, dialect: Dialect) -> Option<Word>
     }
     if text.bytes().all(|byte| return matches!(byte, b'0'..=b'9' | b'u' | b'l'))
     {
-        let is_octal = dialect == Dialect::Template && text.len() > 1 && text.starts_with('0') && !text.contains(['8', '9']);
+        let is_octal = dialect.is_of_editor() && text.len() > 1 && text.starts_with('0') && !text.contains(['8', '9']);
         return whole(text, if is_octal { 8 } else { 10 });
     }
     if let Some(digits) = text.strip_suffix('b').filter(|digits| return digits.bytes().all(|byte| return matches!(byte, b'0' | b'1')))
@@ -129,7 +129,7 @@ pub(crate) fn quoted(text: &str, quote: char, dialect: Dialect) -> (Word, usize)
             't' => b'\t',
             'r' => b'\r',
             // `\033` in octal is C, which only the templates follow.
-            '0'..='7' if dialect == Dialect::Template => {
+            '0'..='7' if dialect.is_of_editor() => {
                 let mut value = escaped.to_digit(8).unwrap_or_default();
                 for _ in 0..2
                 {

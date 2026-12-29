@@ -10,18 +10,20 @@ use super::hex::told;
 use super::{print_json_report, usage_error};
 
 mod changes;
+mod following;
 mod looking;
 mod searching;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, found, forget, show, code, structure, pointers, template, copy, watch, changes, speed, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, found, forget, show, code, structure, pointers, template, copy, watch, trace, changes, speed, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--program", "--type", "--name", "--group", "--note", "--at", "--length", "--limit", "--for", "--search", "--min",
         "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by",
     ],
-    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes", "--absolute"],
+    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls"],
+    repeated: &[],
 };
 
 pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -53,6 +55,7 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "template" => looking::template(given),
         "copy" => looking::copy(given),
         "watch" => looking::watch_place(given),
+        "trace" => following::trace(given),
         "changes" => changes::changes(given),
         "speed" => speed(given),
         "key" => table::key(given),

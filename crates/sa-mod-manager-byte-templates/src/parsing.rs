@@ -145,7 +145,7 @@ impl<'i> Parser<'i>
         let read = match self.dialect()
         {
             Dialect::Pattern => self.pattern_file(),
-            Dialect::Template => self.template_file(),
+            Dialect::Template | Dialect::Script => self.template_file(),
         };
         self.tokens = tokens;
         self.at = at;
@@ -214,7 +214,7 @@ impl<'i> Parser<'i>
         return match self.dialect()
         {
             Dialect::Pattern => known_types::of_patterns(path).or_else(declared).or_else(|| return known_types::of_library(path)),
-            Dialect::Template => declared().or_else(|| return known_types::of_templates(path)),
+            Dialect::Template | Dialect::Script => declared().or_else(|| return known_types::of_templates(path)),
         };
     }
 

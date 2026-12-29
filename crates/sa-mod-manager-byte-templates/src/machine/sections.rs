@@ -62,6 +62,10 @@ impl<'t> Machine<'t>
 
     pub(crate) fn write_to_section(&mut self, number: SectionNumber, at: u64, bytes: &[u8]) -> Result<(), Stop>
     {
+        if number == 0
+        {
+            return self.put(at, bytes);
+        }
         let length = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         self.grow_section(number, at.saturating_add(length))?;
         self.pay_for(bytes.len())?;
@@ -112,7 +116,7 @@ impl<'t> Machine<'t>
         return placed;
     }
 
-    /// Writes a number where a field of a section is.
+    /// Writes a number where a field of a section is, or of a file that may be changed.
     pub(super) fn write_scalar(&mut self, node: NodeId, at: u64, value: &Value, scalar: Scalar, endian: Endian) -> Result<(), Stop>
     {
         let bytes = super::reading::encode(value, scalar, endian);

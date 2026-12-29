@@ -25,7 +25,7 @@ pub(super) const WRITERS: Table = &[("ConvertDataToBytes", to_bytes), ("SwapByte
 
 fn swap_bytes(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
 {
-    let scalar = given.first().and_then(|value| return machine.scalar_of_value(value)).unwrap_or(Scalar::unsigned(4));
+    let scalar = machine.given_scalar(given, 0).unwrap_or(Scalar::unsigned(4));
     let value = machine.given(given, 0)?;
     return Ok(turned(&value, scalar));
 }
@@ -37,7 +37,7 @@ fn to_bytes(machine: &mut Machine<'_>, given: &[Value]) -> Result<Value, Stop>
     {
         return Err(machine.fault("this function has to be given a value and something to write into"));
     };
-    let bytes = match machine.scalar_of_value(first)
+    let bytes = match machine.given_scalar(given, 0)
     {
         Some(scalar) => {
             let value = machine.given(given, 0)?;

@@ -248,6 +248,40 @@ fn a_mod_that_changed_the_running_program_is_named()
     assert!(refusal(&game.root, &["memory", "changes", "--in", "none.dll"]).contains("loaded no `none.dll`"));
 }
 
+/// Run a command while the game is told a number again and again, so that it comes by the place that is watched.
+fn while_it_plays(game: &mut Game, args: &[&str]) -> serde_json::Value
+{
+    let root = game.root.clone();
+    return std::thread::scope(|scope| {
+        let command = scope.spawn(|| {
+            let args: Vec<&str> = args.iter().copied().chain(["--json"]).collect();
+            return serde_json::from_str::<serde_json::Value>(&told(&root, &args)).expect("a JSON document");
+        });
+        while !command.is_finished()
+        {
+            game.tell("7");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        return command.join().expect("the command ends");
+    });
+}
+
+#[test]
+fn the_game_is_followed_from_the_instruction_that_changes_a_value()
+{
+    let mut game = Game::begin("memory-trace");
+    let gold = game.gold.clone();
+    let writers = while_it_plays(&mut game, &["memory", "watch", &gold, "--limit", "1", "--for", "20"]);
+    let place = writers[0]["place"].as_str().expect("an instruction").to_string();
+    let trace = while_it_plays(&mut game, &["memory", "trace", &place, "--limit", "6", "--for", "20"]);
+    let steps = trace["steps"].as_array().expect("steps");
+    assert_eq!((&steps[0]["place"], &steps[0]["text"]), (&writers[0]["place"], &writers[0]["text"]), "{trace}");
+    assert!((2..=6).contains(&steps.len()) && steps[0]["registers"]["rsp"].is_u64(), "{trace}");
+    assert_eq!(game.tell("12"), 12, "it plays on");
+    let never = game.json(&["memory", "trace", &place, "--for", "1"]);
+    assert_eq!(never["end"], "never-there", "nobody told the game anything");
+}
+
 #[test]
 fn a_table_goes_to_another_memory_tool_and_comes_back()
 {
