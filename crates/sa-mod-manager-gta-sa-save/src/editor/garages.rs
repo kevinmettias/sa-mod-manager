@@ -62,12 +62,13 @@ const GARAGE_FIELDS: [(&str, usize, FieldKind); 18] = [
 const GARAGE_NAME_OFFSET: usize = 0x44;
 const GARAGE_ORIGINAL_TYPE_OFFSET: usize = 0x4C;
 
-const CAR_FIELDS: [(&str, usize, FieldKind); 16] = [
+const CAR_FIELDS: [(&str, usize, FieldKind); 17] = [
     ("x", 0x00, FieldKind::F32),
     ("y", 0x04, FieldKind::F32),
     ("z", 0x08, FieldKind::F32),
     ("handling_flags", 0x0C, FieldKind::U32),
-    ("car_flags", 0x10, FieldKind::U8),
+    ("proof", 0x10, FieldKind::Bits(0, 5)),
+    ("part_flags", 0x10, FieldKind::Bits(5, 3)),
     ("model", 0x12, FieldKind::U16),
     ("primary_color", 0x32, FieldKind::U8),
     ("secondary_color", 0x33, FieldKind::U8),

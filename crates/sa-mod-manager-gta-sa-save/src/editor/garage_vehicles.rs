@@ -116,7 +116,7 @@ pub(super) fn with_their_vehicles(save: &SaSaveFile, edits: &[(String, String)])
         }
         let flags = HANDLING.iter().find(|(of, _)| return *of == model).map_or(0, |(_, flags)| return *flags);
         set("handling_flags", &flags.to_string());
-        for (name, value) in [("car_flags", "0"), ("variation_1", NONE), ("variation_2", NONE), ("bomb_type", "0"), ("paintjob", NONE), ("nitrous_count", "0")]
+        for (name, value) in [("proof", "0"), ("part_flags", "0"), ("variation_1", NONE), ("variation_2", NONE), ("bomb_type", "0"), ("paintjob", NONE), ("nitrous_count", "0")]
         {
             set(name, value);
         }
@@ -322,6 +322,22 @@ mod tests
         assert_eq!([car("x"), car("primary_color")], ["104.5", "86"], "where it stood, in the same colour");
         set(&mut save, &[("stored_car.0.model", "0")]).expect("taken out");
         assert_eq!(told(&save, "stored_car.0.model"), "0");
+    }
+
+    #[test]
+    fn a_vehicle_is_made_proof_without_losing_what_else_its_byte_says()
+    {
+        let mut save = with_garages();
+        set(&mut save, &[("stored_car.0.model", "567"), ("stored_car.0.part_flags", "3")]).expect("a Savanna with its parts");
+        assert_eq!(told(&save, "stored_car.0.proof"), "0");
+        set(&mut save, &[("stored_car.0.proof", "31")]).expect("against everything");
+        let both = |save: &SaSaveFile| return [told(save, "stored_car.0.proof"), told(save, "stored_car.0.part_flags")];
+        assert_eq!(both(&save), ["31", "3"]);
+        set(&mut save, &[("stored_car.0.proof", "4")]).expect("against explosions");
+        assert_eq!(both(&save), ["4", "3"]);
+        assert!(set(&mut save, &[("stored_car.0.proof", "32")]).expect_err("refused").to_string().contains("from 0 to 31"));
+        set(&mut save, &[("stored_car.0.model", "411"), ("stored_car.0.proof", "31")]).expect("another one, proof as well");
+        assert_eq!(both(&save), ["31", "0"], "the bits of the parts go with them");
     }
 
     #[test]

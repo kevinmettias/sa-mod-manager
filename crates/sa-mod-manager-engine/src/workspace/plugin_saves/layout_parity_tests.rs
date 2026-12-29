@@ -30,6 +30,7 @@ fn kind_name(kind: FieldKind) -> &'static str
         FieldKind::F32 => "f32",
         FieldKind::Bool => "bool8",
         FieldKind::Text => "ascii",
+        FieldKind::Bits(..) => "bits",
     };
 }
 
@@ -37,7 +38,7 @@ fn value_matches(value: &serde_json::Value, kind: FieldKind, expected: &str) -> 
 {
     return match kind
     {
-        FieldKind::U8 | FieldKind::U16 | FieldKind::U32 | FieldKind::I32 =>
+        FieldKind::U8 | FieldKind::U16 | FieldKind::U32 | FieldKind::I32 | FieldKind::Bits(..) =>
         {
             let Ok(expected_integer) = expected.parse::<i64>() else
             {

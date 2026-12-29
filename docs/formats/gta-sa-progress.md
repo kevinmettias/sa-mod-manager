@@ -834,7 +834,8 @@ group`. An empty place has the model 0, and what else stands in it is left over.
 |---|---|---|
 | 0x00 | f32[3] | where the vehicle stands |
 | 0x0C | u32 | the flags of its handling, as `handlingFlags` in `handling.cfg`, with those of its own parts added |
-| 0x10 | u8 | proof against bullets, fire, explosions, collisions and blows, bit by bit; two more bits come with parts |
+| 0x10 | bits 0 to 4 | proof against bullets, fire, explosions, collisions and blows; the editor sets one of them or all |
+| 0x10 | bits 5 to 7 | come with parts: 3 in the record of a car with hydraulics and a stereo |
 | 0x12 | u16 | model |
 | 0x14 | u16[15] | parts, 65535 for none |
 | 0x32 | u8[4] | colors, by their number in `carcols.dat` |

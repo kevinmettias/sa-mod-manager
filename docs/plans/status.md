@@ -5663,3 +5663,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   backups" says before which change a copy was made.
 - The picture tool has `cards=` for cards that fold away.
 - A test that starts a game no longer opens a terminal window, which took the screen from a real game.
+
+### 2026-12-29 — a vehicle in a garage of San Andreas can be made proof against damage
+
+- Each vehicle in a garage says what it is proof against, and takes one of five kinds of damage or all of them.
+- The codec of the save knows fields of some bits, as the layouts do. The byte of a stored vehicle has two of them now
+  (`proof` and `part_flags`), where it was one number.
+- Not tried in the game yet.

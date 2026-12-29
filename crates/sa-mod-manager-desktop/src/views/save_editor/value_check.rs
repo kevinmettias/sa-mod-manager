@@ -101,6 +101,7 @@ fn builtin_problem(loaded: &SaveEditorLoaded, row: &SaveEditorRow, value: &str) 
             return if is_short { None } else { needs(&format!("at most {} bytes of text", field.text_len.saturating_sub(1))) };
         }
         FieldKind::U8 => u32::from(u8::MAX),
+        FieldKind::Bits(_, count) => u32::from(FieldKind::largest_of_bits(count)),
         FieldKind::U16 => u32::from(u16::MAX),
         FieldKind::U32 => u32::MAX,
     };

@@ -236,7 +236,8 @@ fn stored_number(kind: FieldKind, value: &str) -> Option<Vec<u8>>
         FieldKind::U32 => value.parse::<u32>().ok().map(|number| return number.to_le_bytes().to_vec()),
         FieldKind::I32 => value.parse::<i32>().ok().map(|number| return number.to_le_bytes().to_vec()),
         FieldKind::F32 => value.parse::<f32>().ok().map(|number| return number.to_le_bytes().to_vec()),
-        FieldKind::Text => None,
+        // What the other bits of its byte hold is not known here.
+        FieldKind::Text | FieldKind::Bits(..) => None,
     };
 }
 

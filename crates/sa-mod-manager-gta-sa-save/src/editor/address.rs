@@ -27,6 +27,9 @@ pub enum FieldKind
     F32,
     Bool,
     Text,
+    /// Some bits of a byte as a number: the first of them, counted from the lowest, and how
+    /// many. The others stay as they are.
+    Bits(u8, u8),
 }
 
 impl FieldKind
@@ -50,12 +53,18 @@ impl FieldKind
     {
         return match self
         {
-            Self::U8 | Self::Bool => 1,
+            Self::U8 | Self::Bool | Self::Bits(..) => 1,
             Self::U16 => 2,
             Self::U32 | Self::I32 | Self::F32 => 4,
             Self::Text => text_len,
         };
     }
+}
+
+/// A byte with only so many of its lowest bits set.
+fn lowest_bits(count: u8) -> u8
+{
+    return u8::MAX.checked_shr(u32::from(8u8.saturating_sub(count))).unwrap_or(0);
 }
 
 /// A resolved field in a concrete save.
@@ -84,6 +93,7 @@ impl ResolvedField
             {
                 bytes.get(self.offset).map(|value| (*value != 0).to_string())
             }
+            FieldKind::Bits(first, count) => bytes.get(self.offset).map(|value| (value.checked_shr(u32::from(first)).unwrap_or(0) & lowest_bits(count)).to_string()),
             FieldKind::Text =>
             {
                 let raw = bytes.get(self.offset..self.offset.saturating_add(self.text_len))?;
@@ -155,6 +165,18 @@ impl ResolvedField
                     }
                 };
                 slot.copy_from_slice(&[value]);
+            }
+            FieldKind::Bits(first, count) =>
+            {
+                let most = lowest_bits(count);
+                let value = text.parse::<u8>().ok().filter(|value| return *value <= most);
+                let value = value.ok_or_else(|| return self.needs_whole(u8::MIN, most, text))?;
+                let in_place = |bits: u8| return bits.checked_shl(u32::from(first)).unwrap_or(0);
+                let (mask, value) = (in_place(most), in_place(value));
+                for byte in slot
+                {
+                    *byte = *byte & !mask | value;
+                }
             }
             FieldKind::Text =>
             {

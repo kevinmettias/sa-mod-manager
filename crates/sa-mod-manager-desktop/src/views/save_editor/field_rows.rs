@@ -300,6 +300,7 @@ pub(super) fn save_editor_value(ui: &mut egui::Ui, row: &SaveEditorRow, effectiv
         _ if row.text_input => None,
         FieldKind::Bool => return save_editor_flag(ui, row, &effective),
         FieldKind::U8 => Some(0..=i64::from(u8::MAX)),
+        FieldKind::Bits(_, count) => Some(0..=i64::from(FieldKind::largest_of_bits(count))),
         FieldKind::U16 => Some(0..=i64::from(u16::MAX)),
         FieldKind::U32 => Some(0..=i64::from(u32::MAX)),
         FieldKind::I32 => Some(i64::from(i32::MIN)..=i64::from(i32::MAX)),

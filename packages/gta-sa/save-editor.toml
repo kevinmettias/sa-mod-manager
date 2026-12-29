@@ -1061,6 +1061,10 @@ values = [
 ]
 
 [[names]]
+id = "proof-against"
+values = [[0, "Nothing"], [31, "Everything"], [1, "Bullets"], [2, "Fire"], [4, "Explosions"], [8, "Collisions"], [16, "Blows"]]
+
+[[names]]
 id = "vehicle-colors"
 values = [
     [0, "Black (0)"], [1, "White (1)"], [2, "Police car blue (2)"], [3, "Cherry red (3)"], [4, "Midnight blue (4)"],
@@ -1125,6 +1129,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.0.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.0.proof"
+names = "proof-against"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.0.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.20.model"
@@ -1143,6 +1154,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.20.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.20.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.20.proof"
+names = "proof-against"
 when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.20.model", at_least = 400 }]
 
 [[group.value]]
@@ -1167,6 +1185,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.40.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.40.proof"
+names = "proof-against"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.40.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.60.model"
@@ -1185,6 +1210,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.60.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.60.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.60.proof"
+names = "proof-against"
 when = [{ field = "garage.9.door_flags", no_bit = 9 }, { field = "stored_car.60.model", at_least = 400 }]
 
 [[group]]
@@ -1212,6 +1244,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.10.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.10.proof"
+names = "proof-against"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.10.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.30.model"
@@ -1230,6 +1269,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.30.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.30.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.30.proof"
+names = "proof-against"
 when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.30.model", at_least = 400 }]
 
 [[group.value]]
@@ -1254,6 +1300,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.50.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.50.proof"
+names = "proof-against"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.50.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.70.model"
@@ -1272,6 +1325,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.70.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.70.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.70.proof"
+names = "proof-against"
 when = [{ field = "garage.5.door_flags", no_bit = 9 }, { field = "stored_car.70.model", at_least = 400 }]
 
 [[group]]
@@ -1299,6 +1359,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.1.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.1.proof"
+names = "proof-against"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.1.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.21.model"
@@ -1317,6 +1384,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.21.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.21.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.21.proof"
+names = "proof-against"
 when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.21.model", at_least = 400 }]
 
 [[group.value]]
@@ -1341,6 +1415,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.41.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.41.proof"
+names = "proof-against"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.41.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.61.model"
@@ -1359,6 +1440,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.61.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.61.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.61.proof"
+names = "proof-against"
 when = [{ field = "garage.13.door_flags", no_bit = 9 }, { field = "stored_car.61.model", at_least = 400 }]
 
 [[group]]
@@ -1386,6 +1474,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.11.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.11.proof"
+names = "proof-against"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.11.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.31.model"
@@ -1404,6 +1499,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.31.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.31.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.31.proof"
+names = "proof-against"
 when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.31.model", at_least = 400 }]
 
 [[group.value]]
@@ -1428,6 +1530,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.51.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.51.proof"
+names = "proof-against"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.51.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.71.model"
@@ -1446,6 +1555,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.71.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.71.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.71.proof"
+names = "proof-against"
 when = [{ field = "garage.14.door_flags", no_bit = 9 }, { field = "stored_car.71.model", at_least = 400 }]
 
 [[group]]
@@ -1473,6 +1589,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.8.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.8.proof"
+names = "proof-against"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.8.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.28.model"
@@ -1491,6 +1614,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.28.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.28.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.28.proof"
+names = "proof-against"
 when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.28.model", at_least = 400 }]
 
 [[group.value]]
@@ -1515,6 +1645,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.48.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.48.proof"
+names = "proof-against"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.48.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.68.model"
@@ -1533,6 +1670,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.68.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.68.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.68.proof"
+names = "proof-against"
 when = [{ field = "garage.48.door_flags", no_bit = 9 }, { field = "stored_car.68.model", at_least = 400 }]
 
 [[group]]
@@ -1560,6 +1704,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.5.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.5.proof"
+names = "proof-against"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.5.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.25.model"
@@ -1578,6 +1729,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.25.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.25.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.25.proof"
+names = "proof-against"
 when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.25.model", at_least = 400 }]
 
 [[group.value]]
@@ -1602,6 +1760,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.45.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.45.proof"
+names = "proof-against"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.45.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.65.model"
@@ -1620,6 +1785,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.65.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.65.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.65.proof"
+names = "proof-against"
 when = [{ field = "garage.49.door_flags", no_bit = 9 }, { field = "stored_car.65.model", at_least = 400 }]
 
 [[group]]
@@ -1647,6 +1819,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.17.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.17.proof"
+names = "proof-against"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.17.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.37.model"
@@ -1665,6 +1844,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.37.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.37.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.37.proof"
+names = "proof-against"
 when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.37.model", at_least = 400 }]
 
 [[group.value]]
@@ -1689,6 +1875,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.57.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.57.proof"
+names = "proof-against"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.57.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.77.model"
@@ -1707,6 +1900,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.77.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.77.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.77.proof"
+names = "proof-against"
 when = [{ field = "garage.21.door_flags", no_bit = 9 }, { field = "stored_car.77.model", at_least = 400 }]
 
 [[group]]
@@ -1734,6 +1934,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.18.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.18.proof"
+names = "proof-against"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.18.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.38.model"
@@ -1752,6 +1959,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.38.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.38.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.38.proof"
+names = "proof-against"
 when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.38.model", at_least = 400 }]
 
 [[group.value]]
@@ -1776,6 +1990,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.58.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.58.proof"
+names = "proof-against"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.58.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.78.model"
@@ -1794,6 +2015,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.78.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.78.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.78.proof"
+names = "proof-against"
 when = [{ field = "garage.17.door_flags", no_bit = 9 }, { field = "stored_car.78.model", at_least = 400 }]
 
 [[group]]
@@ -1821,6 +2049,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.15.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.15.proof"
+names = "proof-against"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.15.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.35.model"
@@ -1839,6 +2074,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.35.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.35.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.35.proof"
+names = "proof-against"
 when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.35.model", at_least = 400 }]
 
 [[group.value]]
@@ -1863,6 +2105,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.55.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.55.proof"
+names = "proof-against"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.55.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.75.model"
@@ -1881,6 +2130,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.75.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.75.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.75.proof"
+names = "proof-against"
 when = [{ field = "garage.25.door_flags", no_bit = 9 }, { field = "stored_car.75.model", at_least = 400 }]
 
 [[group]]
@@ -1908,6 +2164,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.16.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.16.proof"
+names = "proof-against"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.16.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.36.model"
@@ -1926,6 +2189,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.36.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.36.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.36.proof"
+names = "proof-against"
 when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.36.model", at_least = 400 }]
 
 [[group.value]]
@@ -1950,6 +2220,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.56.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.56.proof"
+names = "proof-against"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.56.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.76.model"
@@ -1968,6 +2245,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.76.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.76.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.76.proof"
+names = "proof-against"
 when = [{ field = "garage.28.door_flags", no_bit = 9 }, { field = "stored_car.76.model", at_least = 400 }]
 
 [[group]]
@@ -1995,6 +2279,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.3.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.3.proof"
+names = "proof-against"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.3.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.23.model"
@@ -2013,6 +2304,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.23.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.23.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.23.proof"
+names = "proof-against"
 when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.23.model", at_least = 400 }]
 
 [[group.value]]
@@ -2037,6 +2335,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.43.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.43.proof"
+names = "proof-against"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.43.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.63.model"
@@ -2055,6 +2360,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.63.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.63.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.63.proof"
+names = "proof-against"
 when = [{ field = "garage.42.door_flags", no_bit = 9 }, { field = "stored_car.63.model", at_least = 400 }]
 
 [[group]]
@@ -2082,6 +2394,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.4.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.4.proof"
+names = "proof-against"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.4.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.24.model"
@@ -2100,6 +2419,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.24.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.24.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.24.proof"
+names = "proof-against"
 when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.24.model", at_least = 400 }]
 
 [[group.value]]
@@ -2124,6 +2450,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.44.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.44.proof"
+names = "proof-against"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.44.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.64.model"
@@ -2142,6 +2475,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.64.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.64.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.64.proof"
+names = "proof-against"
 when = [{ field = "garage.43.door_flags", no_bit = 9 }, { field = "stored_car.64.model", at_least = 400 }]
 
 [[group]]
@@ -2169,6 +2509,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.19.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.19.proof"
+names = "proof-against"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.19.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.39.model"
@@ -2187,6 +2534,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.39.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.39.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.39.proof"
+names = "proof-against"
 when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.39.model", at_least = 400 }]
 
 [[group.value]]
@@ -2211,6 +2565,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.59.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.59.proof"
+names = "proof-against"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.59.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.79.model"
@@ -2229,6 +2590,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.79.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.79.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.79.proof"
+names = "proof-against"
 when = [{ field = "garage.45.door_flags", no_bit = 9 }, { field = "stored_car.79.model", at_least = 400 }]
 
 [[group]]
@@ -2256,6 +2624,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.2.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.2.proof"
+names = "proof-against"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.2.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.22.model"
@@ -2274,6 +2649,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.22.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.22.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.22.proof"
+names = "proof-against"
 when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.22.model", at_least = 400 }]
 
 [[group.value]]
@@ -2298,6 +2680,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.42.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.42.proof"
+names = "proof-against"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.42.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.62.model"
@@ -2316,6 +2705,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.62.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.62.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.62.proof"
+names = "proof-against"
 when = [{ field = "garage.34.door_flags", no_bit = 9 }, { field = "stored_car.62.model", at_least = 400 }]
 
 [[group]]
@@ -2343,6 +2739,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.9.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.9.proof"
+names = "proof-against"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.9.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.29.model"
@@ -2361,6 +2764,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.29.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.29.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.29.proof"
+names = "proof-against"
 when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.29.model", at_least = 400 }]
 
 [[group.value]]
@@ -2385,6 +2795,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.49.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.49.proof"
+names = "proof-against"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.49.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.69.model"
@@ -2403,6 +2820,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.69.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.69.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.69.proof"
+names = "proof-against"
 when = [{ field = "garage.37.door_flags", no_bit = 9 }, { field = "stored_car.69.model", at_least = 400 }]
 
 [[group]]
@@ -2430,6 +2854,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.7.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.7.proof"
+names = "proof-against"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.7.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.27.model"
@@ -2448,6 +2879,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.27.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.27.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.27.proof"
+names = "proof-against"
 when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.27.model", at_least = 400 }]
 
 [[group.value]]
@@ -2472,6 +2910,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.47.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.47.proof"
+names = "proof-against"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.47.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.67.model"
@@ -2490,6 +2935,13 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.67.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.67.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.67.proof"
+names = "proof-against"
 when = [{ field = "garage.39.door_flags", no_bit = 9 }, { field = "stored_car.67.model", at_least = 400 }]
 
 [[group]]
@@ -2517,6 +2969,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.6.model", at_least = 400 }]
 
 [[group.value]]
+name = "First place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.6.proof"
+names = "proof-against"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.6.model", at_least = 400 }]
+
+[[group.value]]
 name = "Second place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.26.model"
@@ -2535,6 +2994,13 @@ name = "Second place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.26.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.26.model", at_least = 400 }]
+
+[[group.value]]
+name = "Second place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.26.proof"
+names = "proof-against"
 when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.26.model", at_least = 400 }]
 
 [[group.value]]
@@ -2559,6 +3025,13 @@ names = "vehicle-colors"
 when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.46.model", at_least = 400 }]
 
 [[group.value]]
+name = "Third place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.46.proof"
+names = "proof-against"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.46.model", at_least = 400 }]
+
+[[group.value]]
 name = "Fourth place"
 also_called = ["garage", "car", "vehicle", "stored"]
 field = "stored_car.66.model"
@@ -2577,4 +3050,11 @@ name = "Fourth place, second color"
 also_called = ["garage", "colour", "paint"]
 field = "stored_car.66.secondary_color"
 names = "vehicle-colors"
+when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.66.model", at_least = 400 }]
+
+[[group.value]]
+name = "Fourth place, proof against"
+also_called = ["garage", "bulletproof", "fireproof", "damage", "indestructible"]
+field = "stored_car.66.proof"
+names = "proof-against"
 when = [{ field = "garage.38.door_flags", no_bit = 9 }, { field = "stored_car.66.model", at_least = 400 }]

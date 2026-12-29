@@ -44,6 +44,8 @@ pub enum FieldKind
     F32,
     Bool,
     Text,
+    /// Some bits of a byte as a number: the first of them, and how many.
+    Bits(u8, u8),
 }
 
 impl FieldKind
@@ -59,8 +61,19 @@ impl FieldKind
             "F32" => Self::F32,
             "Bool" => Self::Bool,
             "Text" => Self::Text,
-            _ => return None,
+            _ =>
+            {
+                let (first, count) = name.strip_prefix("Bits(")?.strip_suffix(')')?.split_once(", ")?;
+                Self::Bits(first.parse().ok()?, count.parse().ok()?)
+            }
         });
+    }
+
+    /// The largest number that so many bits hold.
+    #[must_use]
+    pub fn largest_of_bits(count: u8) -> u8
+    {
+        return u8::MAX.checked_shr(u32::from(8u8.saturating_sub(count))).unwrap_or(0);
     }
 
     /// How many bytes a value takes; none for a text, whose field has a length.
@@ -68,7 +81,7 @@ impl FieldKind
     {
         return match self
         {
-            Self::U8 | Self::Bool => Some(1),
+            Self::U8 | Self::Bool | Self::Bits(..) => Some(1),
             Self::U16 => Some(2),
             Self::U32 | Self::I32 | Self::F32 => Some(4),
             Self::Text => None,
@@ -104,6 +117,11 @@ impl ResolvedField
         return match self.kind
         {
             FieldKind::U8 => bytes.get(self.offset).map(|value| value.to_string()),
+            FieldKind::Bits(first, count) =>
+            {
+                let bits = bytes.get(self.offset)?.checked_shr(u32::from(first)).unwrap_or(0);
+                Some((bits & FieldKind::largest_of_bits(count)).to_string())
+            }
             FieldKind::U16 =>
             {
                 let raw = bytes.get(self.offset..self.offset.checked_add(2)?)?;
