@@ -5544,3 +5544,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - From 20 rows on, "Binco: Green Hoody" stands as "Green Hoody" below "Binco 50", and four columns fit where three did.
   It needs no word in a package: names with the same beginning before a colon are enough. What begins like no other
   stands above the headings, and missions that go back and forth between people keep the order of the story.
+
+### 2026-12-28 — the save editor says "None" where there is nothing to count
+
+- The ammunition of a weapon that nobody carries was shown as -1 in GTA V, with a note that explained it. A package
+  can name such a number now (`none` beside `min` and `max` in `save-editor.toml`), and the editor, the comparison,
+  `saves values` and `saves diff` say "None".

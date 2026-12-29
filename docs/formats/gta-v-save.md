@@ -744,7 +744,7 @@ counts. The table shows that one, and a change is written to every slot of the k
 - For bullets the most depends on the shooting skill: 250 (500 for machine guns), 1,000 above
   a skill of 50, and 9,999 at 100. The save may name more; the game then holds what the
   skill allows.
-- A kind for which the character has no weapon is shown as -1, and ammunition for it is
+- A kind for which the character has no weapon is -1 ("None" in the editor), and ammunition for it is
   refused: the game keeps none without a weapon. For the same reason the last weapon of a
   kind takes its ammunition along.
 - Weapons are changed before ammunition, so a weapon and its ammunition can go into one edit.

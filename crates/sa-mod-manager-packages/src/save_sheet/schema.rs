@@ -68,6 +68,8 @@ struct ValueRowSchema
     also: Vec<String>,
     min: Option<f64>,
     max: Option<f64>,
+    /// The number beside `min` and `max` that stands for nothing to count.
+    none: Option<i64>,
     names: Option<NamesOfFields>,
     called_by: Option<RecordNameSchema>,
     #[serde(default)]
@@ -202,6 +204,14 @@ fn read_value(row: ValueRowSchema, wanted: usize, lists: &BTreeMap<String, Arc<V
         (Some(_), Some(_)) => return Err("has a `min` that is not below its `max`".to_string()),
         _ => return Err("needs both `min` and `max`, or neither".to_string()),
     };
+    let none = match (row.none, limits)
+    {
+        (None, _) => None,
+        (Some(_), None) => return Err("has a `none`, which goes with `min` and `max`".to_string()),
+        // cast: allow a number of a package file, compared with its limits
+        (Some(none), Some([min, max])) if (min..=max).contains(&(none as f64)) => return Err("has a `none` between its `min` and its `max`".to_string()),
+        (Some(none), Some(_)) => Some(none.to_string()),
+    };
     let ids = match row.names
     {
         None => vec![String::new(); addresses.len()],
@@ -220,7 +230,9 @@ fn read_value(row: ValueRowSchema, wanted: usize, lists: &BTreeMap<String, Arc<V
     {
         let is_switch = id == YES_NO;
         let names = if is_switch || id.is_empty() { None } else { Some(list_of(&id)?) };
-        fields.push((!address.is_empty()).then(|| return SheetField { address, also: row.also.clone(), limits, names, is_switch }));
+        fields.push((!address.is_empty()).then(|| {
+            return SheetField { address, also: row.also.clone(), limits, none: none.clone(), names, is_switch };
+        }));
     }
     let called_by = match row.called_by
     {

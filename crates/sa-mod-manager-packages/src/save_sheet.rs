@@ -62,6 +62,9 @@ pub struct RecordName
     pub names: Arc<ValueNames>,
 }
 
+/// What a number says that stands for nothing to count.
+const NONE: &str = "None";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SheetField
 {
@@ -70,6 +73,8 @@ pub struct SheetField
     pub also: Vec<String>,
     /// From the least to the most that makes sense in the game.
     pub limits: Option<[f64; 2]>,
+    /// The number outside of them that says there is nothing to count.
+    pub none: Option<String>,
     pub names: Option<Arc<ValueNames>>,
     /// Yes or no, whatever the save writes for them.
     pub is_switch: bool,
@@ -84,6 +89,10 @@ impl SheetField
         if self.is_switch
         {
             return Some(if is_on(value) { "Yes" } else { "No" }.to_string());
+        }
+        if self.none.as_deref() == Some(value)
+        {
+            return Some(NONE.to_string());
         }
         return self.names.as_ref()?.name_of(value).map(str::to_string);
     }

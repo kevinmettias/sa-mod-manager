@@ -285,7 +285,7 @@ impl NamedPage<'_>
         let effective = self.edits.get(&row.address).unwrap_or(&row.value).to_string();
         if !row.editable
         {
-            let is_number = field.names.is_none() && !field.is_switch;
+            let is_number = field.names.is_none() && field.called(&effective).is_none();
             let shown = if is_number { figure(&effective) } else { called(field, &effective) };
             let words = theme::muted(ui, shown.as_str());
             let cell = save_editor_cell(ui, width + FIELD_GAP + ICON_BUTTON_SIDE, words);
@@ -298,7 +298,7 @@ impl NamedPage<'_>
         {
             _ if field.is_switch => save_editor_flag(&mut area, row, &effective),
             (Some(names), _) => name_choice(&mut area, row, (names, called(field, &effective)), &effective),
-            (None, Some((limits, number))) => limited_number(&mut area, row, limits, number),
+            (None, Some((limits, number))) => limited_number(&mut area, (field, row), limits, number),
             (None, None) => save_editor_value(&mut area, row, effective, self.problem(field).is_some()),
         };
         let along = self.loaded.along(&row.address);
@@ -442,13 +442,21 @@ fn decimals(is_whole: bool, [least, most]: [f64; 2]) -> usize
 
 /// A slider from the least to the most. A save that has more or less keeps it
 /// until somebody moves the slider.
-fn limited_number(ui: &mut egui::Ui, row: &SaveEditorRow, limits: [f64; 2], mut number: f64) -> ValueControl
+/// A number with a slider. The one that stands for nothing to count is told by its word.
+fn limited_number(ui: &mut egui::Ui, (field, row): (&SheetField, &SaveEditorRow), limits: [f64; 2], mut number: f64) -> ValueControl
 {
     let [least, most] = limits;
     let decimals = decimals(row.is_whole, limits);
     ui.spacing_mut().slider_width = (ui.available_width() - NUMBER_WIDTH - ui.spacing().item_spacing.x).max(40.0);
     ui.spacing_mut().interact_size.x = NUMBER_WIDTH;
-    let slider = egui::Slider::new(&mut number, least..=most).max_decimals(decimals).clamping(egui::SliderClamping::Edits);
+    let mut slider = egui::Slider::new(&mut number, least..=most).max_decimals(decimals).clamping(egui::SliderClamping::Edits);
+    if field.none.is_some()
+    {
+        slider = slider.custom_formatter(|number, _| {
+            let number = rounded(number, decimals);
+            return field.called(&number).unwrap_or(number);
+        });
+    }
     let response = ui.add(slider);
     let typed = response.changed().then(|| return rounded(number, decimals));
     return ValueControl { response, typed, is_step: false, hint: &hints::save_editor::SLIDER };
@@ -512,7 +520,7 @@ mod tests
     fn a_column_of_switches_leaves_its_room_to_the_names()
     {
         let field = |is_switch: bool| {
-            return Some(SheetField { address: "a".to_string(), also: Vec::new(), limits: None, names: None, is_switch });
+            return Some(SheetField { address: "a".to_string(), also: Vec::new(), limits: None, none: None, names: None, is_switch });
         };
         let mut weapons = group("Weapons", 2, 3);
         for value in &mut weapons.values

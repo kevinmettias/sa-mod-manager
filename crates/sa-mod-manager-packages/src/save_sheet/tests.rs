@@ -82,6 +82,22 @@ fn a_number_that_is_yes_or_no_is_told_in_these_words()
 }
 
 #[test]
+fn the_number_that_stands_for_nothing_is_told_as_none()
+{
+    let text = "[[group]]\nname = \"G\"\n[[group.value]]\nname = \"V\"\nfield = \"a\"\nmin = 0\nmax = 20\nnone = -1\n";
+    let sheet = parse_save_sheet(text).expect("the sheet");
+    let told = ["-1", "0", "20"].map(|value| return sheet.told(|_| return Some(value)).remove(0).told);
+    assert_eq!(told, ["None", "0", "20"]);
+    for (wrong, why) in [("none = 5", "between"), ("none = 20", "between")]
+    {
+        let error = parse_save_sheet(&text.replace("none = -1", wrong)).expect_err(wrong).to_string();
+        assert!(error.contains(why), "{error}");
+    }
+    let error = parse_save_sheet(&text.replace("min = 0\nmax = 20\n", "")).expect_err("no limits").to_string();
+    assert!(error.contains("goes with `min` and `max`"), "{error}");
+}
+
+#[test]
 fn only_what_a_save_has_is_left()
 {
     let sheet = parse_save_sheet(SHEET).expect("the sheet");

@@ -77,7 +77,7 @@ max = 100
 
 [[group]]
 name = "Weapons of Michael"
-note = "Weapons of a kind share their ammo; -1 means no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
+note = "Weapons of a kind share their ammo. It is None while he has no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
 
 [[group.value]]
 name = "Pistol ammo"
@@ -86,6 +86,7 @@ note = "For the pistol, combat pistol, AP pistol and pistol .50."
 field = "michael.ammo.pistol"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "SMG ammo"
@@ -94,6 +95,7 @@ note = "For the micro SMG, SMG and assault SMG."
 field = "michael.ammo.smg"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Rifle ammo"
@@ -102,6 +104,7 @@ note = "For the assault, carbine and advanced rifle."
 field = "michael.ammo.rifle"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "MG ammo"
@@ -110,6 +113,7 @@ note = "For the MG and combat MG."
 field = "michael.ammo.mg"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Shotgun ammo"
@@ -118,6 +122,7 @@ note = "For the pump, sawed-off, assault and bullpup shotgun."
 field = "michael.ammo.shotgun"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Sniper ammo"
@@ -126,6 +131,7 @@ note = "For the sniper rifle and heavy sniper."
 field = "michael.ammo.sniper"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Minigun ammo"
@@ -133,12 +139,14 @@ also_called = ["bullets"]
 field = "michael.ammo.minigun"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Grenade launcher ammo"
 field = "michael.ammo.grenade_launcher"
 min = 0
 max = 20
+none = -1
 
 [[group.value]]
 name = "RPG ammo"
@@ -146,18 +154,21 @@ also_called = ["rockets"]
 field = "michael.ammo.rpg"
 min = 0
 max = 20
+none = -1
 
 [[group.value]]
 name = "Grenades carried"
 field = "michael.ammo.grenade"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Sticky bombs carried"
 field = "michael.ammo.sticky_bomb"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Tear gas carried"
@@ -165,12 +176,14 @@ also_called = ["smoke grenade"]
 field = "michael.ammo.tear_gas"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Molotovs carried"
 field = "michael.ammo.molotov"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Jerry can fuel"
@@ -179,6 +192,7 @@ note = "4,500 is a full can."
 field = "michael.ammo.petrol_can"
 min = 0
 max = 4500
+none = -1
 
 [[group.value]]
 name = "Knife"
@@ -368,7 +382,7 @@ names = "yes-no"
 
 [[group]]
 name = "Weapons of Franklin"
-note = "Weapons of a kind share their ammo; -1 means no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
+note = "Weapons of a kind share their ammo. It is None while he has no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
 
 [[group.value]]
 name = "Pistol ammo"
@@ -377,6 +391,7 @@ note = "For the pistol, combat pistol, AP pistol and pistol .50."
 field = "franklin.ammo.pistol"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "SMG ammo"
@@ -385,6 +400,7 @@ note = "For the micro SMG, SMG and assault SMG."
 field = "franklin.ammo.smg"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Rifle ammo"
@@ -393,6 +409,7 @@ note = "For the assault, carbine and advanced rifle."
 field = "franklin.ammo.rifle"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "MG ammo"
@@ -401,6 +418,7 @@ note = "For the MG and combat MG."
 field = "franklin.ammo.mg"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Shotgun ammo"
@@ -409,6 +427,7 @@ note = "For the pump, sawed-off, assault and bullpup shotgun."
 field = "franklin.ammo.shotgun"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Sniper ammo"
@@ -417,6 +436,7 @@ note = "For the sniper rifle and heavy sniper."
 field = "franklin.ammo.sniper"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Minigun ammo"
@@ -424,12 +444,14 @@ also_called = ["bullets"]
 field = "franklin.ammo.minigun"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Grenade launcher ammo"
 field = "franklin.ammo.grenade_launcher"
 min = 0
 max = 20
+none = -1
 
 [[group.value]]
 name = "RPG ammo"
@@ -437,18 +459,21 @@ also_called = ["rockets"]
 field = "franklin.ammo.rpg"
 min = 0
 max = 20
+none = -1
 
 [[group.value]]
 name = "Grenades carried"
 field = "franklin.ammo.grenade"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Sticky bombs carried"
 field = "franklin.ammo.sticky_bomb"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Tear gas carried"
@@ -456,12 +481,14 @@ also_called = ["smoke grenade"]
 field = "franklin.ammo.tear_gas"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Molotovs carried"
 field = "franklin.ammo.molotov"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Jerry can fuel"
@@ -470,6 +497,7 @@ note = "4,500 is a full can."
 field = "franklin.ammo.petrol_can"
 min = 0
 max = 4500
+none = -1
 
 [[group.value]]
 name = "Knife"
@@ -659,7 +687,7 @@ names = "yes-no"
 
 [[group]]
 name = "Weapons of Trevor"
-note = "Weapons of a kind share their ammo; -1 means no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
+note = "Weapons of a kind share their ammo. It is None while he has no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
 
 [[group.value]]
 name = "Pistol ammo"
@@ -668,6 +696,7 @@ note = "For the pistol, combat pistol, AP pistol and pistol .50."
 field = "trevor.ammo.pistol"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "SMG ammo"
@@ -676,6 +705,7 @@ note = "For the micro SMG, SMG and assault SMG."
 field = "trevor.ammo.smg"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Rifle ammo"
@@ -684,6 +714,7 @@ note = "For the assault, carbine and advanced rifle."
 field = "trevor.ammo.rifle"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "MG ammo"
@@ -692,6 +723,7 @@ note = "For the MG and combat MG."
 field = "trevor.ammo.mg"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Shotgun ammo"
@@ -700,6 +732,7 @@ note = "For the pump, sawed-off, assault and bullpup shotgun."
 field = "trevor.ammo.shotgun"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Sniper ammo"
@@ -708,6 +741,7 @@ note = "For the sniper rifle and heavy sniper."
 field = "trevor.ammo.sniper"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Minigun ammo"
@@ -715,12 +749,14 @@ also_called = ["bullets"]
 field = "trevor.ammo.minigun"
 min = 0
 max = 9999
+none = -1
 
 [[group.value]]
 name = "Grenade launcher ammo"
 field = "trevor.ammo.grenade_launcher"
 min = 0
 max = 20
+none = -1
 
 [[group.value]]
 name = "RPG ammo"
@@ -728,18 +764,21 @@ also_called = ["rockets"]
 field = "trevor.ammo.rpg"
 min = 0
 max = 20
+none = -1
 
 [[group.value]]
 name = "Grenades carried"
 field = "trevor.ammo.grenade"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Sticky bombs carried"
 field = "trevor.ammo.sticky_bomb"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Tear gas carried"
@@ -747,12 +786,14 @@ also_called = ["smoke grenade"]
 field = "trevor.ammo.tear_gas"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Molotovs carried"
 field = "trevor.ammo.molotov"
 min = 0
 max = 25
+none = -1
 
 [[group.value]]
 name = "Jerry can fuel"
@@ -761,6 +802,7 @@ note = "4,500 is a full can."
 field = "trevor.ammo.petrol_can"
 min = 0
 max = 4500
+none = -1
 
 [[group.value]]
 name = "Knife"
