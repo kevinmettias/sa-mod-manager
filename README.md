@@ -83,7 +83,8 @@ would want it. The search finds these explanations as well, under "What things d
 - **Saves:** each save shows the piece of the map where it was made, how far it is, how long you had played and the
   district; a click on the picture opens the map with that save. The save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
   ammunition, friends, the clock. In GTA V each of the three characters has weapons and ammunition of his own,
-  34 weapons to give or take away and 14 kinds of ammunition. "All fields" has every known field of the save.
+  34 weapons to give or take away and 14 kinds of ammunition. In San Andreas it parks the vehicles that missions, schools
+  and races bring, such as a Hydra at your airfield. "All fields" has every known field of the save.
   Presets such as "Full ammunition" change many fields
   at once, edits can be undone before they are written and taken back after it, and "Compare" says by name what differs in another save, and takes single values over from it.
   When the game saves while its save is open here, the editor goes on with the new save, keeps the changes that are staged, and says which values they replace now.
@@ -182,6 +183,8 @@ would want it. The search finds these explanations as well, under "What things d
   knows that, out of what the filters and the shown categories leave; in a low window it is one line with the
   nearest of all. In a game with several people only those count who can do it, and "Near Trevor" tells when somebody
   other than the one you saved with is meant.
+  The card of a mission says which missions it leads to, what else it opens and what it takes away. Where it brings
+  vehicles in San Andreas, dots show where they wait, and a click on their number brings all of them into view.
   "Take me there" on the card of an item shows the way to it: from where you saved, or from where the open route
   is, which then goes there first. In a small window the card folds to its first lines, so that the way stays in view.
   "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save

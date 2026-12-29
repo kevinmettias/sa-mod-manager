@@ -19,6 +19,10 @@
 
 # --- Names of values ---------------------------------------------------------
 
+[[names]]
+id = "parked"
+values = [[0, "Not there"], [65535, "Parked there"]]
+
 # The program looks up `DAY_%d` in text/american.gxt, which begins with Sunday.
 [[names]]
 id = "days"
@@ -696,3 +700,284 @@ field = "stats.int.11"
 [[group.value]]
 name = "Wanted stars evaded"
 field = "stats.int.12"
+
+# The rewards that the mission script puts on the map: car generators that are off until something is done. It switches
+# one on with 65535 (-1) and nothing else, but for the time at which it looks for a free place next. The records stand in
+# the order of the script, and `when` leaves out one that is another in a changed script.
+# See docs/formats/gta-sa-progress.md, "What each item brings".
+[[group]]
+name = "Vehicles parked for you"
+note = "The rewards of missions, schools and races. Each stands at its place, and another one comes when you take it."
+
+[[group.value]]
+name = "Hydra in Grove Street"
+also_called = ["jet", "fighter", "plane"]
+note = "The game parks it at 100%."
+field = "car_generator.114.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.114.index", at_least = 146, at_most = 146 }]
+
+[[group.value]]
+name = "Hydra at the airfield"
+also_called = ["jet", "fighter", "plane", "verdant meadows"]
+note = "With Vertical Bird."
+field = "car_generator.129.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.129.index", at_least = 161, at_most = 161 }]
+
+[[group.value]]
+name = "Hydra in Easter Basin"
+also_called = ["jet", "fighter", "plane"]
+note = "With Vertical Bird."
+field = "car_generator.130.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.130.index", at_least = 162, at_most = 162 }]
+
+[[group.value]]
+name = "Two Hydras in the Restricted Area"
+also_called = ["jet", "fighter", "plane", "area 69"]
+note = "With Vertical Bird."
+field = "car_generator.151.cars_to_generate"
+also = ["car_generator.152.cars_to_generate"]
+names = "parked"
+when = [{ field = "car_generator.151.index", at_least = 183, at_most = 183 }, { field = "car_generator.152.index", at_least = 184, at_most = 184 }]
+
+[[group.value]]
+name = "Hunter at the airfield"
+also_called = ["helicopter", "verdant meadows"]
+note = "With gold in all tests of the pilot school."
+field = "car_generator.2.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.2.index", at_least = 34, at_most = 34 }]
+
+[[group.value]]
+name = "Hunter in Easter Basin"
+also_called = ["helicopter"]
+note = "With gold in all tests of the pilot school."
+field = "car_generator.146.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.146.index", at_least = 178, at_most = 178 }]
+
+[[group.value]]
+name = "Stuntplane at the airfield"
+also_called = ["plane", "verdant meadows"]
+note = "With silver in all tests of the pilot school."
+field = "car_generator.1.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.1.index", at_least = 33, at_most = 33 }]
+
+[[group.value]]
+name = "Rustler at the airfield"
+also_called = ["plane", "verdant meadows"]
+note = "With Learning to Fly."
+field = "car_generator.0.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.0.index", at_least = 32, at_most = 32 }]
+
+[[group.value]]
+name = "Leviathan at the airfield"
+also_called = ["helicopter", "verdant meadows"]
+note = "With Up, Up and Away."
+field = "car_generator.9.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.9.index", at_least = 41, at_most = 41 }]
+
+[[group.value]]
+name = "Sparrow at Madd Dogg's mansion"
+also_called = ["helicopter"]
+note = "With A Home In The Hills."
+field = "car_generator.198.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.198.index", at_least = 230, at_most = 230 }]
+
+[[group.value]]
+name = "Rhino in Grove Street"
+also_called = ["tank"]
+note = "The game parks it at 100%."
+field = "car_generator.113.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.113.index", at_least = 145, at_most = 145 }]
+
+[[group.value]]
+name = "Two Rhinos in the Restricted Area"
+also_called = ["tank", "area 69"]
+note = "With Verdant Meadows."
+field = "car_generator.149.cars_to_generate"
+also = ["car_generator.150.cars_to_generate"]
+names = "parked"
+when = [{ field = "car_generator.149.index", at_least = 181, at_most = 181 }, { field = "car_generator.150.index", at_least = 182, at_most = 182 }]
+
+[[group.value]]
+name = "Hotknife at the driving school"
+note = "With gold in all tests."
+field = "car_generator.117.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.117.index", at_least = 149, at_most = 149 }]
+
+[[group.value]]
+name = "Bullet at the driving school"
+note = "With silver in all tests."
+field = "car_generator.116.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.116.index", at_least = 148, at_most = 148 }]
+
+[[group.value]]
+name = "Super GT at the driving school"
+note = "With bronze in all tests."
+field = "car_generator.115.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.115.index", at_least = 147, at_most = 147 }]
+
+[[group.value]]
+name = "NRG-500 at the bike school"
+also_called = ["motorbike"]
+note = "With gold in all tests."
+field = "car_generator.8.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.8.index", at_least = 40, at_most = 40 }]
+
+[[group.value]]
+name = "FCR-900 at the bike school"
+also_called = ["motorbike"]
+note = "With silver in all tests."
+field = "car_generator.7.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.7.index", at_least = 39, at_most = 39 }]
+
+[[group.value]]
+name = "Jetmax at the boat school"
+also_called = ["boat"]
+note = "With gold in all tests."
+field = "car_generator.5.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.5.index", at_least = 37, at_most = 37 }]
+
+[[group.value]]
+name = "Squalo at the boat school"
+also_called = ["boat"]
+note = "With silver in all tests."
+field = "car_generator.4.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.4.index", at_least = 36, at_most = 36 }]
+
+[[group.value]]
+name = "Monster at the stadium in East Beach"
+also_called = ["monster truck"]
+note = "With 8-Track."
+field = "car_generator.10.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.10.index", at_least = 42, at_most = 42 }]
+
+[[group.value]]
+name = "Hotring Racer at the stadium in East Beach"
+note = "With 8-Track."
+field = "car_generator.11.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.11.index", at_least = 43, at_most = 43 }]
+
+[[group.value]]
+name = "Bloodring Banger in Foster Valley"
+note = "With Blood Ring."
+field = "car_generator.120.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.120.index", at_least = 152, at_most = 152 }]
+
+[[group.value]]
+name = "BF Injection at the stadium in Blackfield"
+note = "With Dirt Track."
+field = "car_generator.12.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.12.index", at_least = 44, at_most = 44 }]
+
+[[group.value]]
+name = "Dune at the stadium in Blackfield"
+also_called = ["duneride"]
+note = "With Kickstart."
+field = "car_generator.200.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.200.index", at_least = 232, at_most = 232 }]
+
+[[group.value]]
+name = "Savanna in Willowfield"
+also_called = ["lowrider"]
+note = "With Cesar Vialpando."
+field = "car_generator.21.cars_to_generate"
+names = "parked"
+when = [{ field = "car_generator.21.index", at_least = 53, at_most = 53 }]
+
+[[group.value]]
+name = "Twelve helicopters and planes across the state"
+also_called = ["helicopter", "maverick", "plane", "cargobob"]
+note = "With the first test of the pilot school at 180 flying skill or more."
+field = "car_generator.121.cars_to_generate"
+also = [
+    "car_generator.122.cars_to_generate", "car_generator.123.cars_to_generate", "car_generator.124.cars_to_generate",
+    "car_generator.125.cars_to_generate", "car_generator.126.cars_to_generate", "car_generator.127.cars_to_generate",
+    "car_generator.128.cars_to_generate", "car_generator.131.cars_to_generate", "car_generator.132.cars_to_generate",
+    "car_generator.133.cars_to_generate", "car_generator.134.cars_to_generate",
+]
+names = "parked"
+when = [
+    { field = "car_generator.121.index", at_least = 153, at_most = 153 },
+    { field = "car_generator.122.index", at_least = 154, at_most = 154 },
+    { field = "car_generator.123.index", at_least = 155, at_most = 155 },
+    { field = "car_generator.124.index", at_least = 156, at_most = 156 },
+    { field = "car_generator.125.index", at_least = 157, at_most = 157 },
+    { field = "car_generator.126.index", at_least = 158, at_most = 158 },
+    { field = "car_generator.127.index", at_least = 159, at_most = 159 },
+    { field = "car_generator.128.index", at_least = 160, at_most = 160 },
+    { field = "car_generator.131.index", at_least = 163, at_most = 163 },
+    { field = "car_generator.132.index", at_least = 164, at_most = 164 },
+    { field = "car_generator.133.index", at_least = 165, at_most = 165 },
+    { field = "car_generator.134.index", at_least = 166, at_most = 166 },
+]
+
+[[group.value]]
+name = "Fifteen Karts all over the state"
+also_called = ["go-kart"]
+note = "With Cut Throat Business."
+field = "car_generator.177.cars_to_generate"
+also = [
+    "car_generator.178.cars_to_generate", "car_generator.179.cars_to_generate", "car_generator.180.cars_to_generate",
+    "car_generator.181.cars_to_generate", "car_generator.182.cars_to_generate", "car_generator.183.cars_to_generate",
+    "car_generator.184.cars_to_generate", "car_generator.185.cars_to_generate", "car_generator.186.cars_to_generate",
+    "car_generator.187.cars_to_generate", "car_generator.188.cars_to_generate", "car_generator.189.cars_to_generate",
+    "car_generator.190.cars_to_generate", "car_generator.191.cars_to_generate",
+]
+names = "parked"
+when = [
+    { field = "car_generator.177.index", at_least = 209, at_most = 209 },
+    { field = "car_generator.178.index", at_least = 210, at_most = 210 },
+    { field = "car_generator.179.index", at_least = 211, at_most = 211 },
+    { field = "car_generator.180.index", at_least = 212, at_most = 212 },
+    { field = "car_generator.181.index", at_least = 213, at_most = 213 },
+    { field = "car_generator.182.index", at_least = 214, at_most = 214 },
+    { field = "car_generator.183.index", at_least = 215, at_most = 215 },
+    { field = "car_generator.184.index", at_least = 216, at_most = 216 },
+    { field = "car_generator.185.index", at_least = 217, at_most = 217 },
+    { field = "car_generator.186.index", at_least = 218, at_most = 218 },
+    { field = "car_generator.187.index", at_least = 219, at_most = 219 },
+    { field = "car_generator.188.index", at_least = 220, at_most = 220 },
+    { field = "car_generator.189.index", at_least = 221, at_most = 221 },
+    { field = "car_generator.190.index", at_least = 222, at_most = 222 },
+    { field = "car_generator.191.index", at_least = 223, at_most = 223 },
+]
+
+[[group.value]]
+name = "Six Vortexes by the water"
+also_called = ["hovercraft"]
+note = "With Cut Throat Business."
+field = "car_generator.192.cars_to_generate"
+also = [
+    "car_generator.193.cars_to_generate", "car_generator.194.cars_to_generate", "car_generator.195.cars_to_generate",
+    "car_generator.196.cars_to_generate", "car_generator.197.cars_to_generate",
+]
+names = "parked"
+when = [
+    { field = "car_generator.192.index", at_least = 224, at_most = 224 },
+    { field = "car_generator.193.index", at_least = 225, at_most = 225 },
+    { field = "car_generator.194.index", at_least = 226, at_most = 226 },
+    { field = "car_generator.195.index", at_least = 227, at_most = 227 },
+    { field = "car_generator.196.index", at_least = 228, at_most = 228 },
+    { field = "car_generator.197.index", at_least = 229, at_most = 229 },
+]

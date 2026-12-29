@@ -5519,3 +5519,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Collectibles, stunt jumps, barnstorming and the explored hoods name their cash and respect, from three tables of the
   game. The gang operations are the one kind left whose pay no table was found for.
+
+### 2026-12-28 — the save editor of San Andreas has the reward vehicles as switches
+
+- "Vehicles parked for you" lists 28 of them, single ones and sets, by name, with what brings each: Hydras, Hunters, Rhinos, and the cars and
+  boats of the schools and the stadiums. Each is a car generator of the save, which the game's own script switches the
+  same way. The save after 8-Track was won in play shows it for two of them.

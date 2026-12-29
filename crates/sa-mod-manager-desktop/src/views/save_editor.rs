@@ -945,10 +945,11 @@ mod tests
         assert!(loaded.package.is_none());
         let whole = crate::capabilities::save_sheet::sheet_of_package(&loaded.package_id).expect("the names").expect("a file with names");
         let named = |sheet: &SaveSheet| return sheet.field_names().map(|(address, _)| return address.to_string()).collect::<Vec<_>>();
-        // The sample holds no script numbers as far up as the game's own saves do.
+        // The sample holds no script numbers as far up as the game's own saves do, and none of
+        // the car generators that the script makes.
         let mut in_the_sample = named(&whole);
-        in_the_sample.retain(|address| return !address.starts_with("script."));
-        assert_eq!(named(&loaded.sheet), in_the_sample, "a save has every named field outside of its script");
+        in_the_sample.retain(|address| return !["script.", "car_generator."].iter().any(|start| return address.starts_with(start)));
+        assert_eq!(named(&loaded.sheet), in_the_sample, "a save has every other named field");
         let shown = |address: &str| return loaded.along(address).iter().map(|row| return row.address.clone()).collect::<Vec<_>>();
         assert_eq!(shown("player_info.money"), ["player_info.money_on_screen"]);
         std::fs::remove_dir_all(&root).expect("remove fixture");
