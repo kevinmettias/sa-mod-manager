@@ -3123,3 +3123,1211 @@ items = [
     "gold-missions/gold-fhpc3", "gold-missions/gold-fhpd",
 ]
 after = ["missions/fhpb"]
+
+# ----------------------------------------------------
+# Objectives, bail bonds, garages, hold-ups and the hunt
+# ----------------------------------------------------
+
+# An objective opens with its mission.
+
+[[available]]
+items = [
+    "objectives/arm1-noscratch", "objectives/arm1-special-ability-time", "objectives/arm1-winner",
+    "objectives/arm1-hit-aliens",
+]
+after = ["missions/m_pro1"]
+
+[[available]]
+items = [
+    "objectives/arm2-time", "objectives/arm2-petrol-fire", "objectives/arm2-headshots",
+    "objectives/arm2-accuracy",
+]
+after = ["missions/m_arm1"]
+
+[[available]]
+items = ["objectives/arm3-damage", "objectives/arm3-garden-ko"]
+after = ["missions/m_arm2"]
+
+[[available]]
+items = ["objectives/ass1-sniper-used"]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = ["objectives/ass1-sniper-used"]
+after = ["missions/ass1"]
+
+[[available]]
+items = ["objectives/ass2-quickbool"]
+after = ["missions/ass1"]
+
+[[available]]
+items = ["objectives/ass2-quickbool"]
+after = ["missions/ass2"]
+
+[[available]]
+items = ["objectives/ass3-clean-escape"]
+after = ["missions/ass2", "missions/m_car1"]
+
+[[available]]
+items = ["objectives/ass3-clean-escape"]
+after = ["missions/ass3"]
+
+[[available]]
+items = ["objectives/ass4-hit-and-run"]
+after = ["missions/ass3"]
+
+[[available]]
+items = ["objectives/ass4-hit-and-run"]
+after = ["missions/ass4"]
+
+[[available]]
+items = ["objectives/ass5-no-fly"]
+after = ["missions/ass4", "missions/m_exl1"]
+
+[[available]]
+items = ["objectives/ass5-no-fly"]
+after = ["missions/ass5"]
+
+[[available]]
+items = [
+    "objectives/car1-drove-between-trucks", "objectives/car1-drove-between-buses",
+    "objectives/car1-drove-through-tunnel", "objectives/car1-time", "objectives/car1-special-used",
+]
+after = ["missions/m_fib4"]
+
+[[available]]
+items = [
+    "objectives/car1-drove-between-trucks", "objectives/car1-drove-between-buses",
+    "objectives/car1-drove-through-tunnel", "objectives/car1-time", "objectives/car1-special-used",
+]
+after = ["missions/m_car1"]
+
+[[available]]
+items = ["objectives/car2-no-scratch", "objectives/car2-eavesdropper", "objectives/car2-scanman"]
+after = ["missions/m_car1"]
+
+[[available]]
+items = ["objectives/car2-no-scratch", "objectives/car2-eavesdropper", "objectives/car2-scanman"]
+after = ["missions/m_car2"]
+
+[[available]]
+items = [
+    "objectives/car3-no-scratch", "objectives/car3-fastest-speed", "objectives/car3-actor-knockout",
+    "objectives/car3-ejector-seat-used", "objectives/car3-ran-over-actor-again",
+]
+after = ["missions/m_fib5"]
+
+[[available]]
+items = [
+    "objectives/car3-no-scratch", "objectives/car3-fastest-speed", "objectives/car3-actor-knockout",
+    "objectives/car3-ejector-seat-used", "objectives/car3-ran-over-actor-again",
+]
+after = ["missions/m_car3"]
+
+[[available]]
+items = ["objectives/car4-time", "objectives/car4-no-scratch", "objectives/car4-shreds"]
+after = ["missions/m_mic1"]
+
+[[available]]
+items = ["objectives/car4-time", "objectives/car4-no-scratch", "objectives/car4-shreds"]
+after = ["missions/m_car4"]
+
+[[available]]
+items = [
+    "objectives/chn1-body-count", "objectives/chn1-unmarked", "objectives/chn1-vehicles-destroyed",
+    "objectives/chn1-time",
+]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = [
+    "objectives/chn2-headshots", "objectives/chn2-unmarked", "objectives/chn2-one-shot-two-kills",
+    "objectives/chn2-accuracy",
+]
+after = ["missions/m_chn1", "missions/m_trv2"]
+
+[[available]]
+items = ["objectives/exl1-accuracy", "objectives/exl1-bail-in-car"]
+after = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/exl1-accuracy", "objectives/exl1-bail-in-car"]
+after = ["missions/m_exl1"]
+
+[[available]]
+items = [
+    "objectives/exl2-accuracy", "objectives/exl2-time", "objectives/exl2-headshots",
+    "objectives/exl2-animal-killed",
+]
+after = ["missions/m_rh1"]
+
+[[available]]
+items = [
+    "objectives/exl2-accuracy", "objectives/exl2-time", "objectives/exl2-headshots",
+    "objectives/exl2-animal-killed",
+]
+after = ["missions/m_exl2"]
+
+[[available]]
+items = ["objectives/exl3-time", "objectives/exl3-fastest-speed", "objectives/exl3-jumped-at-first-oppertu"]
+after = ["missions/m_rh2"]
+
+[[available]]
+items = ["objectives/exl3-time", "objectives/exl3-fastest-speed", "objectives/exl3-jumped-at-first-oppertu"]
+after = ["missions/m_exl3"]
+
+[[available]]
+items = ["objectives/fam1-quick-catch", "objectives/fam1-noscratch"]
+after = ["missions/m_arm3"]
+
+[[available]]
+items = ["objectives/fam2-fastest-speed", "objectives/fam2-fell-off-bike", "objectives/fam2-fast-swim"]
+after = ["missions/m_fam3", "missions/m_fra0"]
+
+[[available]]
+items = ["objectives/fam3-noscratch", "objectives/fam3-time", "objectives/fam3-vehicle-kills"]
+after = ["missions/m_fam1", "strangers/sc_rc_ton1"]
+
+[[available]]
+items = [
+    "objectives/fam4-lorry-speed", "objectives/fam4-got-too-far-from-laz", "objectives/fam4-coord-ko",
+    "objectives/fam4-truck-unhooked",
+]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = [
+    "objectives/fam4-lorry-speed", "objectives/fam4-got-too-far-from-laz", "objectives/fam4-coord-ko",
+    "objectives/fam4-truck-unhooked",
+]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = [
+    "objectives/fam5-time", "objectives/fam5-warrior-pose", "objectives/fam5-triangle-pose",
+    "objectives/fam5-sun-salutation-pose",
+]
+after = ["missions/m_fib1"]
+
+[[available]]
+items = ["objectives/fam6-time"]
+after = ["missions/m_ah1"]
+
+[[available]]
+items = [
+    "objectives/fina-killtrev", "objectives/finb-killmic", "objectives/finc-time", "objectives/finc-headshots",
+    "objectives/finc-accuracy", "objectives/finc-cheng-bomber", "objectives/finc-haines-headshot",
+    "objectives/finc-stretch-strongarm",
+]
+after = ["missions/m_fh2a"]
+
+[[available]]
+items = [
+    "objectives/fina-killtrev", "objectives/finb-killmic", "objectives/finc-time", "objectives/finc-headshots",
+    "objectives/finc-accuracy", "objectives/finc-cheng-bomber", "objectives/finc-haines-headshot",
+    "objectives/finc-stretch-strongarm",
+]
+after = ["missions/sc_fin_k_choice"]
+
+[[available]]
+items = [
+    "objectives/fib1-accuracy", "objectives/fib1-headshots", "objectives/fib1-time",
+    "objectives/fib1-speckills", "objectives/fib1-unmarked",
+]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = [
+    "objectives/fib1-accuracy", "objectives/fib1-headshots", "objectives/fib1-time",
+    "objectives/fib1-speckills", "objectives/fib1-unmarked",
+]
+after = ["missions/m_fib1"]
+
+[[available]]
+items = ["objectives/fib2-time", "objectives/fib2-accuracy", "objectives/fib2-headshots"]
+after = ["missions/m_fib1"]
+
+[[available]]
+items = ["objectives/fib2-time", "objectives/fib2-accuracy", "objectives/fib2-headshots"]
+after = ["missions/m_fib2"]
+
+[[available]]
+items = [
+    "objectives/fib3-heart-stopped", "objectives/fib3-electrocution", "objectives/fib3-tooth",
+    "objectives/fib3-wrench", "objectives/fib3-waterboard",
+]
+after = ["missions/m_fib2"]
+
+[[available]]
+items = [
+    "objectives/fib3-heart-stopped", "objectives/fib3-electrocution", "objectives/fib3-tooth",
+    "objectives/fib3-wrench", "objectives/fib3-waterboard",
+]
+after = ["missions/m_fib3"]
+
+[[available]]
+items = ["objectives/fb4p1-time-taken", "objectives/fb4p1-vehicle-damage", "objectives/fb4p1-max-speed"]
+after = ["missions/m_fib3", "missions/dhp1"]
+
+[[available]]
+items = ["objectives/fb4p2-time-taken", "objectives/fb4p2-vehicle-damage", "objectives/fb4p2-max-speed"]
+after = ["missions/m_fib3", "missions/dhp1"]
+
+[[available]]
+items = ["objectives/fb4p4-face-time", "objectives/fb4p4-cliche"]
+after = ["missions/m_fib3", "missions/dhp1"]
+
+[[available]]
+items = ["objectives/fb4p5-quick-shopper", "objectives/fb4p5-united-colours"]
+after = ["missions/m_fib3", "missions/dhp1"]
+
+[[available]]
+items = [
+    "objectives/fib4-helishot", "objectives/fib4-headshots", "objectives/fib4-accuracy",
+    "objectives/fib4-switches",
+]
+after = ["missions/m_fb4p1", "missions/m_fb4p2", "missions/m_fb4p3", "missions/m_fb4p4", "missions/m_fb4p5", "missions/m_fam5", "missions/ass1", "missions/m_dh2a", "missions/m_fra1"]
+
+[[available]]
+items = [
+    "objectives/fib4-helishot", "objectives/fib4-headshots", "objectives/fib4-accuracy",
+    "objectives/fib4-switches",
+]
+after = ["missions/m_fib4"]
+
+[[available]]
+items = [
+    "objectives/fib5-stuns", "objectives/fib5-headshots", "objectives/fib5-accuracy", "objectives/fib5-time",
+]
+after = ["missions/m_exl3"]
+
+[[available]]
+items = [
+    "objectives/fib5-stuns", "objectives/fib5-headshots", "objectives/fib5-accuracy", "objectives/fib5-time",
+]
+after = ["missions/m_fib5"]
+
+[[available]]
+items = ["objectives/fra0-noscratch", "objectives/fra0-dogcam", "objectives/fra0-special-ability-time"]
+after = ["strangers/sc_rc_ton1"]
+
+[[available]]
+items = ["objectives/fra1-time", "objectives/fra1-accuracy", "objectives/fra1-headshots"]
+after = ["missions/m_lm1", "missions/m_fib2"]
+
+[[available]]
+items = ["objectives/fra1-time", "objectives/fra1-accuracy", "objectives/fra1-headshots"]
+after = ["missions/m_fra1"]
+
+[[available]]
+items = [
+    "objectives/fra2-headshots", "objectives/fra2-accuracy", "objectives/fra2-switches",
+    "objectives/fra2-time",
+]
+after = ["missions/m_fam6", "missions/m_mic3"]
+
+[[available]]
+items = [
+    "objectives/lm1-accuracy", "objectives/lm1-headshots", "objectives/lm1-unmarked", "objectives/lm1-time",
+]
+after = ["missions/m_fam1", "missions/m_fra0"]
+
+[[available]]
+items = ["objectives/ls1-time", "objectives/ls1-clear-popups"]
+after = ["missions/m_fam3"]
+
+[[available]]
+items = ["objectives/ls1-time", "objectives/ls1-clear-popups"]
+after = ["missions/m_ls1"]
+
+[[available]]
+items = [
+    "objectives/mar1-fastest-speed", "objectives/mar1-fell-off-the-bike", "objectives/mar1-one-shot",
+    "objectives/mar1-time",
+]
+after = ["missions/m_car2", "missions/m_sol1"]
+
+[[available]]
+items = [
+    "objectives/mar1-fastest-speed", "objectives/mar1-fell-off-the-bike", "objectives/mar1-one-shot",
+    "objectives/mar1-time",
+]
+after = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/mic1-time", "objectives/mic1-headshots", "objectives/mic1-accuracy"]
+after = ["missions/m_fh1", "missions/m_car3"]
+
+[[available]]
+items = ["objectives/mic1-time", "objectives/mic1-headshots", "objectives/mic1-accuracy"]
+after = ["missions/m_mic1"]
+
+[[available]]
+items = [
+    "objectives/mic2-times-switched", "objectives/mic2-accuracy", "objectives/mic2-headshots",
+    "objectives/mic2-mike-rescue-timer", "objectives/mic2-waypoint-used",
+]
+after = ["missions/m_car4"]
+
+[[available]]
+items = [
+    "objectives/mic2-times-switched", "objectives/mic2-accuracy", "objectives/mic2-headshots",
+    "objectives/mic2-mike-rescue-timer", "objectives/mic2-waypoint-used",
+]
+after = ["missions/m_mic2"]
+
+[[available]]
+items = ["objectives/mic3-time", "objectives/mic3-headshots", "objectives/mic3-helikill"]
+after = ["missions/m_ah3a"]
+
+[[available]]
+items = ["objectives/mic3-time", "objectives/mic3-headshots", "objectives/mic3-helikill"]
+after = ["missions/m_mic3"]
+
+[[available]]
+items = [
+    "objectives/mic4-time", "objectives/mic4-max-speed", "objectives/mic4-headshots",
+    "objectives/mic4-headshot-rescue",
+]
+after = ["missions/m_fra2", "missions/m_sol3"]
+
+[[available]]
+items = [
+    "objectives/sol1-time", "objectives/sol1-silent-takedowns", "objectives/sol1-brawl-damage",
+    "objectives/sol1-perfect-landing",
+]
+after = ["missions/m_fib4"]
+
+[[available]]
+items = [
+    "objectives/sol1-time", "objectives/sol1-silent-takedowns", "objectives/sol1-brawl-damage",
+    "objectives/sol1-perfect-landing",
+]
+after = ["missions/m_sol1"]
+
+[[available]]
+items = ["objectives/sol2-time"]
+after = ["missions/m_mic2"]
+
+[[available]]
+items = ["objectives/sol2-time"]
+after = ["missions/m_sol2"]
+
+[[available]]
+items = [
+    "objectives/sol3-time", "objectives/sol3-max-speed", "objectives/sol3-cop-loss-time",
+    "objectives/sol3-news-heli-cam-time",
+]
+after = ["missions/m_sol2", "missions/m_ah2", "missions/m_fam6"]
+
+[[available]]
+items = [
+    "objectives/sol3-time", "objectives/sol3-max-speed", "objectives/sol3-cop-loss-time",
+    "objectives/sol3-news-heli-cam-time",
+]
+after = ["missions/m_sol3"]
+
+[[available]]
+items = [
+    "objectives/trv1-no-survivors", "objectives/trv1-headshots", "objectives/trv1-time",
+    "objectives/trv1-trailer-damage", "objectives/trv1-bikers-killed-before-lo",
+]
+after = ["missions/m_jh2a"]
+
+[[available]]
+items = [
+    "objectives/trv1-no-survivors", "objectives/trv1-headshots", "objectives/trv1-time",
+    "objectives/trv1-trailer-damage", "objectives/trv1-bikers-killed-before-lo",
+]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = [
+    "objectives/trv2-headshots", "objectives/trv2-time", "objectives/trv2-raceback-won",
+    "objectives/trv2-underbridges", "objectives/trv2-all-bikers-killed-on-wi",
+]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = [
+    "objectives/trv2-headshots", "objectives/trv2-time", "objectives/trv2-raceback-won",
+    "objectives/trv2-underbridges", "objectives/trv2-all-bikers-killed-on-wi",
+]
+after = ["missions/m_trv2"]
+
+[[available]]
+items = [
+    "objectives/trv3-headshots", "objectives/trv3-not-detected", "objectives/trv3-unmarked",
+    "objectives/trv3-all-trailers-at-once",
+]
+after = ["missions/m_chn2"]
+
+[[available]]
+items = [
+    "objectives/trv3-headshots", "objectives/trv3-not-detected", "objectives/trv3-unmarked",
+    "objectives/trv3-all-trailers-at-once",
+]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["objectives/trv4-time"]
+after = ["missions/m_fib5"]
+
+[[available]]
+items = ["objectives/trv4-time"]
+after = ["missions/m_trv4"]
+
+[[available]]
+items = ["objectives/ah1-eagle-eye", "objectives/ah1-missed-a-spot", "objectives/ah1-cleaned-out"]
+after = ["missions/m_mic2"]
+
+[[available]]
+items = ["objectives/ah1-eagle-eye", "objectives/ah1-missed-a-spot", "objectives/ah1-cleaned-out"]
+after = ["missions/m_ah1"]
+
+[[available]]
+items = ["objectives/ah2-quick-getaway"]
+after = ["missions/m_ah1"]
+
+[[available]]
+items = ["objectives/ah2-quick-getaway"]
+after = ["missions/m_ah2"]
+
+[[available]]
+items = ["objectives/ahp1-truckcalled", "objectives/ahp1-noscratch"]
+after = ["missions/m_ah2"]
+
+[[available]]
+items = [
+    "objectives/ah3a-time", "objectives/ah3a-oxygen-remaining", "objectives/ah3a-floor-mop-time",
+    "objectives/ah3a-abseil-time", "objectives/ah3b-innocents-killed", "objectives/ah3b-headshots",
+    "objectives/ah3b-accuracy", "objectives/ah3b-landing-accuracy", "objectives/ah3b-hacking-time",
+    "objectives/ah3b-time",
+]
+after = ["missions/m_ah2"]
+
+[[available]]
+items = [
+    "objectives/ah3a-time", "objectives/ah3a-oxygen-remaining", "objectives/ah3a-floor-mop-time",
+    "objectives/ah3a-abseil-time", "objectives/ah3b-innocents-killed", "objectives/ah3b-headshots",
+    "objectives/ah3b-accuracy", "objectives/ah3b-landing-accuracy", "objectives/ah3b-hacking-time",
+    "objectives/ah3b-time",
+]
+after = ["missions/m_ah3a"]
+
+[[available]]
+items = [
+    "objectives/dh1-time", "objectives/dh1-employee-of-the-month", "objectives/dh1-perfect-surveillance",
+    "objectives/dh1-honest-days-work",
+]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = [
+    "objectives/dh1-time", "objectives/dh1-employee-of-the-month", "objectives/dh1-perfect-surveillance",
+    "objectives/dh1-honest-days-work",
+]
+after = ["missions/m_dh1"]
+
+[[available]]
+items = ["objectives/dhp1-time", "objectives/dhp1-no-boarding"]
+after = ["missions/m_dh1"]
+
+[[available]]
+items = ["objectives/dhp2b-time"]
+after = ["missions/dhp1"]
+
+[[available]]
+items = [
+    "objectives/dh2a-headshots", "objectives/dh2a-stealth-kills", "objectives/dh2a-time-to-find-container",
+    "objectives/dh2a-no-alarms", "objectives/dh2b-time-to-find-container", "objectives/dh2b-time",
+    "objectives/dh2b-killed-all-merryweather", "objectives/dh2b-escape-time",
+]
+after = ["missions/dhp1", "missions/m_fib3"]
+
+[[available]]
+items = [
+    "objectives/dh2a-headshots", "objectives/dh2a-stealth-kills", "objectives/dh2a-time-to-find-container",
+    "objectives/dh2a-no-alarms", "objectives/dh2b-time-to-find-container", "objectives/dh2b-time",
+    "objectives/dh2b-killed-all-merryweather", "objectives/dh2b-escape-time",
+]
+after = ["missions/m_dh2a"]
+
+[[available]]
+items = [
+    "objectives/fh1-perfect-distance", "objectives/fh1-find-hole-time", "objectives/fh1-under-bridge",
+    "objectives/fh1-through-tunnel", "objectives/fh1-time",
+]
+after = ["missions/m_trv4"]
+
+[[available]]
+items = ["objectives/fhpra-escape-time", "objectives/fhpra-damage-to-wagon"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = ["objectives/fhprb-sneak-thief", "objectives/fhprb-time"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = ["objectives/fhpc1-mapped", "objectives/fhpc1-car-damage", "objectives/fhpc1-mod-gauntlet"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = ["objectives/fhpc2-mapped", "objectives/fhpc2-car-damage", "objectives/fhpc2-mod-gauntlet"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = ["objectives/fhpc3-mapped", "objectives/fhpc3-car-damage", "objectives/fhpc3-mod-gauntlet"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = ["objectives/fhpd-time", "objectives/fhpd-undetected"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = [
+    "objectives/fh2a-headshots", "objectives/fh2a-traffic-light-changes", "objectives/fh2a-accuracy",
+    "objectives/fh2b-headshots", "objectives/fh2b-time", "objectives/fh2b-accuracy",
+]
+after = ["missions/sc_finp1_choice", "missions/sc_finp2_choice"]
+
+[[available]]
+items = [
+    "objectives/fh2a-headshots", "objectives/fh2a-traffic-light-changes", "objectives/fh2a-accuracy",
+    "objectives/fh2b-headshots", "objectives/fh2b-time", "objectives/fh2b-accuracy",
+]
+after = ["missions/m_fh2a"]
+
+[[available]]
+items = ["objectives/jh1-time", "objectives/jh1-perfect-pic"]
+after = ["missions/m_ls1"]
+
+[[available]]
+items = ["objectives/jh1-time", "objectives/jh1-perfect-pic"]
+after = ["missions/m_jh1"]
+
+[[available]]
+items = ["objectives/jhp1a-sneaky-pest"]
+after = ["missions/m_jh1", "missions/m_fam2"]
+
+[[available]]
+items = ["objectives/jhp1a-sneaky-pest"]
+after = ["missions/sc_jwl_p_choice"]
+
+[[available]]
+items = ["objectives/jhp2a-loose-cargo"]
+after = ["missions/m_jh1", "missions/m_fam2"]
+
+[[available]]
+items = ["objectives/jhp2a-loose-cargo"]
+after = ["missions/sc_jwl_p_choice"]
+
+[[available]]
+items = ["objectives/jhp1b-swift-getaway"]
+after = ["missions/m_jh1", "missions/m_fam2"]
+
+[[available]]
+items = [
+    "objectives/jh2-case-grab-time", "objectives/jh2-franklin-bike-damage", "objectives/jh2-cases-smashed",
+]
+after = ["missions/sc_jwl_p_choice"]
+
+[[available]]
+items = [
+    "objectives/jh2-case-grab-time", "objectives/jh2-franklin-bike-damage", "objectives/jh2-cases-smashed",
+]
+after = ["missions/m_jh2a"]
+
+[[available]]
+items = ["objectives/rh1-leisurely-drive", "objectives/rh1-winner"]
+after = ["missions/m_exl1"]
+
+[[available]]
+items = ["objectives/rh1-leisurely-drive", "objectives/rh1-winner"]
+after = ["missions/m_rh1"]
+
+[[available]]
+items = ["objectives/rhp1-headshots", "objectives/rhp1-convoy-stopped"]
+after = ["missions/m_rh1"]
+
+[[available]]
+items = ["objectives/rhp1-headshots", "objectives/rhp1-convoy-stopped"]
+after = ["missions/m_rhp1"]
+
+[[available]]
+items = [
+    "objectives/rh2-bullets-fired", "objectives/rh2-accuracy", "objectives/rh2-time",
+    "objectives/rh2-collateral-damage",
+]
+after = ["missions/m_rhp1", "missions/m_exl2"]
+
+[[available]]
+items = [
+    "objectives/rh2-bullets-fired", "objectives/rh2-accuracy", "objectives/rh2-time",
+    "objectives/rh2-collateral-damage",
+]
+after = ["missions/m_rh2"]
+
+[[available]]
+items = ["objectives/rc-barry-1-damage-taken", "objectives/rc-barry-1-killchain"]
+after = ["missions/m_arm3", "strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-barry-1-damage-taken", "objectives/rc-barry-1-killchain"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-barry-1-damage-taken", "objectives/rc-barry-1-killchain"]
+after = ["missions/m_fib5"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["objectives/rc-barry-1-damage-taken", "objectives/rc-barry-1-killchain"]
+after = ["missions/m_mic2"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["objectives/rc-barry-1-damage-taken", "objectives/rc-barry-1-killchain"]
+after = ["optional-strangers/sc_rc_ba1"]
+
+[[available]]
+items = ["objectives/rc-barry-2-vans-destroyed", "objectives/rc-barry-2-dancing-clowns-killed"]
+after = ["missions/m_fib2"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-barry-2-vans-destroyed", "objectives/rc-barry-2-dancing-clowns-killed"]
+after = ["missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-barry-2-vans-destroyed", "objectives/rc-barry-2-dancing-clowns-killed"]
+after = ["optional-strangers/sc_rc_ba2"]
+
+[[available]]
+items = ["objectives/rc-barry-3a-delivery-time", "objectives/rc-barry-3a-avoid-stakeout"]
+after = ["optional-strangers/rc_barry_3a"]
+
+[[available]]
+items = ["objectives/rc-barry-3a-delivery-time", "objectives/rc-barry-3a-avoid-stakeout"]
+after = ["strangers/sc_rc_ba3"]
+
+[[available]]
+items = ["objectives/rc-barry-3c-stash-unhooked", "objectives/rc-barry-3c-delivery-time"]
+after = ["optional-strangers/rc_barry_3c"]
+
+[[available]]
+items = ["objectives/rc-barry-3c-stash-unhooked", "objectives/rc-barry-3c-delivery-time"]
+after = ["strangers/sc_rc_ba3"]
+
+[[available]]
+items = ["objectives/rc-dreyfuss-1-dreyfuss-killed"]
+after = ["letter-scraps/*"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-dreyfuss-1-dreyfuss-killed"]
+after = ["letter-scraps/*", "missions/m_trv3"]
+
+[[available]]
+items = ["objectives/rc-dreyfuss-1-dreyfuss-killed"]
+after = ["strangers/sc_rc_dre1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-4-artifact-detector-used"]
+after = ["optional-strangers/sc_rc_eps3"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-4-artifact-detector-used"]
+after = ["optional-strangers/sc_rc_eps3", "missions/m_trv3"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-4-artifact-detector-used"]
+after = ["optional-strangers/sc_rc_eps3", "missions/m_mic2"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["objectives/rc-epsilon-4-artifact-detector-used"]
+after = ["optional-strangers/sc_rc_eps4"]
+
+[[available]]
+items = ["objectives/rc-epsilon-6-perfect-landing", "objectives/rc-epsilon-6-under-bridge"]
+after = ["optional-strangers/sc_rc_eps5"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-6-perfect-landing", "objectives/rc-epsilon-6-under-bridge"]
+after = ["optional-strangers/sc_rc_eps5", "missions/m_trv3"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-6-perfect-landing", "objectives/rc-epsilon-6-under-bridge"]
+after = ["optional-strangers/sc_rc_eps5", "missions/m_mic2"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["objectives/rc-epsilon-6-perfect-landing", "objectives/rc-epsilon-6-under-bridge"]
+after = ["optional-strangers/sc_rc_eps6"]
+
+[[available]]
+items = ["objectives/rc-epsilon-8-security-wiped-out", "objectives/rc-epsilon-8-money-stolen"]
+after = ["optional-strangers/sc_rc_eps7"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-8-security-wiped-out", "objectives/rc-epsilon-8-money-stolen"]
+after = ["optional-strangers/sc_rc_eps7", "missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-8-security-wiped-out", "objectives/rc-epsilon-8-money-stolen"]
+after = ["optional-strangers/sc_rc_eps7", "missions/m_fib5"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["objectives/rc-epsilon-8-security-wiped-out", "objectives/rc-epsilon-8-money-stolen"]
+after = ["optional-strangers/sc_rc_eps7", "missions/m_mic2"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["objectives/rc-epsilon-8-security-wiped-out", "objectives/rc-epsilon-8-money-stolen"]
+after = ["optional-strangers/sc_rc_eps8"]
+
+[[available]]
+items = [
+    "objectives/rc-extreme-1-fall-time", "objectives/rc-extreme-1-big-air", "objectives/rc-extreme-1-race-won",
+]
+after = ["strangers/sc_rc_ext1"]
+
+[[available]]
+items = [
+    "objectives/rc-extreme-1-fall-time", "objectives/rc-extreme-1-big-air", "objectives/rc-extreme-1-race-won",
+]
+after = ["missions/m_exl1"]
+
+[[available]]
+items = ["objectives/rc-extreme-2-leap-from-atv-to-water", "objectives/rc-extreme-2-number-of-spins"]
+after = ["strangers/sc_rc_ext2"]
+
+[[available]]
+items = ["objectives/rc-extreme-2-leap-from-atv-to-water", "objectives/rc-extreme-2-number-of-spins"]
+after = ["strangers/sc_rc_ext1"]
+
+[[available]]
+items = ["objectives/rc-extreme-3-dare-devil", "objectives/rc-extreme-3-perfect-landing"]
+after = ["strangers/sc_rc_ext3"]
+
+[[available]]
+items = ["objectives/rc-extreme-3-dare-devil", "objectives/rc-extreme-3-perfect-landing"]
+after = ["strangers/sc_rc_ext2"]
+
+[[available]]
+items = ["objectives/rc-extreme-4-fall-survived"]
+after = ["strangers/sc_rc_ext4"]
+
+[[available]]
+items = ["objectives/rc-extreme-4-fall-survived"]
+after = ["strangers/sc_rc_ext3", "hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
+
+[[available]]
+items = ["objectives/rc-fanatic-1-shortcut-used"]
+after = ["missions/m_arm3", "strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-fanatic-1-shortcut-used"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-fanatic-1-shortcut-used"]
+after = ["missions/m_fib5"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["objectives/rc-fanatic-1-shortcut-used"]
+after = ["missions/m_mic2"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["objectives/rc-fanatic-1-shortcut-used"]
+after = ["optional-strangers/sc_rc_fan1"]
+
+[[available]]
+items = ["objectives/rc-fanatic-2-bumped-into-mary-ann", "objectives/rc-fanatic-2-quick-win"]
+after = ["missions/m_fam6"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-fanatic-2-bumped-into-mary-ann", "objectives/rc-fanatic-2-quick-win"]
+after = ["optional-strangers/sc_rc_fan2"]
+
+[[available]]
+items = ["objectives/rc-fanatic-3-shortcut-used"]
+after = ["strangers/sc_rc_fan3"]
+
+[[available]]
+items = ["objectives/rc-fanatic-3-shortcut-used"]
+after = ["missions/m_exl2"]
+
+[[available]]
+items = [
+    "objectives/rc-hao-1-fastest-lap", "objectives/rc-hao-1-race-time", "objectives/rc-hao-1-collisions",
+]
+after = ["strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = [
+    "objectives/rc-hao-1-fastest-lap", "objectives/rc-hao-1-race-time", "objectives/rc-hao-1-collisions",
+]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = [
+    "objectives/rc-hao-1-fastest-lap", "objectives/rc-hao-1-race-time", "objectives/rc-hao-1-collisions",
+]
+after = ["strangers/sc_rc_hao1"]
+
+[[available]]
+items = [
+    "objectives/rc-hunting-1-two-coyotes-killed-in-on", "objectives/rc-hunting-1-tyre-shooting-accuracy",
+    "objectives/rc-hunting-1-hit-each-satellite-first",
+]
+after = ["missions/m_trv2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = [
+    "objectives/rc-hunting-1-two-coyotes-killed-in-on", "objectives/rc-hunting-1-tyre-shooting-accuracy",
+    "objectives/rc-hunting-1-hit-each-satellite-first",
+]
+after = ["optional-strangers/sc_rc_hun1"]
+
+[[available]]
+items = ["objectives/rc-hunting-2-detected-by-elk", "objectives/rc-hunting-2-elk-headshots"]
+after = ["optional-strangers/sc_rc_hun1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-hunting-2-detected-by-elk", "objectives/rc-hunting-2-elk-headshots"]
+after = ["optional-strangers/sc_rc_hun2"]
+
+[[available]]
+items = ["objectives/rc-josh-2-josh-meleed", "objectives/rc-josh-2-stopped-in-time"]
+after = ["optional-strangers/sc_rc_jos1", "sale-signs/*"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-josh-2-josh-meleed", "objectives/rc-josh-2-stopped-in-time"]
+after = ["optional-strangers/sc_rc_jos2"]
+
+[[available]]
+items = ["objectives/rc-josh-3-escape-without-alerting", "objectives/rc-josh-3-pour-fuel-in-one-go"]
+after = ["optional-strangers/sc_rc_jos2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-josh-3-escape-without-alerting", "objectives/rc-josh-3-pour-fuel-in-one-go"]
+after = ["optional-strangers/sc_rc_jos3"]
+
+[[available]]
+items = ["objectives/rc-josh-4-josh-killed-before-escap", "objectives/rc-josh-4-escape-in-parked-cop-car"]
+after = ["optional-strangers/sc_rc_jos3"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-josh-4-josh-killed-before-escap", "objectives/rc-josh-4-escape-in-parked-cop-car"]
+after = ["optional-strangers/sc_rc_jos4"]
+
+[[available]]
+items = ["objectives/rc-minute-1-vehicle-taken-after-stu", "objectives/rc-minute-1-fast-stop"]
+after = ["missions/m_mar1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-minute-1-vehicle-taken-after-stu", "objectives/rc-minute-1-fast-stop"]
+after = ["optional-strangers/sc_rc_min1"]
+
+[[available]]
+items = [
+    "objectives/rc-minute-2-first-capture", "objectives/rc-minute-2-second-capture",
+    "objectives/rc-minute-2-stunned-all",
+]
+after = ["optional-strangers/sc_rc_min1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = [
+    "objectives/rc-minute-2-first-capture", "objectives/rc-minute-2-second-capture",
+    "objectives/rc-minute-2-stunned-all",
+]
+after = ["optional-strangers/sc_rc_min2"]
+
+[[available]]
+items = ["objectives/rc-minute-3-stunned-and-killed", "objectives/rc-minute-3-kill-before-escape"]
+after = ["optional-strangers/sc_rc_min2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-minute-3-stunned-and-killed", "objectives/rc-minute-3-kill-before-escape"]
+after = ["optional-strangers/sc_rc_min3"]
+
+[[available]]
+items = ["objectives/rc-nigel-1a-player-damage-during-br", "objectives/rc-nigel-1a-entourage"]
+after = ["optional-strangers/sc_rc_ni1"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-nigel-1a-player-damage-during-br", "objectives/rc-nigel-1a-entourage"]
+after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-nigel-1a-player-damage-during-br", "objectives/rc-nigel-1a-entourage"]
+after = ["optional-strangers/sc_rc_ni1a"]
+
+[[available]]
+items = ["objectives/rc-nigel-1b-gardener-taken-out", "objectives/rc-nigel-1b-clothes-taken-no-alerts"]
+after = ["optional-strangers/sc_rc_ni1"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-nigel-1b-gardener-taken-out", "objectives/rc-nigel-1b-clothes-taken-no-alerts"]
+after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-nigel-1b-gardener-taken-out", "objectives/rc-nigel-1b-clothes-taken-no-alerts"]
+after = ["optional-strangers/sc_rc_ni1b"]
+
+[[available]]
+items = ["objectives/rc-nigel-1c-player-got-too-far-from"]
+after = ["optional-strangers/sc_rc_ni1"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-nigel-1c-player-got-too-far-from"]
+after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-nigel-1c-player-got-too-far-from"]
+after = ["optional-strangers/sc_rc_ni1c"]
+
+[[available]]
+items = [
+    "objectives/rc-nigel-1d-golf-club-stolen-in-tim", "objectives/rc-nigel-1d-headshotted-stanky",
+    "objectives/rc-nigel-1d-killed-stanky-and-guard",
+]
+after = ["optional-strangers/sc_rc_ni1"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = [
+    "objectives/rc-nigel-1d-golf-club-stolen-in-tim", "objectives/rc-nigel-1d-headshotted-stanky",
+    "objectives/rc-nigel-1d-killed-stanky-and-guard",
+]
+after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = [
+    "objectives/rc-nigel-1d-golf-club-stolen-in-tim", "objectives/rc-nigel-1d-headshotted-stanky",
+    "objectives/rc-nigel-1d-killed-stanky-and-guard",
+]
+after = ["optional-strangers/sc_rc_ni1d"]
+
+[[available]]
+items = [
+    "objectives/rc-nigel-2-got-too-far-away-from-na", "objectives/rc-nigel-2-harm-in-hospital-drive-t",
+    "objectives/rc-nigel-2-vehicle-damage",
+]
+after = ["optional-strangers/sc_rc_ni1a", "optional-strangers/sc_rc_ni1b", "optional-strangers/sc_rc_ni1c", "optional-strangers/sc_rc_ni1d"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = [
+    "objectives/rc-nigel-2-got-too-far-away-from-na", "objectives/rc-nigel-2-harm-in-hospital-drive-t",
+    "objectives/rc-nigel-2-vehicle-damage",
+]
+after = ["optional-strangers/sc_rc_ni1a", "optional-strangers/sc_rc_ni1b", "optional-strangers/sc_rc_ni1c", "optional-strangers/sc_rc_ni1d", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = [
+    "objectives/rc-nigel-2-got-too-far-away-from-na", "objectives/rc-nigel-2-harm-in-hospital-drive-t",
+    "objectives/rc-nigel-2-vehicle-damage",
+]
+after = ["optional-strangers/sc_rc_ni2"]
+
+[[available]]
+items = ["objectives/rc-nigel-3-bailed-at-last-moment", "objectives/rc-nigel-3-reversed-to-kill"]
+after = ["optional-strangers/sc_rc_ni2"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["objectives/rc-nigel-3-bailed-at-last-moment", "objectives/rc-nigel-3-reversed-to-kill"]
+after = ["optional-strangers/sc_rc_ni2", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["objectives/rc-nigel-3-bailed-at-last-moment", "objectives/rc-nigel-3-reversed-to-kill"]
+after = ["optional-strangers/sc_rc_ni3"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-1-taken-out-in-one-swing", "objectives/rc-paparazzo-1-pictures-snapped"]
+after = ["strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-1-taken-out-in-one-swing", "objectives/rc-paparazzo-1-pictures-snapped"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-1-taken-out-in-one-swing", "objectives/rc-paparazzo-1-pictures-snapped"]
+after = ["strangers/sc_rc_pa1"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-2-pool-jump", "objectives/rc-paparazzo-2-face-recog-percent"]
+after = ["strangers/sc_rc_pa1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-2-pool-jump", "objectives/rc-paparazzo-2-face-recog-percent"]
+after = ["strangers/sc_rc_pa1", "missions/m_trv3"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-2-pool-jump", "objectives/rc-paparazzo-2-face-recog-percent"]
+after = ["strangers/sc_rc_pa2"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-3a-far-from-poppy", "objectives/rc-paparazzo-3a-photo-in-cuffs"]
+after = ["optional-strangers/rc_paparazzo_3a"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-3a-far-from-poppy", "objectives/rc-paparazzo-3a-photo-in-cuffs"]
+after = ["strangers/sc_rc_pa3"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-3b-photo-spotted", "objectives/rc-paparazzo-3b-photo-of-use"]
+after = ["optional-strangers/rc_paparazzo_3b"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-3b-photo-spotted", "objectives/rc-paparazzo-3b-photo-of-use"]
+after = ["strangers/sc_rc_pa3"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-4-entire-crew-killed-in-o"]
+after = ["strangers/sc_rc_pa4"]
+
+[[available]]
+items = ["objectives/rc-paparazzo-4-entire-crew-killed-in-o"]
+after = ["optional-strangers/rc_paparazzo_3a", "optional-strangers/rc_paparazzo_3b"]
+
+[[available]]
+items = [
+    "objectives/rc-thelastone-wounds", "objectives/rc-thelastone-ambient-animal-kills",
+    "objectives/rc-thelastone-to-site-on-foot",
+]
+after = ["optional-strangers/sc_rc_sas1"]
+
+[[available]]
+items = [
+    "objectives/rc-thelastone-wounds", "objectives/rc-thelastone-ambient-animal-kills",
+    "objectives/rc-thelastone-to-site-on-foot",
+]
+after = ["missions/*", "hobbies/*", "strangers/*", "miscellaneous/*", "friends/*", { of = ["random-events/*"], done = 14 }]
+
+[[available]]
+items = ["objectives/rc-tonya-1-time", "objectives/rc-tonya-1-unhook"]
+after = ["missions/m_arm2"]
+
+[[available]]
+items = ["objectives/rc-tonya-1-time", "objectives/rc-tonya-1-unhook"]
+after = ["strangers/sc_rc_ton1"]
+
+[[available]]
+items = ["objectives/rc-tonya-2-time", "objectives/rc-tonya-2-unhook"]
+after = ["strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-tonya-2-time", "objectives/rc-tonya-2-unhook"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["objectives/rc-tonya-2-time", "objectives/rc-tonya-2-unhook"]
+after = ["strangers/sc_rc_ton2"]
+
+[[available]]
+items = ["objectives/rc-tonya-3-time", "objectives/rc-tonya-3-unhook"]
+after = ["strangers/sc_rc_ton2"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-tonya-3-time", "objectives/rc-tonya-3-unhook"]
+after = ["strangers/sc_rc_ton2", "missions/m_trv3"]
+
+[[available]]
+items = ["objectives/rc-tonya-3-time", "objectives/rc-tonya-3-unhook"]
+after = ["strangers/sc_rc_ton3"]
+
+[[available]]
+items = ["objectives/rc-tonya-4-time", "objectives/rc-tonya-4-unhook"]
+after = ["strangers/sc_rc_ton3"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-tonya-4-time", "objectives/rc-tonya-4-unhook"]
+after = ["strangers/sc_rc_ton3", "missions/m_trv3"]
+
+[[available]]
+items = ["objectives/rc-tonya-4-time", "objectives/rc-tonya-4-unhook"]
+after = ["strangers/sc_rc_ton4"]
+
+[[available]]
+items = ["objectives/rc-tonya-5-time", "objectives/rc-tonya-5-unhook"]
+after = ["strangers/sc_rc_ton4"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["objectives/rc-tonya-5-time", "objectives/rc-tonya-5-unhook"]
+after = ["strangers/sc_rc_ton4", "missions/m_trv3"]
+
+[[available]]
+items = ["objectives/rc-tonya-5-time", "objectives/rc-tonya-5-unhook"]
+after = ["strangers/sc_rc_ton5"]
+
+[[available]]
+items = ["bail-alive/*"]
+after = ["optional-strangers/sc_rc_mau1"]
+place = "Maude sends the mails, in Grapeseed"
+note = "Aim at them or stop their vehicle, then drive them to Maude."
+
+[[available]]
+items = ["vehicle-homes/*"]
+place = "For sale on the map, near where each of the three lives"
+
+[[available]]
+items = ["hold-ups/*"]
+note = "Aim at the clerk and take the money from the till."
+
+[[available]]
+items = ["feats/golden-peyotes"]
+after = ["peyote-plants/*"]
+note = "One each day of the week from Sunday on, each at its own hour and weather. A plant on the wrong day starts it over."
+
+[[available]]
+items = ["feats/beast"]
+after = ["feats/golden-peyotes"]
+note = "Eat the last golden plant again, follow the trail as the sasquatch, and win the fight."
+
+[[available]]
+items = ["feats/hunting-gold", "feats/hunting-challenges", "feats/hunting-photos", "feats/hunting-weapons"]
+after = ["optional-strangers/sc_rc_hun2"]
+place = "The trailer at Paleto Forest where the hunt starts"

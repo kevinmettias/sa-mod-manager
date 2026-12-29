@@ -146,7 +146,7 @@ impl SavedResults
     {
         return vec![
             ("FLOW_STRUCT", self.flow()),
-            ("FLOW_CUSTOM_STRUCT", group([("iMissionGolds", Saved::Int(self.golds))])),
+            ("FLOW_CUSTOM_STRUCT", group([("iMissionGolds", Saved::Int(self.golds)), ("spInitBitset", self.number("spInitBitset"))])),
             ("SAVED_RANDOM_CHARACTERS", self.strangers()),
             ("RAMPAGE_SAVED_ARRAY", group([("structRampagePlayerData", self.rampages())])),
             ("PILOT_SCHOOL_SAVED_ARRAY", self.flight_school()),
@@ -173,6 +173,9 @@ impl SavedResults
             ("TENNIS_SAVE_DATA", self.numbers(&["TENNIS_iSavedFlags"])),
             ("DIRECTOR_SAVED_STRUCT", self.director()),
             ("BASEJUMP_SAVED_STRUCT", self.numbers(&["BJ_iCompletedFlags"])),
+            ("BAIL_BOND_SAVED_STRUCT", self.numbers(&["Launcher_Bit_Flags"])),
+            ("VEHICLE_GEN_SAVED_DATA_STRUCT", group([("VEHICLE_GEN_PROPERTIES", self.counted("VEHGEN_", 24))])),
+            ("SHOPROBBERIES_SAVED_STRUCT", group([("ShopRob_NumTimesRobbed_Array", self.counted("ShopRob_NumTimesRobbed", 19))])),
             (
                 "RANDOM_EVENTS_SAVED",
                 group([
@@ -217,6 +220,16 @@ impl SavedResults
     fn numbers(&self, names: &[&'static str]) -> Saved
     {
         return group(names.iter().map(|name| return (*name, self.number(name))));
+    }
+
+    /// Members that are told apart by the number behind their name.
+    fn counted(&self, prefix: &str, count: usize) -> Saved
+    {
+        return group((0..count).map(|number| {
+            let name = format!("{prefix}{number}");
+            let value = self.number(&name);
+            return (name, value);
+        }));
     }
 
     /// Armour, skill points and the parts of the stats that do not count.

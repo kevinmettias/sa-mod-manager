@@ -316,13 +316,53 @@ every place travelled to, and a scene as an Online character. *Source:
 
 - The private fares of the cab company, and the other small jobs of a property. A bit is
   set when one was offered, and all of them are cleared when none is left (`main.c`).
-- The seven secret peyote plants. The game stops writing the flags after the 27th
-  plant, and the secret ones come after it (`animal_controller.c`).
+- *Which* of the seven golden peyote plants were eaten. The save has only how many in the right order; see below.
 - Three stars for three minutes with all three characters together (`ACH21`), and to be eaten by
   a shark (`ACH22`). `achievement_controller.c` gives both and keeps nothing.
-- A vehicle with every part (`ACH28`). The save has the parts of the vehicles in a garage, but
-  how many there are for a model is in the archives of the game.
+- A vehicle with every part (`ACH28`). `carmod_shop.c` wants any part in each slot that the model has, turbo, colored
+  smoke, xenon lights and bulletproof tires, and a window tint but on a motorbike. It looks at the vehicle in the shop
+  and keeps nothing. The save has the parts of the vehicles in a garage, so a full one could be told as long as it is
+  kept there, but not that there was none. Which slots a model has is in public dumps of the game
+  ([DurtyFree](https://github.com/DurtyFree/gta-v-data-dumps)), whose numbers agree with the game's own for three cars in
+  the owner's save; how a fitted turbo or smoke looks in the record of a garage is not verified.
 - The seventh off-road slot in `OFFROAD_RANKS`: no race of the game's list uses it.
+
+### Objectives, bail bonds, golden plants, garages and hold-ups
+
+Read 2026-12-28 from the [decompiled scripts](https://github.com/calamity-inc/GTA-V-Decompiled-Scripts) and compared
+with the owner's three saves.
+
+**Objectives.** Each thing a mission asks for before it gives gold has an integer stat, `MS_*`, with the best result so
+far and 1 more; 0 is none yet. The game writes it only when a result is better, so objectives met in different runs add
+up. `func_1988` in `main.c` has the limit and the direction of each. 331 are shown in 120 missions. `MS_ARM3_TIME`,
+`MS_DH2A_ACCURACY` and `MS_FH2B_GOLD_DROP_TIME` have no stat in any save, and of the fifteen of the assassinations ten
+are only time and money, so the table has 318. *Verified: 50 and half of the share of objectives that are met, rounded
+up, is the stored percentage of 60 of the 61 missions played in one save; the other is an assassination.* Of two
+approaches or three endings only what was played can be played again, so the others are left out by the same rule as their
+medals. The words are after [WikiGameGuides](https://docs.google.com/document/d/1S9HmPZJ3EtJxf0qo7qm3XcFqSMuFAsmVP7_yHGr5c3s)
+and [PowerPyx](https://www.powerpyx.com/gta-v-gold-medals-walkthrough-all-missions/).
+
+**Bail bonds.** `BAIL_BOND_SAVED_STRUCT.Launcher_Bit_Flags`: bits 0 to 3 are the jobs that are done (quarry, farm, hobo
+camp, mountain), bits 4 to 7 the targets who were killed (`bailbond_launcher.c`). `ACH27` wants one alive. *Verified: all
+four are done in one save, two of them alive, as the 100% list has them.*
+
+**Golden peyote plants and the Beast.** `FLOW_CUSTOM_STRUCT.spInitBitset`: bits 11 to 13 count the plants eaten in the
+right order, from Sunday to Saturday; bit 7 is set for all seven, 8 when the trail was followed, 9 when the fight was
+lost and 10 when the Beast is beaten (`vehicle_gen_controller.c`, `player_controller.c`). *Documented; 0 in all saves.*
+
+**Garages.** `VEHICLE_GEN_SAVED_DATA_STRUCT.VEHICLE_GEN_PROPERTIES.VEHGEN_<n>`, bit 5 when owned: 12 to 14 hangars, 15 to
+17 marina slips, 18 to 20 helipads, 21 to 23 garages, each time Michael, Franklin, Trevor. *Verified: Trevor's hangar and
+helipad and two garages in one save.*
+
+**Hold-ups.** `SHOPROBBERIES_SAVED_STRUCT.ShopRob_NumTimesRobbed_Array.ShopRob_NumTimesRobbed0` to `18`, how often each
+shop was robbed, in the order of `func_308` in `shoprobberies.c`. *Documented; 0 in all saves.*
+
+**Hunting.** `HUNTING_HISCORE_FREE_MODE` is the best score, 30 for bronze, 60 for silver and 90 for gold, and
+`CHALLENGE_FREE_MODE0` to `2` count the five challenges of each kind (`hunting_ambient.c`). *Verified: 79 and 1.*
+
+Not in the save one by one: films, television, private fares (only how many were started), towing, stocks. Clothes have a
+bit each (`COMPONENTS_ARRAY`), but which of them a shop sells was not read. Tattoos are kept only as those worn, and cars
+bought on a website lose their mark on delivery.
 
 ### The stats
 
@@ -378,7 +418,7 @@ flights, not all of them. The checklist counts all 50, 53 and 15. *Source:
 
 Fixed offsets cannot describe the body, so `sa-mod-manager-gta-v-codec` appends a
 table after the decrypted save, and `packages/gta-v/save-layout.toml` describes
-that. It starts with the text `GTA-V-PROGRESS-7`; offsets count from the end of
+that. It starts with the text `GTA-V-PROGRESS-8`; offsets count from the end of
 this marker, and every number is big-endian. A different layout needs a different
 marker.
 
@@ -443,6 +483,10 @@ flying, shooting, stealth and armour.
 | 0x3034, 0x3038, 0x303c | i32 each: scenes started in the Director Mode, seconds in first person, weapons with every part |
 | 0x3040, 0x305b, 0x3068, 0x3074, 0x308a | one byte an item, 1 when unlocked: 27 actors from the story, 13 of the heist crews, 12 special ones, 22 animals (the last is the wild animal), 27 places |
 | 0x30a5 | 1 byte, whether an Online character was among the last actors |
+| 0x30a8 | 5 item counts for what follows, in its order, each 0 when not recorded |
+| 0x30bc | six numbers, -1 when not recorded: golden peyote plants, the Beast beaten, the best score of the hunt, and how many of the five challenges of the hunter, the camera and the weapons are done |
+| 0x30d4, 0x30d8, 0x30e4 | one byte an item, 1 when done: 4 bail targets brought in alive, 12 hangars, marina slips, helipads and garages, 19 shops held up |
+| 0x30f8 | 318 objectives of 8 bytes: the hash of the statistic, 0 when this save cannot play the mission, and its value |
 
 The table ends at 0x30a8.
 

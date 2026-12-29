@@ -79,6 +79,15 @@ impl Results
         };
     }
 
+    /// Whether this save can play a mission of the story again, by its number in the
+    /// game's own list. One that the list does not name counts as playable.
+    pub(super) fn can_be_played(&self, mission: u32) -> bool
+    {
+        let place = items::MISSION_RESULTS.iter().position(|result| return result.index == mission);
+        let record = place.and_then(|place| return self.missions.as_ref()?.get(place));
+        return record.is_none_or(|record| return !record.label.is_empty());
+    }
+
     /// One peyote plant: land animals first, then birds, then sea animals.
     pub(crate) fn peyote_flag(&self, plant: u32) -> Option<bool>
     {

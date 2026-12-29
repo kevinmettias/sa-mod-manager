@@ -134,9 +134,8 @@ items = ["feats/stock-profit"]
 
 [[achievement]]
 id = "ACH27"
-items = [{ of = "optional-jobs/sc_ojbb*", needed = 1 }]
-what = "bail bond jobs"
-also = "the target has to be alive on arrival, which the save does not say"
+items = [{ of = "bail-alive/*", needed = 1 }]
+what = "bail bond targets brought in alive"
 
 # The store counts 65: the fifteen knife flights, and the fifty bridges the game speaks
 # of. The save has 53 places under bridges, and each counts.
@@ -160,7 +159,7 @@ why = "it asks to be eaten by a shark, and the script that sees it notes nothing
 
 [[untied]]
 ids = ["ACH28"]
-why = "it asks for a vehicle with every part there is for its model. The save knows the parts of a vehicle in a garage, but how many there are for a model is in the game's own archives"
+why = "it asks for a vehicle with every part there is for its model. The mod shop looks at the vehicle in front of it and notes nothing in the save; a vehicle in a garage has its parts there, but one that was sold or lost has not"
 
 # San Andreas Sightseer. Its script asks for GET_MINIMAP_FOW_DISCOVERY_RATIO of at least 0.975: 97.5 %
 # of the 128 by 128 squares are 15975. That the ratio is taken over all of them, the sea with them, is

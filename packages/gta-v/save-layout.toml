@@ -47,7 +47,7 @@ endian = "big"
 # table is counted from here.
 [[format.anchor]]
 id = "table"
-marker = "GTA-V-PROGRESS-7"
+marker = "GTA-V-PROGRESS-8"
 position = "after"
 
 [[format.field]]
@@ -3285,6 +3285,113 @@ description = "Plaintext save header; the encrypted body starts at 0x108 and ext
 
 # Presets: edits offered by name in the save editor and by `saves patch --preset`.
 # A field that has as much already, or more, keeps it under "max" and `at_least`.
+
+# --- What the story keeps one by one, and the objectives of the missions ---
+
+[[format.field]]
+path = "table.pastime_numbers_count"
+at = { anchor = "table", plus = 0x30a8 }
+type = "u32"
+category = "table"
+description = "Single numbers in pastimes.numbers. 0 when the save does not record them."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "table.bail_alive_count"
+at = { anchor = "table", plus = 0x30ac }
+type = "u32"
+category = "table"
+description = "Bail jobs in pastimes.bail_alive. 0 when the save does not record them."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "table.vehicle_homes_count"
+at = { anchor = "table", plus = 0x30b0 }
+type = "u32"
+category = "table"
+description = "Garages and the like in pastimes.vehicle_homes. 0 when the save does not record them."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "table.shops_count"
+at = { anchor = "table", plus = 0x30b4 }
+type = "u32"
+category = "table"
+description = "Shops in pastimes.shops. 0 when the save does not record them."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "table.objectives_count"
+at = { anchor = "table", plus = 0x30b8 }
+type = "u32"
+category = "table"
+description = "Objectives in objectives. 0 when the save does not record them."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "pastimes.numbers"
+at = { anchor = "table", plus = 0x30bc }
+count = { field = "table.pastime_numbers_count" }
+
+[format.array.element]
+type = "i32"
+category = "results"
+description = "Golden peyote plants eaten in the right order, the Beast beaten, the best score of the hunt, and the challenges of the hunter, the photographer and the weapons. -1 when not recorded."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "pastimes.bail_alive"
+at = { anchor = "table", plus = 0x30d4 }
+count = { field = "table.bail_alive_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "The target of this bail job was brought in alive: quarry, farm, hobo camp, mountain."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "pastimes.vehicle_homes"
+at = { anchor = "table", plus = 0x30d8 }
+count = { field = "table.vehicle_homes_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "This hangar, marina slip, helipad or garage is owned: Michael, Franklin and Trevor in turn."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "pastimes.shops"
+at = { anchor = "table", plus = 0x30e4 }
+count = { field = "table.shops_count" }
+
+[format.array.element]
+type = "bool8"
+category = "results"
+description = "This shop was held up at least once."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "objectives"
+at = { anchor = "table", plus = 0x30f8 }
+count = { field = "table.objectives_count" }
+stride = 8
+
+[format.array.element]
+fields = [
+    { path = "stat", at = 0x0, type = "u32", category = "results", description = "Hash of the statistic of the objective, 0 when this save cannot play the mission.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+    { path = "best", at = 0x4, type = "i32", category = "results", description = "The best result and 1 more, 0 before there is one, -1 when not recorded.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+]
 
 [[format.preset]]
 id = "cash"

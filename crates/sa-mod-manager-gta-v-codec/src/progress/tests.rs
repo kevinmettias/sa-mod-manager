@@ -8,6 +8,7 @@ mod feats;
 mod fixture;
 mod homes;
 mod marked_items;
+mod pastimes;
 mod saved_results;
 mod weapons;
 mod whereabouts;
@@ -45,7 +46,7 @@ const BRIDGES: Section = Section { index: 15, at: 0x19c6, count: 53 };
 const KNIFE_FLIGHTS: Section = Section { index: 16, at: 0x19fb, count: 15 };
 const WILDLIFE: Section = Section { index: 17, at: 0x1a0a, count: 20 };
 const MOSAICS: Section = Section { index: 18, at: 0x1a1e, count: 50 };
-const TABLE_END: usize = 0x30a8;
+const TABLE_END: usize = 0x3ae8;
 
 struct Section
 {

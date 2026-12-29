@@ -26,6 +26,8 @@ mod feats;
 mod homes;
 mod items;
 mod list_edit;
+mod objectives;
+mod pastimes;
 mod player_place;
 mod result_edits;
 mod results;
@@ -43,6 +45,8 @@ use self::explored::UncoveredSquares;
 use self::director::Director;
 use self::feats::Feats;
 use self::homes::Homes;
+use self::objectives::Objective;
+use self::pastimes::Pastimes;
 use self::player_place::Whereabouts;
 use self::results::Results;
 use self::weapons::Carried;
@@ -117,6 +121,9 @@ pub(crate) struct Progress
     pub(crate) director: Director,
     /// How long it was played in first person, in seconds.
     pub(crate) first_person: Option<i32>,
+    pub(crate) pastimes: Pastimes,
+    /// Empty for a save without the statistics.
+    pub(crate) objectives: Vec<Objective>,
 }
 
 impl Progress
@@ -130,6 +137,7 @@ impl Progress
         let wide = |name: &str| return wide_stat(container, name);
         let seconds = |name: &str| return i32::try_from(wide(name)?.checked_div(1000)?).ok();
         let word = |name: &str| return script.as_ref()?.int(name).map(i32::cast_unsigned);
+        let results = script.as_ref().map(Results::read).unwrap_or_default();
         return Self {
             percentage: list
                 .as_ref()
@@ -159,7 +167,9 @@ impl Progress
             played: seconds("PLAYING_TIME"),
             first_person: seconds("FIRST_PERSON_CAM_TIME"),
             director: script.as_ref().map(Director::read).unwrap_or_default(),
-            results: script.as_ref().map(Results::read).unwrap_or_default(),
+            objectives: objectives::read(container, &results),
+            results,
+            pastimes: script.as_ref().map(|script| return Pastimes::read(container, script)).unwrap_or_default(),
             characters: Characters::find(container).map_or_else(
                 || return vec![None; characters::VALUE_COUNT],
                 |characters| return characters.values(),

@@ -15,6 +15,8 @@ use super::director::{ANIMALS, CREW, Director, PLACES as DIRECTOR_PLACES, SPECIA
 use super::feats::{Feats, PARACHUTE_JUMPS, PLANE_TRIALS, STOCK_CAR_RACES};
 use super::homes::Homes;
 use super::items;
+use super::objectives::OBJECTIVES;
+use super::pastimes::{BAIL_JOBS, Pastimes, SHOPS, VEHICLE_HOME_COUNT};
 use super::player_place::Whereabouts;
 use super::results::{ResultRecord, Results};
 use super::weapons::{AMMUNITION_ITEMS, Carried, WEAPON_ITEMS};
@@ -23,7 +25,7 @@ use crate::HEADER_SIZE;
 use crate::pso::Container;
 
 /// Marks the start of the progress table; package data anchors on it.
-pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-7";
+pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-8";
 
 /// The container could not be read; every count is 0.
 const STATUS_UNREADABLE: u32 = 0;
@@ -109,6 +111,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
         write_homes(&mut characters, &progress.homes);
         write_feats(&mut characters, &progress.feats);
         write_director(&mut characters, &progress);
+        write_pastimes(&mut characters, &progress);
         put_u32(&mut numbers, STATUS_READ);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, container.checksum.stored);
@@ -123,6 +126,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
         write_homes(&mut characters, &Homes::default());
         write_feats(&mut characters, &Feats::default());
         write_director(&mut characters, &Progress::unrecorded());
+        write_pastimes(&mut characters, &Progress::unrecorded());
         put_u32(&mut numbers, STATUS_UNREADABLE);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, 0);
@@ -292,7 +296,7 @@ fn write_feats(table: &mut Vec<u8>, feats: &Feats)
     table.extend_from_slice(&parts.bytes);
 }
 
-/// The last part, what achievements ask for beside the story: the counts of the
+/// Then what achievements ask for beside the story: the counts of the
 /// nine lists after them, then how often a scene of the Director Mode was started,
 /// the seconds in first person and how many weapons have every part, then a byte
 /// for each actor of the story, of the crews and of the special ones, for each
@@ -315,6 +319,34 @@ fn write_director(table: &mut Vec<u8>, progress: &Progress)
         put_u32(table, *count);
     }
     parts.bytes.resize(parts.bytes.len().next_multiple_of(WORD), 0);
+    table.extend_from_slice(&parts.bytes);
+}
+
+/// The last part: the counts of the five lists after them, then the six numbers of the
+/// golden peyote plants, the Beast and the hunt, a byte for each target of a bail job,
+/// for each hangar, slip, helipad and garage and for each shop, and for each objective of
+/// a mission the hash of its statistic and what stands in it.
+fn write_pastimes(table: &mut Vec<u8>, progress: &Progress)
+{
+    let Pastimes { golden_plants, beast, hunting, bail_alive, vehicle_homes, shops } = &progress.pastimes;
+    let [score, hunter, photographer, weapons] = *hunting;
+    let mut parts = Sections::default();
+    parts.numbers(&[*golden_plants, *beast, score, hunter, photographer, weapons]);
+    parts.values(bail_alive.as_deref(), BAIL_JOBS);
+    parts.values(vehicle_homes.as_deref(), VEHICLE_HOME_COUNT);
+    parts.values(shops.as_deref(), SHOPS);
+    parts.bytes.resize(parts.bytes.len().next_multiple_of(WORD), 0);
+    parts.counts.push(count_u32(progress.objectives.len()));
+    for place in 0..OBJECTIVES
+    {
+        let objective = progress.objectives.get(place).copied().unwrap_or_default();
+        put_u32(&mut parts.bytes, objective.stat);
+        put_i32(&mut parts.bytes, objective.best.unwrap_or(NOT_RECORDED));
+    }
+    for count in &parts.counts
+    {
+        put_u32(table, *count);
+    }
     table.extend_from_slice(&parts.bytes);
 }
 
@@ -452,6 +484,8 @@ impl Progress
             feats: Feats::default(),
             director: Director::default(),
             first_person: None,
+            pastimes: Pastimes::default(),
+            objectives: Vec::new(),
         };
     }
 

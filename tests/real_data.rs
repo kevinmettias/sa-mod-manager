@@ -600,9 +600,9 @@ fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
             ("optional-strangers", 38), ("gold-strangers", 41), ("gold-rampages", 5),
             ("gold-flight-school", 12), ("first-places", 9), ("properties", 16),
             ("peyote-plants", 27), ("murder-mystery", 7), ("sale-signs", 15), ("parachute-jumps", 13),
-            ("stock-car-races", 5), ("plane-trials", 5), ("gold-plane-trials", 5), ("feats", 11),
+            ("stock-car-races", 5), ("plane-trials", 5), ("gold-plane-trials", 5), ("feats", 17),
             ("director-story", 27), ("director-crew", 13), ("director-special", 12), ("director-animals", 21),
-            ("director-places", 27),
+            ("director-places", 27), ("bail-alive", 4), ("vehicle-homes", 12), ("hold-ups", 19),
         ]
         {
             assert_eq!(save.count(category, "total"), total, "{category}");
@@ -613,6 +613,9 @@ fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
         // The preparations of a heist approach are listed once the save has it.
         assert!((64..=75).contains(&save.count("gold-missions", "total")));
         assert_eq!(save.count("gold-missions", "unknown"), 0);
+        // Those of the approaches and endings that were not played are left out.
+        assert!((280..=318).contains(&save.count("objectives", "total")));
+        assert_eq!(save.count("objectives", "unknown"), 0);
         let missions = save.elements("results.missions", "result");
         let strangers = save.elements("results.strangers", "result");
         let rampages = save.elements("results.medals", "result").into_iter().take(5);
