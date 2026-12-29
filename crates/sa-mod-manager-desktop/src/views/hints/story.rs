@@ -72,6 +72,11 @@ hints! {
         why: "The way by road is longer, but the order of near and far is mostly the same.",
         when: "When a distance looks wrong: you may have moved since this save was written.",
     }
+    NEXT_SHOP = "To buy nearby" {
+        what: "The nearest shop that has something of the checklist which you can buy now, with how many things that are and what all of them cost. A click shows it on the map with the whole list.",
+        why: "What is sold has no place of its own, so it would never stand among the nearest things.",
+        when: "When you have money to spend and pass by anyway.",
+    }
     NEXT_GOALS = "Your goals" {
         what: "The kinds of things that you marked with a star on the Completion page. Each stands here with the nearest one that can be done now, before everything else.",
         why: "What you decided to go for is not lost among a hundred other things.",

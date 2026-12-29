@@ -244,6 +244,12 @@ impl ShoppingList
         });
     }
 
+    /// What all of it costs: `$1,033,000`.
+    pub fn sum_in_words(&self) -> String
+    {
+        return amount(&self.sign, self.costs);
+    }
+
     /// `the 32 still for sale cost $1,033,000 in all, and you have $5,860: not enough
     /// for any that can be bought now`.
     pub fn in_words(&self) -> String

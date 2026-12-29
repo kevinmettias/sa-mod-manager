@@ -10,7 +10,7 @@ use super::route_card::{PlannedWay, route_card};
 use super::route_wish::route_menu;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{CARD_GAP, card, heading};
-use super::super::compact_text::{Piece, distance_in_words};
+use super::super::compact_text::{Piece, as_sentence, distance_in_words};
 use super::super::fact_table::{row, value};
 use super::super::hint::{Explained, Said, hint_below, title_of_card};
 use super::super::hints;
@@ -19,9 +19,9 @@ use super::super::icons::Icon;
 use super::super::state_marks::availability_color;
 use super::sections::When;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
+use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey, OpenVenue};
 use super::super::page_parts::thousands;
-use crate::capabilities::progress::{Availability, Ending, ItemStanding, StoryStanding, Urgency};
+use crate::capabilities::progress::{Availability, Ending, ItemStanding, ShoppingList, StoryStanding, Urgency};
 use std::collections::BTreeSet;
 
 /// What the checklist is narrowed to, which holds here too, and what the player
@@ -173,6 +173,11 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
     {
         return None;
     }
+    // A shop has no part in what the list is narrowed to.
+    let is_whole = !narrowed.counted_only && narrowed.region.is_none() && narrowed.character.is_none();
+    let shops = if is_whole { checklist.venues.open_now(&checklist.report) } else { Vec::new() };
+    let shop = shops.first();
+    let most = if shop.is_some() { most.saturating_sub(1).max(LEAST_KINDS) } else { most };
     let mut action = None;
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
@@ -234,8 +239,40 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
                 action.get_or_insert(ChecklistAction::Point(MarkerKey { category, item }));
             }
         }
+        if let Some(shop) = shop
+        {
+            ui.add_space(6.0);
+            ui.label(theme::muted(ui, hints::story::NEXT_SHOP.name)).explained(&hints::story::NEXT_SHOP);
+            if shop_row(ui, checklist, shop).clicked()
+            {
+                let (category, item) = shop.first;
+                action = Some(ChecklistAction::ShowOnMap { category: category.to_string(), item: item.to_string() });
+            }
+        }
     });
     return action;
+}
+
+/// The nearest shop with something left to buy.
+fn shop_row(ui: &mut egui::Ui, checklist: &Checklist, shop: &OpenVenue<'_>) -> egui::Response
+{
+    let (colors, small) = (colors(ui), small_font());
+    let (category, item) = shop.first;
+    let away = distance_in_words(shop.away, checklist.is_in_metres);
+    let costs = shop.costs.as_ref().map(ShoppingList::sum_in_words);
+    let things = format!("{} to buy", thousands(shop.things));
+    let below = [Some(things), costs.clone()].into_iter().flatten().map(|words| return Piece::new(words, &small, colors.muted));
+    let row = ItemRow {
+        sign: sign_of_item(checklist, category, item, When::Now),
+        name: shop.name,
+        person: None,
+        below: below.collect(),
+        end: away.unwrap_or_default(),
+        end_color: colors.muted,
+        is_open: None,
+    };
+    let told = shop.costs.as_ref().map_or_else(String::new, |list| return format!("\n{}", as_sentence(&list.in_words())));
+    return row.show(ui).explained(hints::story::NEXT_SHOP.named(shop.name).now(format!("The nearest one is in {}{told}", shop.place)));
 }
 
 /// One kind with its nearest item.

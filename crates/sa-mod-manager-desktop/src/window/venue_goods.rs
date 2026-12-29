@@ -2,19 +2,43 @@
 //! shop that sells a shirt.
 
 use std::collections::BTreeMap;
-use crate::capabilities::progress::ProgressLayout;
+use crate::capabilities::progress::{Availability, ItemStanding, ProgressLayout, ProgressReport, ShoppingList};
 use crate::capabilities::world_map::measures::distance_in_words;
 use crate::capabilities::world_map::useful_places::UsefulPlacesSpec;
 
 /// The first place, by its name on the map, that has each item.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct VenueGoods
 {
     names: Vec<String>,
     /// By category and item, which of the `names`.
     has: BTreeMap<String, BTreeMap<String, usize>>,
-    /// By name, where the nearest one is, once the game's files were read: `Ganton, 640 m`.
-    nearest: BTreeMap<String, String>,
+    /// By name, where the nearest one is, once the game's files were read.
+    nearest: BTreeMap<String, NearVenue>,
+}
+
+/// The nearest place of a name: `Ganton, 640 m`, and how far that is.
+#[derive(Clone, Debug, PartialEq)]
+struct NearVenue
+{
+    words: String,
+    away: f64,
+}
+
+/// A place where something can be bought now.
+#[derive(Clone, Debug)]
+pub(crate) struct OpenVenue<'c>
+{
+    pub(crate) name: &'c str,
+    /// The category and the item of the first thing that is left there.
+    pub(crate) first: (&'c str, &'c str),
+    /// How many things can be bought there now.
+    pub(crate) things: usize,
+    /// What they cost, where the package says so.
+    pub(crate) costs: Option<ShoppingList>,
+    /// Where the nearest one is, and how far.
+    pub(crate) place: &'c str,
+    pub(crate) away: f64,
 }
 
 impl VenueGoods
@@ -44,7 +68,7 @@ impl VenueGoods
     {
         let words = nearest.into_iter().filter_map(|(name, district, away)| {
             let parts: Vec<String> = [district, distance_in_words(away, is_in_metres)].into_iter().flatten().collect();
-            return (!parts.is_empty()).then(|| return (name, parts.join(", ")));
+            return (!parts.is_empty()).then(|| return (name, NearVenue { words: parts.join(", "), away }));
         });
         self.nearest = words.collect();
     }
@@ -52,7 +76,50 @@ impl VenueGoods
     /// Where the nearest place of this name is.
     pub(crate) fn nearest(&self, name: &str) -> Option<&str>
     {
-        return self.nearest.get(name).map(String::as_str);
+        return self.nearest.get(name).map(|near| return near.words.as_str());
+    }
+
+    /// Where something can be bought now, the nearest first. Without a story nobody knows
+    /// what is for sale, and without a player nothing is near.
+    pub(crate) fn open_now<'c>(&'c self, report: &'c ProgressReport) -> Vec<OpenVenue<'c>>
+    {
+        let Some(story) = &report.story else
+        {
+            return Vec::new();
+        };
+        let mut left: BTreeMap<usize, Vec<(&str, &str, &ItemStanding)>> = BTreeMap::new();
+        for category in &report.categories
+        {
+            let Some(sold) = self.has.get(&category.id) else
+            {
+                continue;
+            };
+            for item in &category.missing_items
+            {
+                let standing = story.of(&category.id, &item.id).filter(|standing| return matches!(standing.availability, Availability::Now { .. }));
+                if let Some((venue, standing)) = sold.get(&item.id).zip(standing)
+                {
+                    left.entry(*venue).or_default().push((category.id.as_str(), item.id.as_str(), standing));
+                }
+            }
+        }
+        let open = left.into_iter().filter_map(|(venue, things)| {
+            let name = self.names.get(venue)?;
+            let near = self.nearest.get(name)?;
+            let (category, item, _) = things.first()?;
+            let prices = things.iter().filter_map(|(_, _, standing)| return Some((standing.facts.price.as_ref()?, true)));
+            return Some(OpenVenue {
+                name,
+                first: (category, item),
+                things: things.len(),
+                costs: ShoppingList::of(prices),
+                place: &near.words,
+                away: near.away,
+            });
+        });
+        let mut open: Vec<OpenVenue<'c>> = open.collect();
+        open.sort_by(|one, other| return one.away.total_cmp(&other.away));
+        return open;
     }
 
     /// Where this is to be had.

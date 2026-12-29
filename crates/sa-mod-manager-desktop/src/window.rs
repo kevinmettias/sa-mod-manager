@@ -100,7 +100,7 @@ pub(super) use self::save_editor::{
     SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits, WaitingSave,
 };
 pub(super) use self::completion_panel::{CardOrder, Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
-pub(super) use self::venue_goods::VenueGoods;
+pub(super) use self::venue_goods::{OpenVenue, VenueGoods};
 #[cfg(test)]
 pub(super) use self::venue_goods::tests::shops;
 #[cfg(test)]
