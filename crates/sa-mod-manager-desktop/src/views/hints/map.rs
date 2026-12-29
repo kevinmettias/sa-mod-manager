@@ -587,7 +587,7 @@ hints! {
 
     // The window beside a game.
     MINIMIZED = "The game is minimized" {
-        what: "The game left the screen because another window came to the front. It is still running, and a click on it in the taskbar brings it back. The last line says what keeps it on the screen.",
+        what: "The game left the screen because another window came to the front, as every game does that has the whole screen for itself. It is still running, and Back to the game brings it back. The line below says what keeps it on the screen.",
         why: "You learn that nothing crashed, and how game and map stay side by side.",
         when: "When the game vanishes each time you look at the map.",
     }

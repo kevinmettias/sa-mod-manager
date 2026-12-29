@@ -207,10 +207,21 @@ impl ManagerWindow
             (false, true) => "The game runs. It can be started again once it has closed",
             (false, false) => "Something else is still being done. The line at the bottom says what",
         };
-        let button = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, Icon::Play, text, Weight::Main)).inner;
-        if button.explained(hint.refused(why_not)).clicked()
+        if is_playing && self.game_watch.now().is_some()
         {
-            self.run_selected_target(ui.ctx());
+            let back = &hints::window::BACK_TO_GAME;
+            if labeled_button(ui, Icon::Play, back.name, Weight::Main).explained(back).clicked()
+            {
+                self.go_back_to_game();
+            }
+        }
+        else
+        {
+            let button = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, Icon::Play, text, Weight::Main)).inner;
+            if button.explained(hint.refused(why_not)).clicked()
+            {
+                self.run_selected_target(ui.ctx());
+            }
         }
         if self.executables.is_empty()
         {

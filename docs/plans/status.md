@@ -6171,3 +6171,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Ctrl+F leads to the search of the page that is open in the save editor, and no longer to a search behind it. Ctrl+S opens
   the last look at the changes, once there are some and all of them can be written.
+
+### 2026-12-29 — back to the game
+
+- "Back to the game" stands where "Play" is while the game runs, and brings its window to the front, minimized or not;
+  `Ctrl+G` too. Only a click or the key does it. The line about a minimized game opens the small window and is shorter.

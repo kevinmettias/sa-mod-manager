@@ -345,6 +345,8 @@ const GW_OWNER: u32 = 4;
 const WM_NULL: u32 = 0;
 /// Return at once for a window Windows already judges hung.
 const SMTO_ABORTIFHUNG: u32 = 0x0002;
+/// Show a minimized window as large as it was.
+const SW_RESTORE: i32 = 9;
 /// How long a window has to answer.
 const WINDOW_ANSWER_MS: u32 = 2000;
 
@@ -373,6 +375,10 @@ unsafe extern "system" {
     ) -> isize;
     #[link_name = "GetWindow"]
     fn related_window(window: WindowHandle, relation: u32) -> WindowHandle;
+    #[link_name = "ShowWindowAsync"]
+    fn show_window_async(window: WindowHandle, command: i32) -> Bool;
+    #[link_name = "SetForegroundWindow"]
+    fn set_foreground_window(window: WindowHandle) -> Bool;
 }
 
 #[link(name = "dbghelp")]
@@ -444,34 +450,66 @@ pub(super) fn program_windows_hung(pid: u32) -> Option<bool>
 struct MainWindows<'a>
 {
     programs: &'a [u32],
-    /// Of each main window, whether it is minimized.
-    minimized: Vec<bool>,
+    /// The uppermost one first.
+    found: Vec<MainWindow>,
+}
+
+struct MainWindow
+{
+    handle: WindowHandle,
+    is_minimized: bool,
 }
 
 unsafe extern "system" fn note_main_window(window: WindowHandle, data: isize) -> Bool
 {
-    // SAFETY: `data` is the address of the `MainWindows` that `main_windows_minimized` lends for this walk.
-    let found = unsafe { &mut *(data as *mut MainWindows<'_>) };
+    // SAFETY: `data` is the address of the `MainWindows` that `main_windows` lends for this walk.
+    let walk = unsafe { &mut *(data as *mut MainWindows<'_>) };
     let mut owner = 0u32;
     // SAFETY: `window` comes from EnumWindows and `owner` is storage we own.
     unsafe { window_program_id(window, &mut owner) };
     // SAFETY: plain window handle queries.
     let is_main = unsafe { is_window_visible(window) } != Bool(0) && unsafe { related_window(window, GW_OWNER) }.is_null();
-    if is_main && found.programs.contains(&owner)
+    if is_main && walk.programs.contains(&owner)
     {
         // SAFETY: as above.
-        found.minimized.push(unsafe { is_window_minimized(window) } != Bool(0));
+        walk.found.push(MainWindow { handle: window, is_minimized: unsafe { is_window_minimized(window) } != Bool(0) });
     }
     return Bool(1);
+}
+
+fn main_windows(programs: &[u32]) -> Vec<MainWindow>
+{
+    let mut walk = MainWindows { programs, found: Vec::new() };
+    // SAFETY: the callback only reads windows and writes to `walk`, which outlives it.
+    unsafe { enum_windows(note_main_window, &mut walk as *mut MainWindows<'_> as isize) };
+    return walk.found;
 }
 
 /// Of each main window that these programs show, whether it is minimized.
 pub(super) fn main_windows_minimized(programs: &[u32]) -> Vec<bool>
 {
-    let mut found = MainWindows { programs, minimized: Vec::new() };
-    // SAFETY: the callback only reads windows and writes to `found`, which outlives the walk.
-    unsafe { enum_windows(note_main_window, &mut found as *mut MainWindows<'_> as isize) };
-    return found.minimized;
+    return main_windows(programs).into_iter().map(|window| return window.is_minimized).collect();
+}
+
+/// Bring the main window of these programs before all others, a minimized one as large as it
+/// was. Says whether they have one. Windows allows it to the program in front, so while the
+/// user has just clicked in it.
+pub(super) fn bring_to_front(programs: &[u32]) -> bool
+{
+    let windows = main_windows(programs);
+    let Some(window) = windows.iter().find(|window| return window.is_minimized).or(windows.first()) else
+    {
+        return false;
+    };
+    if window.is_minimized
+    {
+        // SAFETY: asks the window's own program, and does not wait for it. A handle that is
+        // gone meanwhile is refused.
+        unsafe { show_window_async(window.handle, SW_RESTORE) };
+    }
+    // SAFETY: as above.
+    unsafe { set_foreground_window(window.handle) };
+    return true;
 }
 
 /// Write a memory dump of a running program: its threads, stacks, modules,

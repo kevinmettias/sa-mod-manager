@@ -8,7 +8,7 @@ use super::ManagerWindow;
 use super::lookout::Lookout;
 use super::telemetry::PlayedRun;
 use crate::workspace::save_editing::running_session::running_game;
-use crate::game_launch::{install_running_since, is_install_minimized};
+use crate::game_launch::{bring_install_to_front, install_running_since, is_install_minimized};
 use crate::prelude::unix_now;
 use crate::workspace::session_in_play;
 
@@ -135,6 +135,15 @@ impl ManagerWindow
         // The launcher of Steam is busy from Play on until the game's saves are kept.
         let is_launcher_busy = self.steam_launcher().is_some_and(super::SteamHandoff::is_launcher_busy);
         return self.game_child.is_some() || self.game_watch.now().is_some() || is_launcher_busy;
+    }
+
+    /// Give the screen back to the running game.
+    pub(crate) fn go_back_to_game(&mut self)
+    {
+        if !bring_install_to_front(&self.game_root())
+        {
+            self.status = "The game shows no window yet".to_string();
+        }
     }
 
     /// The run whose game is played at this moment: the last one, when nothing says that

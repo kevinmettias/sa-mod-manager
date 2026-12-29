@@ -52,7 +52,8 @@ impl ManagerWindow
 {
     /// Keyboard access: Ctrl/Cmd+K opens the search, Ctrl/Cmd and a digit, L, M, H and E open
     /// a page, Ctrl/Cmd+R reloads, Ctrl/Cmd+B turns the window into the small one beside
-    /// the game and back, and Escape dismisses the error banner. The confirm
+    /// the game and back, Ctrl/Cmd+G goes back to the running game, and Escape dismisses the
+    /// error banner. The confirm
     /// modal owns Escape/backdrop while it is open (see `confirm_modal`).
     pub(super) fn handle_shortcuts(&mut self, ctx: &egui::Context)
     {
@@ -99,6 +100,10 @@ impl ManagerWindow
         if ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::R))
         {
             self.refresh();
+        }
+        if self.game_watch.now().is_some() && ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::G))
+        {
+            self.go_back_to_game();
         }
         if ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::B))
         {

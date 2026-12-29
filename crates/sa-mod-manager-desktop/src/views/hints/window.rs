@@ -255,6 +255,12 @@ hints! {
         why: "You always play exactly the set that is shown here, and the game itself stays unchanged.",
         when: "Whenever you want to play. Look at Health first if you changed many mods.",
     }
+    BACK_TO_GAME = "Back to the game" {
+        what: "Brings the running game back to the screen, also when it was minimized. Nothing is started anew.",
+        why: "You need not look for it in the taskbar.",
+        when: "When you have seen on the map or the checklist what comes next.",
+        keys: "Ctrl+G",
+    }
     PLAY_STEAM = "Play through Steam" {
         what: "Makes the open profile the active one and lets Steam start the game with its mods.",
         why: "Your hours are counted, and achievements, the overlay and controller settings of Steam keep working.",

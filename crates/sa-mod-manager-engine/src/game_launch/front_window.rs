@@ -22,6 +22,16 @@ pub fn is_install_minimized(game_root: &Path) -> bool
     return are_all_minimized(&main_windows_of(game_root));
 }
 
+/// Bring the game of an install back to the front, also one that is minimized. Says whether
+/// it shows a window that can come.
+pub fn bring_install_to_front(game_root: &Path) -> bool
+{
+    #[cfg(windows)]
+    return super::winproc::bring_to_front(&super::running_install_programs(game_root));
+    #[cfg(not(windows))]
+    return !main_windows_of(game_root).is_empty();
+}
+
 /// A game that shows no window yet is only starting.
 fn are_all_minimized(windows: &[bool]) -> bool
 {
@@ -74,7 +84,7 @@ fn front_window() -> Option<Sides>
 #[cfg(test)]
 mod tests
 {
-    use super::{are_all_minimized, is_within};
+    use super::{are_all_minimized, bring_install_to_front, is_within};
 
     #[test]
     fn a_window_is_covered_when_no_side_of_it_shows()
@@ -91,5 +101,6 @@ mod tests
         assert!(are_all_minimized(&[true]) && are_all_minimized(&[true, true]));
         assert!(!are_all_minimized(&[true, false]), "one of its windows is still on the screen");
         assert!(!are_all_minimized(&[]), "it shows nothing yet");
+        assert!(!bring_install_to_front(std::path::Path::new("no such game")), "there is nothing to bring");
     }
 }
