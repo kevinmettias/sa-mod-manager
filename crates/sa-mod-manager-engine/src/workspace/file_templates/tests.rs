@@ -89,6 +89,12 @@ fn the_templates_for_texts_read_each_text_at_its_key()
     let other = [numbers(&[0xA84C_7F73]), vec![1, 0, 1, 0], numbers(&[1, 1, 20, 24]), 77_u32.to_be_bytes().to_vec(), wide].concat();
     finds("le_strings", &other, "text", "Grüße");
     finds("le_strings", &other, "checksum", "77");
+    // The second table has its name before its keys, and a letter has two bytes.
+    let text: Vec<u8> = "Schlüssel\0".encode_utf16().flat_map(|letter| return letter.to_le_bytes()).collect();
+    let empty = [&b"TKEY"[..], &numbers(&[0]), b"TDAT", &numbers(&[0])].concat();
+    let table = [letters("CAR", 8), b"TKEY".to_vec(), numbers(&[8, 0, 9]), b"TDAT".to_vec(), numbers(&[20]), text].concat();
+    let third = [&[4, 0, 16, 0][..], b"TABL", &numbers(&[24]), &letters("MAIN", 8), &numbers(&[36]), &letters("CAR", 8), &numbers(&[52]), &empty, &table].concat();
+    finds("gxt-iv", &third, "text", "Schlüssel");
 }
 
 #[test]
@@ -133,6 +139,22 @@ fn the_templates_for_archives_animations_and_textures_read_their_files()
     let list = [b"GEKV".to_vec(), numbers(&[10, 81, 1024]), vec![1, 0, 0, 0, 0, 0, 0, 0], texture, b"tree.tga\0".to_vec()].concat();
     finds("peg", &list, "packing", "DXT1 (400)");
     finds("peg", &list, "name", "tree.tga");
+
+    let texture = [vec![0; 8], vec![0, 1, 128, 0, 0x92, 1], vec![0; 58]].concat();
+    let list = [b"GEKV".to_vec(), numbers(&[13, 105, 1024]), vec![1, 0, 0, 0, 0, 0, 0, 0], texture, b"wall.tga\0".to_vec()].concat();
+    finds("cvbm", &list, "packing", "DXT5 (402)");
+    finds("cvbm", &list, "name", "wall.tga");
+
+    let long = |numbers: &[u64]| return numbers.iter().flat_map(|number| return number.to_le_bytes()).collect::<Vec<u8>>();
+    let mut archive = [numbers(&[0x5189_0ACE, 6]), vec![0; 0x144], numbers(&[1, 0, 0]), long(&[1, 0, 48, 9, 3, 0])].concat();
+    archive.resize(0x1000, 0);
+    archive.extend(long(&[0, 0, 0, 3, u64::MAX, 0]));
+    archive.resize(0x2000, 0);
+    archive.extend(b"map.xtbl\0");
+    finds("vpp-6", &archive, "name", "map.xtbl");
+
+    let resource = [b"RSC\x05".to_vec(), numbers(&[8, 0xCDD0_0030]), vec![0x78, 0xDA, 1, 2, 3]].concat();
+    finds("resource", &resource, "kind", "Textures (8)");
 
     let head = [b"DDS ".to_vec(), numbers(&[124, 0x1007, 4, 8, 16, 0, 1]), vec![0; 44], numbers(&[32, 4]), b"DXT5".to_vec(), vec![0; 40]].concat();
     assert_eq!(head.len(), 128);

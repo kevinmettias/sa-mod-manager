@@ -75,7 +75,8 @@ as much of the end as tells it from others. On the page, click a field and type 
 is then run again, as other fields may depend on it. `hex templates` lists the ones that are on this computer: your own, in
 `%APPDATA%\sa-mod-manager\templates`, those that packages bring along (programs of Windows and
 `.dds` textures; the `.img`, `.dff`, `.txd`, `.gxt`, `.col` and `.ifp` files of GTA San Andreas; the `.vpp_pc`, `.peg_pc`
-and `.le_strings` files of Saints Row 2), and those of the editors that are installed. The other way round,
+and `.le_strings` files of Saints Row 2; the `.gxt` files and packed resources such as `.wtd` of GTA IV; the `.vpp_pc`,
+`.str2_pc` and `.cvbm_pc` files of Saints Row The Third Remastered), and those of the editors that are installed. The other way round,
 `hex template <save> --export hexpat` or `bt` writes what the package knows about a save as a template.
 
 **Scripts.** `hex script`, and the side **Script** on the Bytes page, run the scripts of 010 Editor (`.1sc`). A script

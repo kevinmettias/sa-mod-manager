@@ -11,8 +11,8 @@ use crate::workspace::file_templates::{KnownTemplate, find_template, fitting_tem
 use super::{BytesPanelState, OpenBytes};
 use super::super::own_thread::Job;
 
-/// More fields than this are of no use in a list, and take the room of a large file.
-pub(super) const MOST_FIELDS: usize = 100_000;
+/// The texts of a large game have a quarter of a million fields. More than this take the room of a large file.
+pub(super) const MOST_FIELDS: usize = 300_000;
 pub(super) const MOST_STEPS: u64 = 40_000_000;
 /// The content is copied for the thread up to this size. Of a larger file it reads what is on the disk.
 const MOST_COPIED: u64 = 128 * 1024 * 1024;

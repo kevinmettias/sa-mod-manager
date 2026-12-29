@@ -17,7 +17,7 @@ struct PixelKind {
 };
 
 struct NewerFacts {
-    u32 format [[comment("DXGI: 71 to 73 BC1, 74 to 76 BC2, 77 to 79 BC3, 80 and 81 BC4, 83 and 84 BC5, 98 and 99 BC7")]];
+    u32 format [[comment("DXGI: 71 to 73 BC1, 74 to 76 BC2, 77 to 79 BC3, 80 and 81 BC4, 83 and 84 BC5, 95 and 96 BC6, 98 and 99 BC7")]];
     u32 dimensions [[comment("3 is a flat picture")]];
     u32 flags [[comment("4 when it is a cube")]];
     u32 count;
