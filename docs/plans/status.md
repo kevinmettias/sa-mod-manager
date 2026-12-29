@@ -5455,3 +5455,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   from the table in the mission scripts; how, stands in `docs/formats/gta-iv-save.md`, "What a mission pays".
 - The nine assassinations and the three triathlons name theirs as well.
 - Amounts are written with the sign of the money, as in the other packages.
+
+### 2026-12-28 — the snapshots, horseshoes and oysters say what they pay
+
+- Each brings $100, and the last of a kind $100,000 more, which the checklist of San Andreas did not say. A horseshoe
+  also adds to the luck. It is from the reversed source of the game, and was not checked in play.

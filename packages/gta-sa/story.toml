@@ -1311,24 +1311,26 @@ note = "That mission wipes the few tags it uses."
 items = ["snapshots/*"]
 after = ["missions_los_santos/the-green-sabre"]
 needs = ["The camera from the Johnson House"]
+reward = "$100"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
 items = ["collection_awards/all-snapshots"]
 after = ["missions_los_santos/the-green-sabre"]
 needs = ["The camera from the Johnson House"]
-reward = "A sniper rifle, a Micro SMG, a shotgun and grenades in the Doherty garage for all 50"
+reward = "$100,000 for all 50. A sniper rifle, a Micro SMG, a shotgun and grenades in the Doherty garage"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
 items = ["horseshoes/*"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
+reward = "$100 and more luck"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 [[available]]
 items = ["collection_awards/all-horseshoes"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
-reward = "An M4, an MP5, a combat shotgun and satchel charges at the Four Dragons for all 50"
+reward = "$100,000 for all 50. An M4, an MP5, a combat shotgun and satchel charges at the Four Dragons"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 [[available]]
@@ -1339,6 +1341,7 @@ items = [
     "oysters/oyster-29", "oysters/oyster-30", "oysters/oyster-39", "oysters/oyster-40", "oysters/oyster-41",
     "oysters/oyster-42", "oysters/oyster-45", "oysters/oyster-46", "oysters/oyster-47", "oysters/oyster-49",
 ]
+reward = "$100"
 
 [[available]]
 items = [
@@ -1347,6 +1350,7 @@ items = [
     "oysters/oyster-34", "oysters/oyster-35",
 ]
 after = ["missions_los_santos/the-green-sabre"]
+reward = "$100"
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 
 [[available]]
@@ -1356,12 +1360,13 @@ items = [
     "oysters/oyster-43", "oysters/oyster-44", "oysters/oyster-48",
 ]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
+reward = "$100"
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 
 [[available]]
 items = ["collection_awards/all-oysters"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
-reward = "Full lung capacity, and every girlfriend you lost comes back, except Denise and Millie"
+reward = "$100,000 for all 50. Full lung capacity, and every girlfriend you lost comes back, except Denise and Millie"
 
 [[available]]
 items = [

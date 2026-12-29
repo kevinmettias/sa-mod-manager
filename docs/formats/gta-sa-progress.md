@@ -462,7 +462,7 @@ that is named here.
 ## What each item brings
 
 The `reward` of [`story.toml`](../../packages/gta-sa/story.toml) is **script** throughout, but for the pay of the
-stunt jumps, which is **reversed**. A later save of the game in save 1 shows four of them (**measured**): with 8-Track
+stunt jumps and the collectibles, which is **reversed**. A later save of the game in save 1 shows four of them (**measured**): with 8-Track
 the Monster and the Hotring Racer are on, and no other car generator has changed; with the jobs CJ is fireproof, never
 tires, and is paid by prostitutes. The sums of money were not checked.
 
@@ -476,7 +476,7 @@ tires, and is paid by prostitutes. The sums of money were not checked.
 | Races | each first win of the 25 races on the streets and in the air adds one to `[2330]` and pays $10,000; the one that brings it to 25 pays $1,000,000. High Stakes, Low-Rider pays $1,000, Wu Zi Mu $5,000 and Farewell, My Love nothing, but they count |
 | Schools | the driving school compares the best score of each test with 70, 85 and 100, and so does the pilot school; the other two keep a flag for each medal |
 | Export lists | the price of the car and, with the 10th, 20th and 30th, $50,000, $100,000 and $200,000 more. The ten models of each list are set where the board is filled |
-| Collections | four weapons each, made with `CREATE_PICKUP_WITH_AMMO`; the tags also change the weapons of the gang |
+| Collections | four weapons each for tags, snapshots and horseshoes, made with `CREATE_PICKUP_WITH_AMMO`; the tags also change the weapons of the gang. The program pays $100 for each snapshot, horseshoe and oyster and $100,000 more for the last of a kind, and a horseshoe adds 20 of 1,000 to the luck (`Pickups.cpp`, reversed) |
 | Girlfriends | the car at 50%, the gift at 100%. Barbara switches the penalties of an arrest off and Katie those of a death, for as long as they are with CJ |
 | Stunt jumps | $500 each, as the script registers them; the program pays $10,000 for the last (`StuntJumpManager.cpp`) |
 
@@ -611,7 +611,7 @@ categories that count.
 | Items | What is written | Not written |
 |---|---|---|
 | Gang tags | the paint, 255 or 0. The game counts them again itself | |
-| Snapshots, horseshoes, oysters | `type` 0 and `flags` 9, as the game leaves a pickup that was taken; the statistic. To put one back, `type` 20 or 3 and `flags` 0, only while the slot still has the handle's number | $100 for each, and the luck of a horseshoe |
+| Snapshots, horseshoes, oysters | `type` 0 and `flags` 9, as the game leaves a pickup that was taken; the statistic. To put one back, `type` 20 or 3 and `flags` 0, only while the slot still has the handle's number | $100 for each, $100,000 for the last of a kind, and the luck of a horseshoe |
 | Unique stunt jumps | `completed`; stat 145 | `found` and stat 144: the game sets both when the jump is next tried |
 | Races | the flag, and `[2330]`, the number of street races won. When it reaches 25, the next win gives the prize for all of them. 8-Track and Dirt Track have no part in that count and switch on car generators 42, 43 and 44 | the prize money |
 | Schools | the flag; the driving school switches on car generators 150 and 151 | driving and cycling skill |
