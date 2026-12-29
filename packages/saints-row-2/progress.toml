@@ -1250,7 +1250,7 @@ item = [
     { id = "bharc3", name = "Brotherhood Personality", state = { field = "rewards.given[103]" } },
     { id = "ep04-heli", name = "Attack Helicopter", state = { field = "rewards.given[104]" } },
     { id = "ro07-heli", name = "Medical Helicopter, or Carlos with Gentlemen of the Row", state = { field = "rewards.given[105]" } },
-    { id = "ss03-heli", name = "News Helicopter, or Legal Lee with Gentlemen of the Row", state = { field = "rewards.given[106]" } },
+    { id = "ss03-heli", name = "News Helicopter, or Mr. Wong with Gentlemen of the Row", state = { field = "rewards.given[106]" } },
     { id = "bh10-minigun", name = "Mini-gun", state = { field = "rewards.given[107]" } },
     { id = "ep02-pimpcane", name = "Pimpcane", state = { field = "rewards.given[108]" } },
     { id = "demo-derby-whole2", name = "Demo Derby Vehicles", state = { field = "rewards.given[109]" } },

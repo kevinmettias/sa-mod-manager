@@ -693,7 +693,8 @@ The `reward` texts in `story.toml` are those of the stock game, with what Gentle
 |---|---|
 | Missions | `Unlockables` in the mission table, with the wiki for what each unlock is |
 | Activities, levels 3 and 6 | the wiki's list. The level and the reward agree with the unlock names: the randomizer pairs rewards with a CRC-32, and those are the hashes of `Crowd_1_half`, `Crowd_1_whole` and so on |
-| Strongholds, territories | the territory from the mission table; more homies at 12 and 23 territories from the wiki |
+| Strongholds, territories | the territory from the mission table; bodyguards, ninjas, the three sets of gang cars and more homies at 10, 35, 15, 45, 65, 25 and 50% of the 45 territories, from `Hood_Awards` in `gameplay_constants.xtbl` |
+| CDs | a reward for every ten of the 50, from the thresholds in `items_3d.xtbl`; the texts of the game say 50 for the last |
 | Races, chop shops, hitman lists, stunt jumps, diversions | the wiki, and a public guide to the rewards of Gentlemen of the Row, which leaves these as they are |
 
 `_half` is the reward of level 3 and `_whole` that of level 6. The number in the name

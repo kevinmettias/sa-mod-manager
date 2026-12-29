@@ -2243,18 +2243,23 @@ note = "Base jumping."
 
 [[available]]
 items = ["rewards/diversion-cd1"]
+after = [{ of = ["cds/*"], done = 10 }]
 
 [[available]]
 items = ["rewards/diversion-cd2"]
+after = [{ of = ["cds/*"], done = 20 }]
 
 [[available]]
 items = ["rewards/diversion-cd3"]
+after = [{ of = ["cds/*"], done = 30 }]
 
 [[available]]
 items = ["rewards/diversion-cd4"]
+after = [{ of = ["cds/*"], done = 40 }]
 
 [[available]]
 items = ["rewards/diversion-cd5"]
+after = [{ of = ["cds/*"], done = 50 }]
 
 [[available]]
 items = ["rewards/diversion-chopshop"]
@@ -2534,11 +2539,11 @@ after = ["missions/tss04"]
 
 [[available]]
 items = ["rewards/homieslot2"]
-note = "12 territories."
+after = [{ of = ["territories/*"], done = 12 }]
 
 [[available]]
 items = ["rewards/homieslot3"]
-note = "23 territories."
+after = [{ of = ["territories/*"], done = 23 }]
 
 [[available]]
 items = ["rewards/rnarc1"]
@@ -2614,12 +2619,15 @@ after = ["optional_activities/zombie"]
 
 [[available]]
 items = ["rewards/territory1"]
+after = [{ of = ["territories/*"], done = 7 }]
 
 [[available]]
 items = ["rewards/territory2"]
+after = [{ of = ["territories/*"], done = 21 }]
 
 [[available]]
 items = ["rewards/territory3"]
+after = [{ of = ["territories/*"], done = 30 }]
 
 [[available]]
 items = ["rewards/ssarc3"]
@@ -2640,10 +2648,12 @@ after = ["missions/ep04"]
 [[available]]
 items = ["rewards/ro07-heli"]
 after = ["missions/rn07"]
+note = "With Gentlemen of the Row, Carlos comes with \"Corporate Meltdown\"."
 
 [[available]]
 items = ["rewards/ss03-heli"]
 after = ["missions/ss03"]
+note = "With Gentlemen of the Row, Mr. Wong comes with \"One Man's Junk...\"."
 
 [[available]]
 items = ["rewards/bh10-minigun"]
@@ -2691,12 +2701,16 @@ after = ["activities/torch_ap-6", "activities/torch_dt-6"]
 
 [[available]]
 items = ["rewards/gang-bodyguards"]
+after = [{ of = ["territories/*"], done = 5 }]
 
 [[available]]
 items = ["rewards/gang-ninja"]
+after = [{ of = ["territories/*"], done = 16 }]
 
 [[available]]
 items = ["rewards/zombiecarlos"]
+after = ["missions/bh04"]
+note = "Call 555-5966 afterwards."
 
 [[available]]
 items = [

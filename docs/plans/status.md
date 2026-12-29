@@ -5597,3 +5597,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   piece of clothing. The search on the map finds shops by what they sell: "savanna" finds Loco Low Co.
 - `[[places]]` has `listed_under` and `named` for it (package contract 1.7). Doors and lists of goods come from the
   installed game; the proof is in `docs/formats/gta-sa-progress.md`.
+
+### 2026-12-28 — the last rewards of Saints Row 2 say what unlocks them
+
+- Every ten CDs give one, and 5, 7, 12, 16, 21, 23 and 30 of the 45 territories, from `items_3d.xtbl` and `Hood_Awards`
+  in `gameplay_constants.xtbl`. Zombie Carlos comes after "Red Asphalt". They no longer stand under "Can be done now".
+- The news helicopter is Mr. Wong with Gentlemen of the Row, not Legal Lee.
