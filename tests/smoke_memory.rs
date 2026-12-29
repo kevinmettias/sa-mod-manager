@@ -216,6 +216,77 @@ fn the_people_of_the_game_are_a_table_and_change_together()
     assert!(refusal(&game.root, &["memory", "rows", "10", "--every", "8"]).contains("nothing at 10"));
 }
 
+fn copy_folder(from: &Path, to: &Path)
+{
+    fs::create_dir_all(to).expect("a folder");
+    for entry in fs::read_dir(from).expect("its files").map_while(Result::ok)
+    {
+        let into = to.join(entry.file_name());
+        if entry.path().is_dir()
+        {
+            copy_folder(&entry.path(), &into);
+        }
+        else
+        {
+            fs::copy(entry.path(), into).expect("a copy");
+        }
+    }
+}
+
+#[test]
+fn the_people_that_a_package_knows_are_listed_and_changed_by_what_they_are()
+{
+    let mut game = Game::begin("memory-people");
+    let packages = game.root.join("packages");
+    copy_folder(&Path::new(env!("CARGO_MANIFEST_DIR")).join("packages"), &packages);
+    // Every program begins with the same letters, and this game has one version.
+    let layout = format!(r#"
+[[version]]
+name = "made up"
+base = 0x400000
+known_by = {{ at = [0x400000], is = 0x00905A4D }}
+
+[[version.list]]
+id = "people"
+name = "People"
+at = "{}"
+count = 20
+length = 24
+
+[[version.list.column]]
+id = "health"
+name = "Health"
+at = [0x4]
+type = "f32"
+max = 1000
+
+[[version.list.column]]
+id = "who"
+name = "Who"
+at = [0x10]
+type = "i32"
+only_shown = true
+choices = [{{ value = "1", name = "Ballas" }}, {{ value = "2", name = "Grove Street" }}]
+"#, game.people);
+    fs::write(packages.join("gta-sa").join("memory.toml"), layout).expect("the package");
+    let packages = packages.display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str())];
+    let root = game.root.clone();
+    let told = |args: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, &of_game(&root, args), &env).stdout).into_owned();
+    let refused = |args: &[&str]| return String::from_utf8_lossy(&run_failing_with_env(&root, &of_game(&root, args), &env).stderr).into_owned();
+    assert!(told(&["memory", "rows"]).contains("People: Health, Who"));
+    let people: serde_json::Value = serde_json::from_str(&told(&["memory", "rows", "people", "--search", "grove", "--json"])).expect("a JSON document");
+    assert_eq!((&people["count"], people["rows"].as_array().map(Vec::len), &people["rows"][1]["row"], &people["rows"][1]["values"][1]["choice"]), (&20.into(), Some(5), &6.into(), &"Grove Street".into()), "{people}");
+    // Those of one gang, and nobody else.
+    assert!(told(&["memory", "rows", "people", "--search", "grove", "--set", "health=500"]).contains("Health = 500: 5 of People"));
+    assert_eq!((game.tell("health of 1"), game.tell("health of 2"), game.tell("health of 5")), (500, 98, 500));
+    assert!(told(&["memory", "undo"]).contains("Health = 500 for 5 of People"));
+    assert_eq!((game.tell("health of 1"), game.tell("health of 5")), (99, 95));
+    assert!(refused(&["memory", "rows", "people", "--set", "health=5000"]).contains("to 1000"));
+    assert!(refused(&["memory", "rows", "people", "--set", "who=2"]).contains("only shown"));
+    assert!(refused(&["memory", "rows", "people", "--set", "money=2"]).contains("there are health, who"));
+}
+
 #[test]
 fn a_value_is_found_by_searching_twice_and_kept_in_the_table()
 {

@@ -50,11 +50,7 @@ pub(super) fn tell(given: &Given, source: &dyn ByteSource, list: &Records, other
         let start = list.from.saturating_add(row.saturating_mul(u64::try_from(list.length).unwrap_or(0)));
         table.push(std::iter::once(format!("{start:08X}")).chain(shown.iter().map(|column| return cut(list.cell(source, row, column)))).collect());
     }
-    let widths: Vec<usize> = (0..=shown.len()).map(|column| return table.iter().filter_map(|row| return row.get(column)).map(|cell| return cell.chars().count()).max().unwrap_or(0)).collect();
-    for row in &table
-    {
-        println!("{}", row.iter().zip(&widths).map(|(cell, width)| return format!("{cell:<width$}")).collect::<Vec<_>>().join("  ").trim_end());
-    }
+    print_table(&table);
     let others: Vec<String> = others.iter().filter(|length| return **length != list.length).map(|length| return length.to_string()).collect();
     if !others.is_empty()
     {
@@ -70,6 +66,17 @@ pub(super) fn tell(given: &Given, source: &dyn ByteSource, list: &Records, other
         println!("{rows} of {} shown; --limit shows more", list.count);
     }
     return Ok(());
+}
+
+/// Print rows of cells, with each column as wide as its widest cell.
+pub(super) fn print_table(table: &[Vec<String>])
+{
+    let columns = table.iter().map(Vec::len).max().unwrap_or(0);
+    let widths: Vec<usize> = (0..columns).map(|column| return table.iter().filter_map(|row| return row.get(column)).map(|cell| return cell.chars().count()).max().unwrap_or(0)).collect();
+    for row in table
+    {
+        println!("{}", row.iter().zip(&widths).map(|(cell, width)| return format!("{cell:<width$}")).collect::<Vec<_>>().join("  ").trim_end());
+    }
 }
 
 fn title(list: &Records, column: &Column) -> String
@@ -109,7 +116,7 @@ pub(super) fn asked_changes(given: &Given, source: &dyn ByteSource, list: &Recor
 }
 
 /// `3`, or `2..5` for all from the second to the fifth.
-fn rows_named(text: &str) -> Result<std::ops::RangeInclusive<u64>, String>
+pub(super) fn rows_named(text: &str) -> Result<std::ops::RangeInclusive<u64>, String>
 {
     let (from, to) = text.split_once("..").unwrap_or((text, text));
     let number = |text: &str| return text.trim().parse::<u64>().ok().filter(|number| return *number > 0);

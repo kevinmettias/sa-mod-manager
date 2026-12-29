@@ -15,6 +15,7 @@ use crate::live_memory::listed::copy_from;
 use crate::live_memory::space::Space;
 use crate::live_memory::system::{keys, pause};
 use crate::live_memory::table::{Entry, Hold, Holding, Reading};
+use crate::live_memory::things::{Thing, Things};
 use crate::prelude::AppError;
 use crate::workspace::game_memory::kept::{OwnTable, keep_own_table, own_table};
 use crate::workspace::game_memory::remembered::{key_id, meant_entries, of_key_id};
@@ -77,6 +78,20 @@ pub(crate) struct ShownMemory
     pub(crate) copied: Option<Arc<Copied>>,
     /// The change that can be taken back next.
     pub(crate) last_change: Option<String>,
+    /// The lists that the packages know for this version of the game.
+    pub(crate) lists: Arc<Vec<Things>>,
+    /// What is in the one that is looked at.
+    pub(crate) things: Option<Arc<SeenThings>>,
+}
+
+/// What a list of the game had in it at one moment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SeenThings
+{
+    /// The id of the list.
+    pub(crate) list: String,
+    /// There are none at the moment, and why.
+    pub(crate) things: Result<Vec<Thing>, String>,
 }
 
 /// Values that were remembered together.
@@ -119,6 +134,10 @@ pub(crate) enum KeeperAsk
     WriteBytes { run: Run, what: String, changes: Vec<Change> },
     /// Take the last change back.
     TakeBack,
+    /// Look into this list again and again, or into none any more.
+    Watch(Option<String>),
+    /// Let a column of these things say this. Each is named by its place in the list and in the memory.
+    WriteThings { list: String, column: String, places: Vec<(u64, u64)>, text: String },
 }
 
 struct Shared
@@ -158,6 +177,8 @@ impl Keeper
             looked: None,
             copied: None,
             last_change: None,
+            lists: Arc::default(),
+            watched_list: None,
             hotkeys: hotkeys_of(root),
             keys_down: KeysDown::default(),
             stands_still: false,
@@ -212,6 +233,9 @@ struct Work
     copied: Option<(u64, u64)>,
     /// The change that can be taken back next, as it was when something was last asked for or done with a key.
     last_change: Option<String>,
+    lists: Arc<Vec<Things>>,
+    /// The id of the list that is looked into.
+    watched_list: Option<String>,
     /// Which entry each key switches.
     hotkeys: Vec<(Hotkey, String)>,
     keys_down: KeysDown,
@@ -323,6 +347,7 @@ impl Work
                 let version = memory.version.clone();
                 self.stands_still = pause::is_paused(&memory.program);
                 self.last_change = memory.last_change();
+                self.lists = Arc::new(memory.lists.clone());
                 self.memory = Some(memory);
                 Connection::Open { version, only_looking: self.only_looking.clone() }
             }
@@ -420,6 +445,10 @@ impl Work
         let own = self.memory.as_ref().map_or_else(|| return own_table(&self.root).unwrap_or_default(), |memory| return memory.own.clone());
         let remembered = shown_remembered(&own, &names);
         let speed = self.memory.as_ref().map(GameMemory::speed);
+        let things = self.memory.as_ref().zip(self.watched_list.as_ref()).and_then(|(memory, id)| {
+            let list = memory.lists.iter().find(|things| return things.id == *id)?;
+            return Some(SeenThings { list: id.clone(), things: list.look(&memory.program) });
+        });
         let copied = self.memory.as_ref().zip(self.copied).and_then(|(memory, (at, length))| return copy_from(&memory.program, at, length));
         // All at once: a game that runs without values would be told to have none.
         let mut shown = locked(&self.shared.shown);
@@ -431,6 +460,8 @@ impl Work
         shown.looked_at = looked_at;
         shown.copied = copied.map(Arc::new);
         shown.last_change.clone_from(&self.last_change);
+        shown.lists = Arc::clone(&self.lists);
+        shown.things = things.map(Arc::new);
         drop(shown);
         self.context.request_repaint();
     }
@@ -547,6 +578,18 @@ impl Work
                 memory.change(&what, |program| return write(program).map_err(AppError::Usage))?;
             }
             KeeperAsk::TakeBack => return self.take_back(),
+            KeeperAsk::Watch(list) => self.watched_list = list,
+            KeeperAsk::WriteThings { list, column, places, text } => {
+                let memory = self.changing()?;
+                let things = memory.lists.iter().find(|things| return things.id == list);
+                let column = things.and_then(|things| return things.column(&column));
+                if let Some((things, column)) = things.zip(column)
+                {
+                    let whom = if places.len() == 1 { format!("one of {}", things.name) } else { format!("{} of {}", places.len(), things.name) };
+                    // Whoever has gone since is left alone, also when the game was started anew.
+                    memory.change(&format!("{} = {text} for {whom}", column.name), |program| return things.write(program, column, &places, &text).map_err(AppError::Usage))?;
+                }
+            }
         }
         return Ok(());
     }

@@ -405,3 +405,133 @@ type = "u8"
 min = 0
 max = 1
 choices = [{ value = "0", name = "off" }, { value = "1", name = "on" }]
+
+# --- What there is many of ----------------------------------------------------
+#
+# The pools of the game, as its own code goes through them (0x4205B2 of 1.0 US): the address at a pool is that of its
+# first place, 4 behind it stands the address of one byte for each place, whose highest bit is set while the place is
+# free, and 8 behind it how many places there are. Offsets: https://gtamods.com/wiki/Memory_Addresses_(SA).
+
+[[version.list]]
+id = "people"
+name = "People"
+note = "Everybody who is near enough to be there, you among them."
+at = [0xB74490, 0x0, 0x0]
+count = [0xB74490, 0x8]
+length = 0x7C4
+used = { at = [0xB74490, 0x4, 0x0], mask = 0x80, is = 0 }
+
+[[version.list.column]]
+id = "who"
+name = "Who"
+at = [0x598]
+type = "i32"
+only_shown = true
+choices = [
+    { value = "0", name = "You" }, { value = "1", name = "Second player" }, { value = "4", name = "Man" }, { value = "5", name = "Woman" },
+    { value = "6", name = "Police" }, { value = "7", name = "Ballas" }, { value = "8", name = "Grove Street" }, { value = "9", name = "Vagos" },
+    { value = "10", name = "San Fierro Rifa" }, { value = "11", name = "Da Nang Boys" }, { value = "12", name = "Mafia" },
+    { value = "13", name = "Triads" }, { value = "14", name = "Aztecas" }, { value = "15", name = "Gang 9" }, { value = "16", name = "Gang 10" },
+    { value = "17", name = "Dealer" }, { value = "18", name = "Medic" }, { value = "19", name = "Firefighter" }, { value = "20", name = "Criminal" },
+    { value = "21", name = "Homeless" }, { value = "22", name = "Prostitute" }, { value = "23", name = "Special" },
+    { value = "24", name = "Mission 1" }, { value = "25", name = "Mission 2" }, { value = "26", name = "Mission 3" }, { value = "27", name = "Mission 4" },
+    { value = "28", name = "Mission 5" }, { value = "29", name = "Mission 6" }, { value = "30", name = "Mission 7" }, { value = "31", name = "Mission 8" },
+]
+
+[[version.list.column]]
+id = "health"
+name = "Health"
+at = [0x540]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.list.column]]
+id = "armour"
+name = "Armour"
+at = [0x548]
+type = "f32"
+min = 0
+max = 1000
+
+[[version.list.column]]
+id = "east"
+name = "East"
+at = [0x14, 0x30]
+type = "f32"
+
+[[version.list.column]]
+id = "north"
+name = "North"
+at = [0x14, 0x34]
+type = "f32"
+
+[[version.list.column]]
+id = "height"
+name = "Height"
+at = [0x14, 0x38]
+type = "f32"
+
+[[version.list]]
+id = "vehicles"
+name = "Vehicles"
+note = "Everything that drives, flies or swims and is near enough to be there."
+at = [0xB74494, 0x0, 0x0]
+count = [0xB74494, 0x8]
+length = 0xA18
+used = { at = [0xB74494, 0x4, 0x0], mask = 0x80, is = 0 }
+
+[[version.list.column]]
+id = "model"
+name = "Vehicle"
+at = [0x22]
+type = "u16"
+names = "hangar-vehicles"
+only_shown = true
+
+[[version.list.column]]
+id = "condition"
+name = "Condition"
+note = "1000 is as new, and below 250 it burns."
+at = [0x4C0]
+type = "f32"
+min = 0
+max = 10000
+
+[[version.list.column]]
+id = "doors"
+name = "Doors"
+at = [0x4F8]
+type = "i32"
+choices = [{ value = "1", name = "Open" }, { value = "2", name = "Locked" }, { value = "3", name = "Locked for you" }, { value = "4", name = "Locked with you inside" }]
+
+[[version.list.column]]
+id = "colour"
+name = "First colour"
+note = "The number of a colour in data/carcols.dat."
+at = [0x434]
+type = "u8"
+
+[[version.list.column]]
+id = "second-colour"
+name = "Second colour"
+at = [0x435]
+type = "u8"
+
+[[version.list.column]]
+id = "east"
+name = "East"
+at = [0x14, 0x30]
+type = "f32"
+
+[[version.list.column]]
+id = "north"
+name = "North"
+at = [0x14, 0x34]
+type = "f32"
+
+[[version.list.column]]
+id = "height"
+name = "Height"
+at = [0x14, 0x38]
+type = "f32"

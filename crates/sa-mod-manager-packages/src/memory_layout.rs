@@ -11,9 +11,12 @@ use sa_mod_manager_live_memory::place::{MAIN, Names, Place};
 use sa_mod_manager_live_memory::script;
 use sa_mod_manager_live_memory::space::Space;
 use sa_mod_manager_live_memory::table::{Choice, Entry, Table};
+use sa_mod_manager_live_memory::things::{Count, IT, Things, Used};
 
 /// The file of a package that says this.
 const MEMORY_FILE: &str = "memory.toml";
+/// The one that has the names of vehicles and other values.
+const NAMES_FILE: &str = "save-editor.toml";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,6 +52,8 @@ struct VersionSchema
     value: Vec<ValueSchema>,
     #[serde(default)]
     script: Vec<ScriptSchema>,
+    #[serde(default)]
+    list: Vec<ListSchema>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -103,6 +108,54 @@ struct ScriptSchema
     text: String,
 }
 
+/// Things of one kind that the game has many of, such as its people.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListSchema
+{
+    id: String,
+    name: String,
+    note: Option<String>,
+    /// Where the first begins.
+    at: PlaceSchema,
+    count: CountSchema,
+    /// How many bytes each has.
+    length: u64,
+    used: Option<UsedSchema>,
+    column: Vec<ColumnSchema>,
+}
+
+/// What is kept of each thing. Its `at` counts from the thing.
+#[derive(Debug, Deserialize)]
+struct ColumnSchema
+{
+    #[serde(flatten)]
+    value: ValueSchema,
+    /// The id of `[[names]]` in the `save-editor.toml` of the package, in place of `choices`.
+    names: Option<String>,
+    #[serde(default)]
+    only_shown: bool,
+}
+
+/// `140`, or the place where the number stands.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum CountSchema
+{
+    Always(u64),
+    At(PlaceSchema),
+}
+
+/// A byte for each place of the list, which says whether something is in it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UsedSchema
+{
+    at: PlaceSchema,
+    mask: u8,
+    is: u8,
+}
+
 /// One version of a game's program.
 #[derive(Clone, Debug)]
 pub struct KnownProgram
@@ -111,6 +164,8 @@ pub struct KnownProgram
     known_at: Place,
     known_is: u32,
     pub table: Table,
+    /// Its people, its vehicles and whatever else it has many of.
+    pub lists: Vec<Things>,
 }
 
 /// What the packages of a game say about its memory.
@@ -131,37 +186,86 @@ impl PlaceSchema
             Self::Text(text) => return Place::parse(text).map(|_| return text.clone()),
             Self::Steps(steps) => steps,
         };
-        let (first, then) = steps.split_first().ok_or("an address is empty")?;
+        let first = steps.first().ok_or("an address is empty")?;
         let offset = first.checked_sub(base).ok_or_else(|| return format!("the address {first:#x} lies before the `base`"))?;
-        let start = format!("{MAIN}+0x{offset:X}");
-        return Ok(then.iter().fold(start, |way, step| return format!("[{way}]+0x{step:X}")));
+        return Ok(way(format!("{MAIN}+0x{offset:X}"), steps));
+    }
+
+    /// The same for a place that is counted from a thing of a list.
+    fn text_in_thing(&self) -> Result<String, String>
+    {
+        return match self
+        {
+            Self::Text(text) => Place::parse(text).map(|_| return text.clone()),
+            Self::Steps(steps) => Ok(way(format!("{IT}+0x{:X}", steps.first().ok_or("a place is empty")?), steps)),
+        };
+    }
+}
+
+/// The pointers after the first step.
+fn way(start: String, steps: &[u64]) -> String
+{
+    return steps.iter().skip(1).fold(start, |way, step| return format!("[{way}]+0x{step:X}"));
+}
+
+impl ValueSchema
+{
+    fn entry(self, at: String) -> Entry
+    {
+        return Entry {
+            id: self.id,
+            name: self.name,
+            group: self.group,
+            note: self.note,
+            at: Some(at),
+            kind: Some(self.kind),
+            length: self.length,
+            bits: self.bits,
+            min: self.min,
+            max: self.max,
+            hex: self.hex,
+            choices: self.choices,
+            script: None,
+        };
+    }
+}
+
+impl ListSchema
+{
+    fn things(self, base: u64, names_of: NamesOf<'_>) -> Result<Things, String>
+    {
+        let count = match self.count
+        {
+            CountSchema::Always(count) => Count::Always(count),
+            CountSchema::At(at) => Count::At(at.text(base)?),
+        };
+        let used = self.used.map(|used| return Ok::<Used, String>(Used { at: used.at.text(base)?, mask: used.mask, is: used.is })).transpose()?;
+        let only_shown = self.column.iter().filter(|column| return column.only_shown).map(|column| return column.value.id.clone()).collect();
+        let columns: Result<Vec<Entry>, String> = self.column.into_iter().map(|column| {
+            let at = column.value.at.text_in_thing()?;
+            let mut entry = column.value.entry(at);
+            if let Some(names) = &column.names
+            {
+                entry.choices = names_of(names).ok_or_else(|| return format!("{NAMES_FILE} has no names `{names}`"))?;
+            }
+            return Ok(entry);
+        }).collect();
+        let things = Things { id: self.id, name: self.name, note: self.note, first: self.at.text(base)?, count, length: self.length, used, columns: columns?, only_shown };
+        things.check()?;
+        return Ok(things);
     }
 }
 
 impl KnownProgram
 {
-    fn parse(schema: VersionSchema) -> Result<Self, String>
+    fn parse(schema: VersionSchema, names_of: NamesOf<'_>) -> Result<Self, String>
     {
         let base = schema.base;
         let mut entries = Vec::new();
         for value in schema.value
         {
             let at = value.at.text(base).map_err(|why| return format!("`{}`: {why}", value.id))?;
-            entries.push(Entry {
-                id: value.id,
-                name: value.name,
-                group: value.group,
-                note: value.note,
-                at: Some(at),
-                kind: Some(value.kind),
-                length: value.length,
-                bits: value.bits,
-                min: value.min,
-                max: value.max,
-                hex: value.hex,
-                choices: value.choices,
-                script: None,
-            });
+            entries.push(value.entry(at));
         }
         for written in schema.script
         {
@@ -184,8 +288,12 @@ impl KnownProgram
                 return Err(format!("`{}` is there twice", entry.id));
             }
         }
+        let lists: Result<Vec<Things>, String> = schema.list.into_iter().map(|list| {
+            let id = list.id.clone();
+            return list.things(base, names_of).map_err(|why| return format!("list `{id}`: {why}"));
+        }).collect();
         let known_at = schema.known_by.at.text(base).and_then(|text| return Place::parse(&text))?;
-        return Ok(Self { name: schema.name, known_at, known_is: schema.known_by.is, table: Table { entries } });
+        return Ok(Self { name: schema.name, known_at, known_is: schema.known_by.is, table: Table { entries }, lists: lists? });
     }
 
     /// Whether the program that runs there is this version.
@@ -208,11 +316,41 @@ impl MemoryLayout
     }
 }
 
-/// Read a `memory.toml`.
+/// The names that a package has for the values of a kind, by their id.
+type NamesOf<'n> = &'n dyn Fn(&str) -> Option<Vec<Choice>>;
+
+/// Read a `memory.toml` that stands by itself.
 ///
 /// # Errors
 /// When a field, a place, a type or a script in it is wrong.
 pub fn parse_memory_layout(text: &str) -> Result<MemoryLayout, AppError>
+{
+    return parse_with_names(text, &|_| return None);
+}
+
+/// The lists of names of a `save-editor.toml`. What else is in it is checked where saves are edited.
+fn named_values(text: &str) -> BTreeMap<String, Vec<Choice>>
+{
+    #[derive(Deserialize)]
+    struct Named
+    {
+        id: String,
+        values: Vec<(i64, String)>,
+    }
+    #[derive(Default, Deserialize)]
+    struct Names
+    {
+        #[serde(default)]
+        names: Vec<Named>,
+    }
+    let lists: Names = toml::from_str(text).unwrap_or_default();
+    return lists.names.into_iter().map(|named| {
+        let choices = named.values.into_iter().map(|(value, name)| return Choice { value: value.to_string(), name });
+        return (named.id, choices.collect());
+    }).collect();
+}
+
+fn parse_with_names(text: &str, names_of: NamesOf<'_>) -> Result<MemoryLayout, AppError>
 {
     let refused = |why: String| return AppError::Usage(format!("{MEMORY_FILE}: {why}"));
     let schema: LayoutSchema = toml::from_str(text).map_err(|err| return refused(err.to_string()))?;
@@ -220,7 +358,7 @@ pub fn parse_memory_layout(text: &str) -> Result<MemoryLayout, AppError>
     for version in schema.version
     {
         let name = version.name.clone();
-        versions.push(KnownProgram::parse(version).map_err(|why| return refused(format!("version `{name}`: {why}")))?);
+        versions.push(KnownProgram::parse(version, names_of).map_err(|why| return refused(format!("version `{name}`: {why}")))?);
     }
     return Ok(MemoryLayout { guard: schema.guard, versions });
 }
@@ -265,5 +403,10 @@ fn read_layout(record: &PackageRecord) -> Result<Option<MemoryLayout>, AppError>
         return Ok(None);
     }
     let text = fs::read_to_string(&path).map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())))?;
-    return parse_memory_layout(&text).map(Some).map_err(|err| return record.file_problem(&err));
+    let names = std::cell::OnceCell::new();
+    let names_of = |id: &str| {
+        let named: &BTreeMap<String, Vec<Choice>> = names.get_or_init(|| return named_values(&fs::read_to_string(record.directory.join(NAMES_FILE)).unwrap_or_default()));
+        return named.get(id).cloned();
+    };
+    return parse_with_names(&text, &names_of).map(Some).map_err(|err| return record.file_problem(&err));
 }

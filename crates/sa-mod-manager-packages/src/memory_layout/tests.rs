@@ -96,3 +96,45 @@ fn the_layouts_that_come_with_the_manager_are_right()
     }
     assert!(found >= 2, "{found} packages have one");
 }
+
+#[test]
+fn the_things_that_a_game_has_many_of_are_a_list()
+{
+    let list = r#"
+[[version.list]]
+id = "people"
+name = "People"
+at = [0x400100, 0x0, 0x0]
+count = [0x400100, 0x8]
+length = 0x20
+used = { at = [0x400100, 0x4, 0x0], mask = 0x80, is = 0 }
+
+[[version.list.column]]
+id = "health"
+name = "Health"
+at = [0x4]
+type = "f32"
+
+[[version.list.column]]
+id = "east"
+name = "East"
+at = [0xC, 0x30]
+type = "f32"
+"#;
+    let layout = parse_memory_layout(&format!("{LAYOUT}{list}")).expect("the layout is right");
+    let people = layout.versions.iter().flat_map(|version| return &version.lists).next().expect("a list");
+    assert_eq!((people.first.as_str(), people.columns.iter().filter_map(|column| return column.at.as_deref()).collect::<Vec<_>>()), ("[[main+0x100]+0x0]+0x0", vec!["it+0x4", "[it+0xC]+0x30"]));
+    // The names of a value can be those that the save editor of the package has.
+    let named = list.replace("at = [0x4]\ntype = \"f32\"", "at = [0x4]\ntype = \"u16\"\nnames = \"cars\"\nonly_shown = true");
+    let names = named_values("[[names]]\nid = \"cars\"\nvalues = [[411, \"Infernus\"], [522, \"NRG-500\"]]\n[[other]]\nid = 5\n");
+    let layout = parse_with_names(&format!("{LAYOUT}{named}"), &|id| return names.get(id).cloned()).expect("the layout is right");
+    let people = layout.versions.iter().flat_map(|version| return &version.lists).next().expect("a list");
+    let columns: Vec<_> = people.columns.iter().map(|column| return (column.choices.last().map(|choice| return choice.name.as_str()), people.is_only_shown(column))).collect();
+    assert_eq!(columns, [(Some("NRG-500"), true), (None, false)]);
+    assert!(parse_memory_layout(&format!("{LAYOUT}{named}")).expect_err("refused").to_string().contains("no names `cars`"));
+    for wrong in [list.replace("length = 0x20", "length = 0"), list.replace("type = \"f32\"", "type = \"f33\""), list.replace("0x400100", "0x100")]
+    {
+        let why = parse_memory_layout(&format!("{LAYOUT}{wrong}")).expect_err("refused").to_string();
+        assert!(why.contains("list `people`"), "{why}");
+    }
+}

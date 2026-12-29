@@ -18,6 +18,7 @@ pub mod space;
 pub mod speed;
 pub mod structure;
 pub mod table;
+pub mod things;
 pub mod ways;
 #[cfg(any(test, feature = "test-support"))]
 pub mod made_up;

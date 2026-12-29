@@ -15,6 +15,7 @@ use sa_mod_manager_live_memory::speed;
 use sa_mod_manager_live_memory::system::trace::{Trace, TraceOptions, trace};
 use sa_mod_manager_live_memory::system::{Access, RunningProgram};
 use sa_mod_manager_live_memory::table::{Entry, Table};
+use sa_mod_manager_live_memory::things::Things;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -62,6 +63,8 @@ pub struct GameMemory
     pub version: Option<String>,
     /// What the packages know about this version.
     pub known: Table,
+    /// The things that this version has many of, such as its people.
+    pub lists: Vec<Things>,
     /// What the person added.
     pub own: OwnTable,
     /// The scripts that are switched on, by the id of their entry.
@@ -135,11 +138,13 @@ impl GameMemory
             return Err(AppError::Usage(why));
         }
         let known = version.as_ref().and_then(|name| return layout.versions.into_iter().find(|version| return version.name == *name));
+        let (known, lists) = known.map(|version| return (version.table, version.lists)).unwrap_or_default();
         return Ok(Self {
             program,
             run,
             version,
-            known: known.map(|version| return version.table).unwrap_or_default(),
+            known,
+            lists,
             own: kept::own_table(game_root)?,
             switched_on: kept::switched_on(game_root, run),
             game_root: game_root.to_path_buf(),

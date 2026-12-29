@@ -174,6 +174,8 @@ the table stands for its place too.
 | Let the game stand still | `memory pause`, `memory resume`; or only while it is searched, `--still` with `scan`, `next` and `group` |
 | Find bytes or a text | `memory scan "8B 45 ?? 89" --type hex --all`; `--all` looks at code too |
 | Keep what was found | `memory add main+77CE50 --name Money --type i32 --max 999999` |
+| See who and what is there now | `memory rows` lists what is known of the game, such as `people` and `vehicles`; `memory rows people --search grove` shows some of them |
+| Change them | `memory rows people --search grove --set health=500`, or `memory rows vehicles --set doors=1`; `--row 12` for one |
 | See all things of a kind as a table: people, cars, shops | `memory rows <place of one value of one of them>`; `--every <bytes>` when you know how long a record is, with the place where the first begins, and `--as +8=u16` to read a column in another way |
 | Change a value for all of them, or for some | `memory rows <place> --set +540=100`, with `--row 3` or `--row 2..5` for some; records of zeros only are left alone |
 | Find the way that lasts over a restart | `memory pointers <place>`, start the game anew, find the value again, `memory pointers <place> --again` |
@@ -209,7 +211,13 @@ files are found. `--in <file>` looks at another file that the game loaded.
 a text, a value, a place in another file (`DfEngine.dll+0x6B4B0`), or the mod that a jump goes on to over a piece of
 memory without a file (`goes on to DfEngine.dll`).
 
-**From one to all of them.** Games keep their people, cars and shops in long lists of equal records. Find one value of
+**Who and what is there.** Of GTA San Andreas 1.0 US the lists of all people and all vehicles are known: who they are,
+their condition and where they stand. The game only keeps what is near you, so the list changes while you drive. On the
+Memory page they are under **People, vehicles and the like**. A search narrows the list down, and what is given to all is
+given to the ones that it shows. A game package describes such a list as `[[version.list]]` in its
+[`memory.toml`](package-authors.md#memorytoml).
+
+**From one to all of them.** For any other list there is a way as well. Games keep their people, cars and shops in long lists of equal records. Find one value of
 one of them, such as somebody's health, and `memory rows <place>` shows the list that it is in, one row for each. On the
 Memory page that is **All like it** under **One place**: the table goes on with the game, and what has changed in the last
 two seconds is coloured. How long a record is and where the list begins is found out, which is a good guess and no more;

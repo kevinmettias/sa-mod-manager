@@ -854,6 +854,38 @@ memory of the game, not even to look. Name what a game's anti-cheat is made of. 
 A `[[version.script]]` has `id`, `name`, `group`, `note` and `text`, which is a script in the language of Cheat
 Engine's auto assembler. It is checked when the package is.
 
+A `[[version.list]]` describes something that the game has many of, such as its people or its vehicles. `memory rows`
+and the Memory page show it as a table of those that are there now, with a row for each:
+
+```toml
+[[version.list]]
+id = "people"
+name = "People"
+at = [0xB74490, 0x0, 0x0]
+count = [0xB74490, 0x8]
+length = 0x7C4
+used = { at = [0xB74490, 0x4, 0x0], mask = 0x80, is = 0 }
+
+[[version.list.column]]
+id = "health"
+name = "Health"
+at = [0x540]
+type = "f32"
+```
+
+| Field of `[[version.list]]` | Type | Default | Meaning |
+|---|---|---|---|
+| `id`, `name`, `note` | string | the first two **required** | As above. |
+| `at` | as above | **required** | Where the first thing begins. |
+| `count` | whole number, or as `at` | **required** | How many places the list has, or where that number stands, in four bytes. |
+| `length` | whole number | **required** | How many bytes a thing has. |
+| `used` | `{ at, mask, is }` | every place | One byte for each place of the list. Something is there while the byte, with only the bits of `mask`, is `is`. |
+
+A `[[version.list.column]]` has the fields of a `[[version.value]]`. Its `at` counts from the thing: `[0x540]` is 0x540
+behind its beginning, and `[0x14, 0x30]` is 0x30 behind the address that stands at 0x14. `names` is the id of `[[names]]`
+in the `save-editor.toml` of the package, in place of `choices`. With `only_shown = true` the value is not changed by
+anybody: say so of a number that the game reads once, when it makes the thing.
+
 Say in a comment where the addresses are from. Do not copy a table of somebody who did not allow it.
 
 ### Templates for the files of a game

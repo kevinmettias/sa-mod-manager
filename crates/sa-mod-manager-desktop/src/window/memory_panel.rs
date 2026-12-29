@@ -29,10 +29,12 @@ use super::own_thread::Job;
 
 mod keeper;
 mod listed;
+mod things;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use self::listed::{FoundList, ListedMemory};
+pub(crate) use self::things::{WatchedThings, shown_cell};
 use self::listed::look_for_list;
 pub(crate) use self::keeper::{Connection, Keeper, KeeperAsk, ShownEntry, ShownMemory, ShownRemembered};
 
@@ -158,6 +160,8 @@ pub(crate) struct MemoryPanelState
     /// The list that is shown as a table, and the stretch that the thread copies for it.
     pub(crate) listed: Option<ListedMemory>,
     copying: Option<(u64, u64)>,
+    /// The list of the game that is looked into, such as its people.
+    pub(crate) things: WatchedThings,
     /// The place is asked about as soon as the game is known, for a picture, which cannot click.
     pub(crate) asks_at_once: bool,
     /// Why something could not be done that was asked for on the page.
@@ -211,6 +215,7 @@ impl MemoryPanelState
             asks_at_once: self.asks_at_once,
             place: if self.asks_at_once { std::mem::take(&mut self.place) } else { String::new() },
             place_side: if self.asks_at_once { self.place_side } else { PlaceSide::default() },
+            things: WatchedThings::of(self.things.list.take()),
             ..Self::default()
         };
     }
@@ -254,6 +259,8 @@ impl MemoryPanelState
             }
         }
         self.follow_list();
+        let shown = self.shown();
+        self.follow_things(&shown);
         if std::mem::take(&mut self.asks_at_once)
         {
             self.ask_about_place(context, false);

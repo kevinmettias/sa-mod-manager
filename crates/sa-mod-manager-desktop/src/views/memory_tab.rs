@@ -18,6 +18,7 @@ use crate::workspace::game_memory::program_name;
 mod changed_code;
 mod known;
 mod listed_rows;
+mod many_things;
 mod one_place;
 mod remembered;
 mod searching;
@@ -124,6 +125,7 @@ impl ManagerWindow
             PageColumn::new(TABLE_SHARE, |window, ui| {
                 self::known::draft_card(ui, &mut window.memory);
                 self::known::table_cards(ui, &mut window.memory, &shown, can_change);
+                self::many_things::card(ui, &mut window.memory, &shown, can_change);
                 self::remembered::card(ui, &mut window.memory, &shown, can_change);
                 if let Some(speed) = shown.speed.filter(|_| return can_change)
                 {

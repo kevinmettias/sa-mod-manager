@@ -13,12 +13,10 @@ use crate::theme::{self, colors};
 
 const LINE_HEIGHT: f32 = 22.0;
 const LETTER_WIDTH: f32 = 7.6;
-/// A place has at least so many digits.
-const FEWEST_DIGITS: usize = 8;
 /// A cell shows no more letters than this.
 const WIDEST: usize = 22;
 /// So many rows say how wide a column has to be.
-const MEASURED: u64 = 60;
+const MEASURED: usize = 60;
 
 /// What is to be drawn.
 pub(super) struct TableLook<'t>
@@ -135,58 +133,122 @@ pub(super) fn chosen_cell(ui: &mut egui::Ui, list: &Records, (row, column): (u64
     return wish;
 }
 
-/// Draw the table. Returns what was clicked in it.
-pub(super) fn record_table(ui: &mut egui::Ui, look: &TableLook<'_>) -> Option<Clicked>
+/// A column of any table: what stands above it, and what is said of it.
+pub(super) struct Head
 {
-    let TableLook { list, columns, source, .. } = *look;
+    pub(super) title: String,
+    pub(super) told: String,
+}
+
+/// A table of cells, whatever they are read from.
+pub(super) struct CellTable<'t>
+{
+    pub(super) id: &'t str,
+    pub(super) heads: &'t [Head],
+    pub(super) rows: usize,
+    /// What a row is called.
+    pub(super) name_of_row: &'t dyn Fn(usize) -> String,
+    /// What a cell says, and whether it has just changed.
+    pub(super) cell: &'t dyn Fn(usize, usize) -> (String, bool),
+    pub(super) chosen: Option<(usize, usize)>,
+    pub(super) row_hint: &'static Hint,
+    pub(super) cell_hint: &'static Hint,
+    /// Without it the table takes the room there is.
+    pub(super) height: Option<f32>,
+}
+
+pub(super) enum ClickedCell
+{
+    Row(usize),
+    Cell(usize, usize),
+}
+
+/// Draw a table of cells. Returns what was clicked in it.
+pub(super) fn cell_table(ui: &mut egui::Ui, table: &CellTable<'_>) -> Option<ClickedCell>
+{
+    let measured = table.rows.min(MEASURED);
     #[expect(clippy::cast_precision_loss, reason = "a few letters")]
     let width_of = |letters: usize| return letters as f32 * LETTER_WIDTH + 10.0;
-    let place_width = width_of(format!("{:X}", list.from).len().max(FEWEST_DIGITS));
-    let widths: Vec<f32> = columns.iter().map(|column| {
-        let letters = (0..list.count.min(MEASURED)).map(|row| return cut(list.cell(source, row, column)).chars().count()).max().unwrap_or(0);
-        let letters = letters.max(cut(title(list, column)).chars().count());
-        return width_of(letters.max(4));
+    let widest = |letters: &dyn Fn(usize) -> usize| return (0..measured).map(letters).max().unwrap_or(0);
+    let name_width = width_of(widest(&|row| return (table.name_of_row)(row).chars().count()));
+    let widths: Vec<f32> = table.heads.iter().enumerate().map(|(column, head)| {
+        let letters = widest(&|row| return cut((table.cell)(row, column).0).chars().count());
+        return width_of(letters.max(cut(head.title.clone()).chars().count()).max(4));
     }).collect();
     let size = |width: f32| return vec2(width, LINE_HEIGHT);
     let mut clicked = None;
-    let rows = usize::try_from(list.count).unwrap_or(0);
-    let area = egui::ScrollArea::both().id_salt(look.id).auto_shrink([false, look.height.is_some()]);
+    let area = egui::ScrollArea::both().id_salt(table.id).auto_shrink([false, table.height.is_some()]);
     // A page that scrolls itself would leave it no more than two lines.
-    let area = if let Some(height) = look.height { area.max_height(height).min_scrolled_height(height) } else { area };
-    area.show_rows(ui, LINE_HEIGHT, rows.saturating_add(1), |ui, shown| {
+    let area = if let Some(height) = table.height { area.max_height(height).min_scrolled_height(height) } else { area };
+    area.show_rows(ui, LINE_HEIGHT, table.rows.saturating_add(1), |ui, shown| {
         for line in shown
         {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                let Some(row) = line.checked_sub(1).and_then(|row| return u64::try_from(row).ok()) else
+                let Some(row) = line.checked_sub(1) else
                 {
-                    ui.add_sized(size(place_width), Label::new(mono(String::new())));
-                    for (column, width) in columns.iter().zip(&widths)
+                    ui.add_sized(size(name_width), Label::new(mono(String::new())));
+                    for (head, width) in table.heads.iter().zip(&widths)
                     {
-                        let name = mono(cut(title(list, column))).color(colors(ui).muted);
-                        ui.add_sized(size(*width), Label::new(name).truncate()).explained(hints::A_COLUMN.now(format!("{}, {} at +{:X}", title(list, column), column.kind.id(), column.offset)));
+                        let name = mono(cut(head.title.clone())).color(colors(ui).muted);
+                        ui.add_sized(size(*width), Label::new(name).truncate()).explained(hints::A_COLUMN.now(&head.told));
                     }
                     return;
                 };
-                let start = list.from.saturating_add(row.saturating_mul(u64::try_from(list.length).unwrap_or(0)));
-                let place = mono(format!("{start:08X}")).color(colors(ui).muted);
-                if ui.add_sized(size(place_width), Label::new(place).sense(Sense::click())).explained(look.record_hint).clicked()
+                let name = mono((table.name_of_row)(row)).color(colors(ui).muted);
+                if ui.add_sized(size(name_width), Label::new(name).sense(Sense::click())).explained(table.row_hint).clicked()
                 {
-                    clicked = Some(Clicked::Record(start));
+                    clicked = Some(ClickedCell::Row(row));
                 }
-                for (column, width) in columns.iter().zip(&widths)
+                for (column, width) in widths.iter().enumerate()
                 {
-                    let value = list.cell(source, row, column);
-                    let has_changed = look.before.is_some_and(|before| return list.cell(before, row, column) != value);
+                    let (value, has_changed) = (table.cell)(row, column);
                     let text = mono(cut(value));
-                    let text = if look.chosen == Some((row, column.offset)) { text.color(colors(ui).accent).strong() } else if has_changed { text.color(colors(ui).warning) } else { text };
-                    if ui.add_sized(size(*width), Label::new(text).truncate().sense(Sense::click())).explained(look.cell_hint).clicked()
+                    let text = if table.chosen == Some((row, column)) { text.color(colors(ui).accent).strong() } else if has_changed { text.color(colors(ui).warning) } else { text };
+                    if ui.add_sized(size(*width), Label::new(text).truncate().sense(Sense::click())).explained(table.cell_hint).clicked()
                     {
-                        clicked = Some(Clicked::Cell(row, *column));
+                        clicked = Some(ClickedCell::Cell(row, column));
                     }
                 }
             });
         }
     });
     return clicked;
+}
+
+/// Draw a list of equal records. Returns what was clicked in it.
+pub(super) fn record_table(ui: &mut egui::Ui, look: &TableLook<'_>) -> Option<Clicked>
+{
+    let TableLook { list, columns, source, .. } = *look;
+    let heads: Vec<Head> = columns.iter().map(|column| {
+        return Head { title: title(list, column), told: format!("{}, {} at +{:X}", title(list, column), column.kind.id(), column.offset) };
+    }).collect();
+    let wide = |row: usize| return u64::try_from(row).unwrap_or(u64::MAX);
+    let start = |row: usize| return list.from.saturating_add(wide(row).saturating_mul(u64::try_from(list.length).unwrap_or(0)));
+    let cell = |row: usize, column: usize| {
+        let Some(column) = columns.get(column) else
+        {
+            return (String::new(), false);
+        };
+        let value = list.cell(source, wide(row), column);
+        let has_changed = look.before.is_some_and(|before| return list.cell(before, wide(row), column) != value);
+        return (value, has_changed);
+    };
+    let chosen = look.chosen.and_then(|(row, offset)| return Some((usize::try_from(row).ok()?, columns.iter().position(|column| return column.offset == offset)?)));
+    let clicked = cell_table(ui, &CellTable {
+        id: look.id,
+        heads: &heads,
+        rows: usize::try_from(list.count).unwrap_or(0),
+        name_of_row: &|row| return format!("{:08X}", start(row)),
+        cell: &cell,
+        chosen,
+        row_hint: look.record_hint,
+        cell_hint: look.cell_hint,
+        height: look.height,
+    });
+    return match clicked?
+    {
+        ClickedCell::Row(row) => Some(Clicked::Record(start(row))),
+        ClickedCell::Cell(row, column) => columns.get(column).map(|column| return Clicked::Cell(wide(row), *column)),
+    };
 }

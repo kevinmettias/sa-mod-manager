@@ -386,6 +386,7 @@ fn apply_view(
         }
         "bytes-at" | "bytes-mark" | "bytes-follow" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" | "bytes-names" | "bytes-template" => ui.bytes.look(key, value)?,
         "memory-place" => ui.memory.place = value.to_string(),
+        "memory-list" => ui.memory.things.list = Some(value.to_string()),
         "memory-listed" =>
         {
             ui.memory.place = value.to_string();

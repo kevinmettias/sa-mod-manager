@@ -221,6 +221,46 @@ hints! {
         why: "Health, armour and position of one person mostly stand close together.",
         when: "When you know one value of a thing and want the others.",
     }
+    MANY_THINGS = "People, vehicles and the like" {
+        what: "The lists that the manager knows of this version of the game. Each shows everything that is there now, one row for each, and goes on with the game.",
+        why: "You need no search and no address: who is near you, what they have left and where they stand is all there.",
+        when: "When you want to look at or change more than yourself, such as the cars around you or the people of a gang.",
+    }
+    NO_LIST = "None" {
+        what: "Closes the list.",
+        why: "While a list is open the game is read several times a second for it.",
+        when: "When you do not need it any more.",
+    }
+    ONE_LIST = "A list" {
+        what: "Shows everything of this kind that is there now. What has changed in the last two seconds is coloured.",
+        why: "The game only keeps what is near you, so the list is as long as there is something to see.",
+        when: "When you want to find one of them, or change all.",
+    }
+    SEARCH_THINGS = "Search the list" {
+        what: "Lists only the rows that have these words in one of their columns, such as the name of a gang or of a car.",
+        why: "What you give to all is then given to these alone.",
+        when: "Before you change several of them at once.",
+    }
+    A_THING = "One of them" {
+        what: "Its number in the list, which it keeps as long as it is there. Click it to make it the place that is asked about under One place.",
+        why: "What is around it shows everything that the game keeps of it.",
+        when: "When you look for something that has no column here.",
+    }
+    A_CELL_OF_THING = "A value" {
+        what: "What stands there now. Click it to change it above the table. A dash means that the game has nothing there at the moment.",
+        why: "It is changed in the game at once.",
+        when: "When you want to change this one, or give its value to all.",
+    }
+    VALUE_OF_THING = "The value" {
+        what: "Type another one and press Enter, or pick one, and the game has it at once. Take back undoes it.",
+        why: "You change it by its name, without an address.",
+        when: "While it is still there: somebody who has gone is left alone.",
+    }
+    ALL_THINGS = "The same for all of them" {
+        what: "Gives this value to every row that the search shows now. Take back undoes it for all at once.",
+        why: "A whole gang healthy, or all cars around you unlocked, is one click.",
+        when: "After you gave one of them the value that all should have.",
+    }
     LISTED = "All like it" {
         what: "Finds the list of equal records that this place is in and shows it as a table, one row for each person, car or shop, which goes on with the game. What has just changed stands out.",
         why: "From the health of one person you get to that of all of them, and see which column is what while you play.",
