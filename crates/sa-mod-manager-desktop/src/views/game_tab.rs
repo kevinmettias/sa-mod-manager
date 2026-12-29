@@ -33,7 +33,7 @@ impl ManagerWindow
             }
         });
         self.games_shelf(ui);
-        let context = GameContext::resolve(&self.game_root());
+        let context = self.open_game();
         if context.install.is_none()
         {
             titled_card(ui, Icon::Warning, &hints::games::NO_GAME_OPEN, |ui| {

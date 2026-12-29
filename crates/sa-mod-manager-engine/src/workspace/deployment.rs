@@ -77,6 +77,17 @@ pub fn profile_deployment(profile: &ProfileJson) -> DeploymentMode
 /// through the VFS overlay engine instead of the journaled native run.
 pub fn effective_deployment_mode(game_root: &Path, profile: &ProfileJson) -> DeploymentMode
 {
+    return deployment_mode_by(profile, || return crate::game::GameContext::resolve(game_root).deployment_strategy());
+}
+
+/// The same for a game that was resolved already, which takes reading its package.
+pub fn deployment_mode_in(game: &crate::game::GameContext, profile: &ProfileJson) -> DeploymentMode
+{
+    return deployment_mode_by(profile, || return game.deployment_strategy());
+}
+
+fn deployment_mode_by(profile: &ProfileJson, strategy: impl FnOnce() -> Option<crate::game::DeploymentStrategy>) -> DeploymentMode
+{
     if let Some(mode) = profile
         .extra
         .get("deployment")
@@ -85,8 +96,7 @@ pub fn effective_deployment_mode(game_root: &Path, profile: &ProfileJson) -> Dep
     {
         return mode;
     }
-    let strategy = crate::game::GameContext::resolve(game_root).deployment_strategy();
-    if matches!(strategy, Some(crate::game::DeploymentStrategy::Overlay))
+    if matches!(strategy(), Some(crate::game::DeploymentStrategy::Overlay))
     {
         return DeploymentMode::Vfs;
     }

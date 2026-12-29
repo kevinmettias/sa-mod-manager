@@ -230,7 +230,7 @@ impl ManagerWindow
     /// The install, as its package knows it.
     pub(super) fn game_card(&mut self, ui: &mut egui::Ui)
     {
-        let context = crate::game::GameContext::resolve(&self.game_root());
+        let context = self.open_game();
         let (name, about, root) = match &context.install
         {
             Some(install) =>

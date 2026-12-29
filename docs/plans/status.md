@@ -6081,3 +6081,6 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   took 8.8 to 15.5 ms and takes 6.1, one in twenty took up to 24 ms and takes 7.7; that of GTA V went from 10.3 to 4.7 ms.
 - `ui --screenshot … --view pace=150` prints how long a picture takes at rest, while the page is dragged and under the
   wheel, with its parts: logic, shapes and drawing.
+- The Play page resolved the open game twice for every picture, from the files of its package on the disk. With a busy disk
+  a picture took up to 1.6 seconds. The window now remembers the open game (`window/resolved_game.rs`) and looks it up
+  again beside the pages; so do the facts in the bars. The Library, the conflicts, the Overview and the games use it too.

@@ -79,6 +79,7 @@ mod game_art;
 mod game_shelf;
 mod steam_handoff;
 mod open_game;
+mod resolved_game;
 mod game_watch;
 mod cut_off_play;
 mod play_sessions;
@@ -365,6 +366,8 @@ pub(super) struct ManagerWindow
     /// The staged changes of a save as they are looked at before they are written.
     pub(super) apply_review: Option<ApplyReview>,
     pub(super) leaving: LeavingState,
+    /// The open game as its package knows it.
+    resolved: self::resolved_game::ResolvedGame,
     /// The Completion panel's checklist report and separate manual marks.
     pub(super) completion: CompletionPanelState,
     pub(super) bytes: BytesPanelState,

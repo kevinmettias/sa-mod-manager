@@ -61,7 +61,7 @@ impl ManagerWindow
         };
         // The winner of each is the one a run copies: a choice of the user or a
         // rule of the game can beat the order of the mods.
-        let context = crate::game::GameContext::resolve(&self.game_root());
+        let context = self.open_game();
         let shared: Vec<(&ContentEntry, Standing)> = shared_files(&index.entries, id)
             .map(|entry| {
                 let is_protected = protected_target_kind_for_context(Some(&context), &entry.target).is_some();

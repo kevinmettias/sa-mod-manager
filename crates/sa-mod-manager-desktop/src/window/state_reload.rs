@@ -8,6 +8,13 @@ use super::startup::suggested_tool_archive;
 impl ManagerWindow
 {
 
+    /// The open game as its package knows it, without waiting for the disk while a page is
+    /// drawn.
+    pub(crate) fn open_game(&self) -> std::sync::Arc<crate::game::GameContext>
+    {
+        return self.resolved.of(&self.game_root());
+    }
+
     pub(crate) fn game_root(&self) -> PathBuf
     {
         let trimmed_root = self.inputs.game_root.trim();

@@ -73,7 +73,7 @@ impl ManagerWindow
     /// The kinds that the game's package has a place for, and their other names.
     fn install_kind_options(&self) -> Vec<String>
     {
-        let context = crate::game::GameContext::resolve(&self.game_root());
+        let context = self.open_game();
         let mut options = std::collections::BTreeSet::new();
         if let Some(spec) = context.placement_spec()
         {

@@ -177,6 +177,7 @@ impl ManagerWindow
             protection: super::SaveProtection::default(),
             apply_review: None,
             leaving: super::LeavingState::default(),
+            resolved: Default::default(),
             completion: CompletionPanelState::default(),
             bytes: super::BytesPanelState::default(),
             memory: super::MemoryPanelState::default(),

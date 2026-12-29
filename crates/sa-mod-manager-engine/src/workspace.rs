@@ -300,7 +300,7 @@ pub use credentials::{
     clear_nexus_api_key, nexus_api_key, set_nexus_api_key,
 };
 pub use deployment::{
-    DeploymentMode, effective_deployment_mode, profile_deployment, set_profile_deployment,
+    DeploymentMode, deployment_mode_in, effective_deployment_mode, profile_deployment, set_profile_deployment,
 };
 pub use other_installs::other_installs_with;
 pub use overwrite::collect_overwrite_files;

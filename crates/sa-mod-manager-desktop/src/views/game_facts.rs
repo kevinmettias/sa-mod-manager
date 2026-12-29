@@ -1,6 +1,6 @@
 //! What the bars of the window say about the open game. It is read from the
 //! packages and the list of registered games, so it is kept for a moment
-//! and not read again for every frame.
+//! and then read again beside the page, which never waits for it.
 
 use eframe::egui;
 use std::path::Path;
@@ -36,13 +36,37 @@ impl GameFacts
         let id = egui::Id::new("game_facts");
         let now = context.input(|input| return input.time);
         let kept = context.data(|data| return data.get_temp::<Arc<Self>>(id));
-        if let Some(facts) = kept.filter(|facts| return facts.root == root && now - facts.read_at < KEPT_SECONDS)
+        if let Some(facts) = kept.filter(|facts| return facts.root == root)
         {
+            let asked = id.with("asked");
+            let last = context.data(|data| return data.get_temp::<f64>(asked)).unwrap_or(facts.read_at).max(facts.read_at);
+            if now - last >= KEPT_SECONDS
+            {
+                context.data_mut(|data| data.insert_temp(asked, now));
+                Self::read_beside(context.clone(), (id, root.to_string()), now);
+            }
             return facts;
         }
         let facts = Arc::new(Self::read(root, now));
         context.data_mut(|data| data.insert_temp(id, facts.clone()));
         return facts;
+    }
+
+    /// Read them again without anybody waiting, and keep them unless another folder was
+    /// opened meanwhile.
+    fn read_beside(context: egui::Context, (id, root): (egui::Id, String), now: f64)
+    {
+        let read = move || {
+            let facts = Arc::new(Self::read(&root, now));
+            context.data_mut(|data| {
+                if data.get_temp::<Arc<Self>>(id).is_some_and(|shown| return shown.root == facts.root)
+                {
+                    data.insert_temp(id, facts);
+                }
+            });
+        };
+        // Without a thread the old ones stay, until the next time.
+        let _ = std::thread::Builder::new().name("game facts".to_string()).spawn(read);
     }
 
     fn read(root: &str, now: f64) -> Self

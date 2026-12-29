@@ -78,7 +78,7 @@ pub struct GameContext
     /// The package set the root was resolved with; everything this context
     /// answers comes from it, whatever happens to the package files meanwhile.
     packages: PackageSet,
-    placement_spec: std::cell::OnceCell<Result<Option<crate::capabilities::package_store::PlacementSpec>, String>>,
+    placement_spec: std::sync::OnceLock<Result<Option<crate::capabilities::package_store::PlacementSpec>, String>>,
 }
 
 impl GameContext
@@ -124,7 +124,7 @@ impl GameContext
             package: None,
             ambiguous: Vec::new(),
             packages: packages.clone(),
-            placement_spec: std::cell::OnceCell::new(),
+            placement_spec: std::sync::OnceLock::new(),
         };
     }
 

@@ -107,9 +107,11 @@ pub(super) fn in_words(measured: &[(Motion, Vec<FrameTime>)]) -> String
     for (motion, times) in measured
     {
         let usual = |part: fn(FrameTime) -> Duration| return below(times, 50, part);
+        let slowest = times.iter().copied().max_by_key(|time| return time.whole()).unwrap_or_default();
+        let [logic, shapes, drawing] = [slowest.logic, slowest.shapes, slowest.drawing].map(|part| return part.as_secs_f64() * 1000.0);
         let _ = writeln!(
             told,
-            "{}: {} frames, usually {:.1} ms (logic {:.1}, shapes {:.1}, drawing {:.1}), one in twenty {:.1} ms or more, the slowest {:.1} ms",
+            "{}: {} frames, usually {:.1} ms (logic {:.1}, shapes {:.1}, drawing {:.1}), one in twenty {:.1} ms or more, the slowest {:.1} ms (logic {logic:.1}, shapes {shapes:.1}, drawing {drawing:.1})",
             motion.name(),
             times.len(),
             usual(FrameTime::whole),

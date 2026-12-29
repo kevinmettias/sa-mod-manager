@@ -73,7 +73,7 @@ impl ManagerWindow
 
     pub(super) fn setup_state(&mut self, ui: &mut egui::Ui)
     {
-        let context = crate::game::GameContext::resolve(&self.game_root());
+        let context = self.open_game();
         ui.columns_const(|[left, right]| {
             overline(left, &hints::mods::SETUP_THERE);
             if let Some(err) = context.ambiguity_error()

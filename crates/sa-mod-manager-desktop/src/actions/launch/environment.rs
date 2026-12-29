@@ -195,7 +195,7 @@ impl ManagerWindow
             .state
             .selected_profile
             .as_ref()
-            .map(|profile| crate::workspace::effective_deployment_mode(&self.game_root(), profile))
+            .map(|profile| crate::workspace::deployment_mode_in(&self.open_game(), profile))
             .unwrap_or(DeploymentMode::Native);
     }
 }
