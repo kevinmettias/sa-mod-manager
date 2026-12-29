@@ -2,7 +2,7 @@
 //! each of them is there.
 
 use eframe::egui::{Color32, text::{LayoutJob, LayoutSection, TextFormat}};
-use crate::capabilities::search_words::{SearchWords, is_a_beginning, is_left_out, plainly};
+use crate::capabilities::search_words::{SearchWords, compared_letters, is_a_beginning, plainly};
 use std::ops::Range;
 
 /// Whether every word of a search is in this text.
@@ -127,20 +127,15 @@ fn places_of(search: &str, text: &str) -> Vec<Range<usize>>
 /// How much of the text these small letters are, where it begins with them.
 fn length_at_the_start(search: &str, text: &str) -> Option<usize>
 {
-    let mut left = search;
-    for (place, letter) in text.char_indices()
+    let mut letters = compared_letters(text);
+    let mut last = None;
+    for wanted in search.chars()
     {
-        if left.is_empty()
-        {
-            return Some(place);
-        }
-        if is_left_out(letter) && place > 0
-        {
-            continue;
-        }
-        left = left.strip_prefix(letter.to_lowercase().collect::<String>().as_str())?;
+        let (place, _) = letters.next().filter(|(place, letter)| return *letter == wanted && (last.is_some() || *place == 0))?;
+        last = Some(place);
     }
-    return left.is_empty().then_some(text.len());
+    let last = last?;
+    return Some(last.saturating_add(text.get(last..)?.chars().next()?.len_utf8()));
 }
 
 #[cfg(test)]

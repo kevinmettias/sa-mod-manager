@@ -13,7 +13,10 @@ impl SearchWords
     #[must_use]
     pub fn new(search: &str) -> Self
     {
-        return Self { words: plainly(search).split_whitespace().map(str::to_string).collect() };
+        let plain = plainly(search);
+        // "ak-" on the way to "ak-47".
+        let words = plain.split_whitespace().map(|word| return word.trim_end_matches('-')).filter(|word| return !word.is_empty());
+        return Self { words: words.map(str::to_string).collect() };
     }
 
     #[must_use]
@@ -43,18 +46,50 @@ impl SearchWords
     }
 }
 
-/// Whether a letter is a sign that nobody types for sure: `fishers` finds "Fisher's".
-#[must_use]
-pub fn is_left_out(letter: char) -> bool
+/// Whether a sign of a text is one that nobody types for sure: `fishers` finds "Fisher's",
+/// and `ak47` finds "AK-47".
+fn is_left_out(sign: char, before: Option<char>, after: Option<char>) -> bool
 {
-    return matches!(letter, '\'' | '\u{2019}');
+    let is_in_a_model = || return before.is_some_and(char::is_alphabetic) && after.is_some_and(|after| return after.is_ascii_digit());
+    return matches!(sign, '\'' | '\u{2019}') || (sign == '-' && is_in_a_model());
 }
 
-/// A text as it is compared: small letters, without the signs that are left out.
+/// A small letter as it is typed on any keyboard: `cafe` finds "café".
+fn without_accent(letter: char) -> char
+{
+    return match letter
+    {
+        'à'..='å' => 'a',
+        'ç' => 'c',
+        'è'..='ë' => 'e',
+        'ì'..='ï' => 'i',
+        'ñ' => 'n',
+        'ò'..='ö' => 'o',
+        'ù'..='ü' => 'u',
+        'ý' | 'ÿ' => 'y',
+        other => other,
+    };
+}
+
+/// The letters of a text as they are compared, small and without what is left out, each
+/// with the place where it stands.
+pub fn compared_letters(text: &str) -> impl Iterator<Item = (usize, char)>
+{
+    let mut before = None;
+    let letters = text.char_indices().filter(move |(place, letter)| {
+        let after = || return text.get(place.saturating_add(letter.len_utf8())..).and_then(|rest| return rest.chars().next());
+        let is_left_out = is_left_out(*letter, before, after());
+        before = Some(*letter);
+        return !is_left_out;
+    });
+    return letters.flat_map(|(place, letter)| return letter.to_lowercase().map(move |letter| return (place, without_accent(letter))));
+}
+
+/// A text as it is compared.
 #[must_use]
 pub fn plainly(text: &str) -> String
 {
-    return text.chars().filter(|letter| return !is_left_out(*letter)).flat_map(char::to_lowercase).collect();
+    return compared_letters(text).map(|(_, letter)| return letter).collect();
 }
 
 /// Whether a text has a word, which is given as [`plainly`] writes it. A number is found where one
@@ -88,6 +123,20 @@ mod tests
         assert!(words.left_by(&["Tag 36", "Ganton"]).is_empty());
         assert!(SearchWords::new("fishers").are_in("Fisher's Lagoon") && SearchWords::new("Fisher\u{2019}s").are_in("Fishers"));
         assert!(SearchWords::new(" ").is_empty() && SearchWords::new("").are_in("anything"));
+    }
+
+    #[test]
+    fn a_name_is_found_without_its_accents_and_hyphens()
+    {
+        let found = |search: &str, text: &str| return SearchWords::new(search).are_in(text);
+        assert!(found("internet cafe", "Internet café") && found("CAFÉ", "Internet cafe"));
+        for search in ["ak47", "AK-47", "ak 47", "ak", "ak-", "47"]
+        {
+            assert!(found(search, "Ammo of the AK-47"), "{search}");
+        }
+        assert!(found("tec9", "Micro SMG and Tec-9") && found("m4", "M4") && !found("tec47", "Tec-9"));
+        assert!(found("8-track", "8-Track") && found("drive by", "Drive-by") && !found("drivebys", "Drive-by"));
+        assert_eq!(plainly("10-20 players, not -5"), "10-20 players, not -5", "a hyphen says something there");
     }
 
     #[test]

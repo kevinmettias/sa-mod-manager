@@ -6136,3 +6136,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - The save editor, `saves patch` and `saves edit` take "$1,000,000", "138,115.25" and "1 000 000" for a number. "12,5" and
   "1.000.000" are still refused, since they could mean another number.
+
+### 2026-12-29 — names are found as they are typed
+
+- A search does not ask for accents ("cafe" finds "Internet café") nor for the hyphen between a letter and a number ("ak47"
+  finds "AK-47"). It holds for every list, the commands and the search of the whole window, which marks what it found.

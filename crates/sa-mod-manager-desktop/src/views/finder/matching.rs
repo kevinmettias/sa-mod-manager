@@ -1,5 +1,7 @@
 //! How the words that are typed find a name, and which of its letters they are.
 
+use crate::capabilities::search_words::{compared_letters, plainly};
+
 /// How well something fits, the best first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Fit
@@ -20,13 +22,11 @@ pub(super) enum Fit
 pub(super) fn plain(text: &str) -> String
 {
     let mut plain = String::with_capacity(text.len());
-    for letter in text.chars()
+    for letter in plainly(text).chars()
     {
         match letter
         {
-            '\'' | '\u{2019}' =>
-            {}
-            letter if letter.is_alphanumeric() => plain.extend(letter.to_lowercase()),
+            letter if letter.is_alphanumeric() => plain.push(letter),
             _ if plain.is_empty() || plain.ends_with(' ') =>
             {}
             _ => plain.push(' '),
@@ -66,20 +66,27 @@ pub(super) fn fit_of(search: &str, name: &str, beside: &str) -> Option<Fit>
 /// before any other place.
 pub(super) fn found_letters(search: &str, name: &str) -> Vec<bool>
 {
-    let letters: Vec<char> = name.chars().map(|letter| return letter.to_lowercase().next().unwrap_or(letter)).collect();
-    let mut found = vec![false; letters.len()];
+    let (places, letters): (Vec<usize>, Vec<char>) = compared_letters(name).unzip();
+    let mut found = vec![false; name.chars().count()];
     for word in search.split_whitespace()
     {
         let word: Vec<char> = word.chars().collect();
-        let places = letters.windows(word.len()).enumerate().filter(|(_, part)| return *part == word.as_slice());
-        let places: Vec<usize> = places.map(|(place, _)| return place).collect();
+        let starts = letters.windows(word.len()).enumerate().filter(|(_, part)| return *part == word.as_slice());
+        let starts: Vec<usize> = starts.map(|(start, _)| return start).collect();
         let starts_a_word = |place: &&usize| {
             let before = place.checked_sub(1).and_then(|before| return letters.get(before));
             return before.is_none_or(|letter| return !letter.is_alphanumeric());
         };
-        if let Some(place) = places.iter().find(starts_a_word).or(places.first())
+        let Some(start) = starts.iter().find(starts_a_word).or(starts.first()) else
         {
-            found.iter_mut().skip(*place).take(word.len()).for_each(|is_found| *is_found = true);
+            continue;
+        };
+        let last = start.saturating_add(word.len()).saturating_sub(1);
+        if let Some((first, last)) = places.get(*start).zip(places.get(last))
+        {
+            // A sign between them that nobody types is found with them.
+            let is_among = |(place, _): (usize, char)| return (first..=last).contains(&&place);
+            found.iter_mut().zip(name.char_indices().map(is_among)).for_each(|(is_found, is_among)| *is_found |= is_among);
         }
     }
     return found;
@@ -95,6 +102,7 @@ mod tests
     {
         assert_eq!(plain("  8-Track (Fisher's  Lagoon) "), "8 track fishers lagoon");
         assert_eq!(plain("\u{2026}"), "");
+        assert_eq!([plain("Internet café"), plain("AK-47, gold")], ["internet cafe", "ak47 gold"]);
     }
 
     #[test]
@@ -120,5 +128,7 @@ mod tests
         assert_eq!(shown("st do", "Fast Dodo Stunt"), ".....Do...St...");
         assert_eq!(shown("ast", "Fast"), ".ast");
         assert_eq!(shown("none", "Fast"), "....");
+        assert_eq!(shown("fishers", "At Fisher's Lagoon"), "...Fisher's.......");
+        assert_eq!([shown("ak47", "Gold AK-47"), shown("cafe", "The café")], [".....AK-47", "....café"]);
     }
 }
