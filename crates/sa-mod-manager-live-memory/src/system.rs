@@ -2,6 +2,7 @@
 
 pub mod keys;
 mod regions;
+pub mod pause;
 mod threads;
 pub mod trace;
 pub mod watch;

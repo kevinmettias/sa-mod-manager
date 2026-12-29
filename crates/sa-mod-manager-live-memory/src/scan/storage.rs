@@ -5,7 +5,7 @@ use super::{Candidate, Scan, Sought};
 use sa_mod_manager_byte_editing::search::BytePattern;
 use sa_mod_manager_byte_editing::values::NumberKind;
 
-const HEAD: &[u8] = b"SAMMSCN1";
+const HEAD: &[u8] = b"SAMMSCN2";
 
 /// A stretch of memory as it was.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,6 +21,19 @@ pub(super) enum Found
     /// Every place of these stretches.
     Everything(Vec<Block>),
     Listed(Vec<Candidate>),
+}
+
+impl Found
+{
+    /// How many bytes it takes in the memory of this program.
+    pub(super) fn room(&self) -> usize
+    {
+        return match self
+        {
+            Self::Everything(blocks) => blocks.iter().map(|block| return block.bytes.len()).fold(0, usize::saturating_add),
+            Self::Listed(places) => places.len().saturating_mul(size_of::<Candidate>()),
+        };
+    }
 }
 
 fn put(into: &mut Vec<u8>, bytes: &[u8])
@@ -79,6 +92,7 @@ impl Scan
                 {
                     bytes.extend(place.at.to_le_bytes());
                     bytes.extend(place.before);
+                    bytes.extend(place.first);
                 }
             }
         }
@@ -112,9 +126,9 @@ fn read(bytes: &[u8]) -> Option<Scan>
         }
         else
         {
-            places.push(Candidate { at, before: reader.number()?.to_le_bytes() });
+            places.push(Candidate { at, before: reader.number()?.to_le_bytes(), first: reader.number()?.to_le_bytes() });
         }
     }
     let found = if is_everything { Found::Everything(blocks) } else { Found::Listed(places) };
-    return Some(Scan { sought, alignment, found });
+    return Some(Scan { sought, alignment, found, earlier: Vec::new() });
 }

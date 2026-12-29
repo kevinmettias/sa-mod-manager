@@ -273,12 +273,16 @@ impl<Own: Value> Ask<Own>
             };
             if self.holds(value, earlier)
             {
-                let mut eight = [0_u8; 8];
-                for (into, byte) in eight.iter_mut().take(Own::LENGTH).zip(now.iter().skip(index))
-                {
-                    *into = *byte;
-                }
-                places.push(Candidate { at: at.saturating_add(u64::try_from(index).unwrap_or(u64::MAX)), before: eight });
+                let eight = |from: &[u8]| {
+                    let mut eight = [0_u8; 8];
+                    for (into, byte) in eight.iter_mut().take(Own::LENGTH).zip(from.iter().skip(index))
+                    {
+                        *into = *byte;
+                    }
+                    return eight;
+                };
+                let place = at.saturating_add(u64::try_from(index).unwrap_or(u64::MAX));
+                places.push(Candidate { at: place, before: eight(now), first: eight(before.unwrap_or(now)) });
             }
         }
         return places;

@@ -27,7 +27,8 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory programs` | `programs` with `id`, `name`; `not_changed_because` |
 | `memory table` | `version`, `entries` with `entry`, `found_at`, `value`, `is_on` |
 | `memory get` | `id`, `at`, `value`, `choice` |
-| `memory scan`, `next`, `found` | `count` of all places, and `places` with `at`, `place`, `value` as far as `--limit` goes |
+| `memory group` | `count`, `groups` with `at`, `places` (`value`, `at`, `place`) |
+| `memory scan`, `next`, `back`, `found` | `count` of all places, and `places` with `at`, `place`, `value` as far as `--limit` goes |
 | `memory show` | `at`, `place`, `bytes` |
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value` |
 | `memory template` | as `hex template` |

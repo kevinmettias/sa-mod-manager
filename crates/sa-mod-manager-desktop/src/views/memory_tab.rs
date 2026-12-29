@@ -92,11 +92,11 @@ impl ManagerWindow
                 self::known::table_cards(ui, &mut window.memory, &shown, can_change);
                 if let Some(speed) = shown.speed.filter(|_| return can_change)
                 {
-                    self::speed::card(ui, &window.memory, speed);
+                    self::speed::card(ui, &window.memory, speed, shown.stands_still);
                 }
             }),
             PageColumn::new(1.0, |window, ui| {
-                self::searching::card(ui, &mut window.memory, &shown, is_open);
+                self::searching::card(ui, &mut window.memory, &shown, is_open, can_change);
                 self::one_place::card(ui, &mut window.memory, is_open, can_change);
                 let mut memory = std::mem::take(&mut window.memory);
                 self::changed_code::card(ui, &mut memory, is_open, &|id| return window.title_of_mod(id));

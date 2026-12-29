@@ -32,7 +32,7 @@ fn a_known_value_is_followed_until_one_place_is_left()
     let mut scan = first(&game, kind, &Condition::Is(wanted(kind, "100")));
     assert_eq!(left(&scan), [HEAP + 0x10, HEAP + 0x20, HEAP + 0x3000], "one that is not aligned is left out");
     game.put(HEAP + 0x20, &95_i32.to_le_bytes());
-    scan.again(&game, &Condition::Is(wanted(kind, "95")), &Progress::default()).expect("again");
+    scan.again(&game, &Condition::Is(wanted(kind, "95")), Against::Last, &Progress::default()).expect("again");
     assert_eq!(left(&scan), [HEAP + 0x20]);
     assert_eq!(scan.count(), 1);
     let everywhere = Area { alignment: Some(1), ..Area::default() };
@@ -50,14 +50,14 @@ fn a_value_nobody_knows_is_found_by_how_it_changes()
     assert_eq!(scan.count(), 0x5000 / 4);
     game.put(HEAP + 0x100, &6.5_f32.to_le_bytes());
     game.put(HEAP + 0x200, &1.0_f32.to_le_bytes());
-    scan.again(&game, &Condition::Changed, &Progress::default()).expect("again");
+    scan.again(&game, &Condition::Changed, Against::Last, &Progress::default()).expect("again");
     assert_eq!(left(&scan), [HEAP + 0x100, HEAP + 0x200]);
     game.put(HEAP + 0x100, &6.0_f32.to_le_bytes());
-    scan.again(&game, &Condition::DecreasedBy(wanted(NumberKind::F32, "0.5")), &Progress::default()).expect("again");
+    scan.again(&game, &Condition::DecreasedBy(wanted(NumberKind::F32, "0.5")), Against::Last, &Progress::default()).expect("again");
     assert_eq!(left(&scan), [HEAP + 0x100]);
-    scan.again(&game, &Condition::Unchanged, &Progress::default()).expect("again");
+    scan.again(&game, &Condition::Unchanged, Against::Last, &Progress::default()).expect("again");
     assert_eq!(left(&scan), [HEAP + 0x100]);
-    assert!(scan.again(&game, &Condition::Unknown, &Progress::default()).is_err());
+    assert!(scan.again(&game, &Condition::Unknown, Against::Last, &Progress::default()).is_err());
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn every_condition_keeps_what_it_says()
         let area = Area { range: HEAP..HEAP + 8, ..Area::default() };
         let mut scan = Scan::first(&game, Sought::Number(kind), &Condition::Unknown, &area, &Progress::default()).expect("a scan");
         set([15, 20, 0, 40]);
-        scan.again(&game, &condition, &Progress::default()).expect("again");
+        scan.again(&game, &condition, Against::Last, &Progress::default()).expect("again");
         let kept: Vec<u64> = kept.iter().map(|index: &u64| return HEAP + index * 2).collect();
         assert_eq!(left(&scan), kept, "{condition:?}");
     }
@@ -114,7 +114,7 @@ fn a_text_is_found_and_its_places_are_followed()
     let mut scan = Scan::first(&game, Sought::Pattern(pattern), &Condition::Unknown, &Area::default(), &Progress::default()).expect("a scan");
     assert_eq!(left(&scan), [HEAP + 3, HEAP + 0x203]);
     game.put(HEAP + 3, b"grove");
-    scan.again(&game, &Condition::Unchanged, &Progress::default()).expect("again");
+    scan.again(&game, &Condition::Unchanged, Against::Last, &Progress::default()).expect("again");
     assert_eq!(left(&scan), [HEAP + 0x203]);
 }
 
@@ -128,9 +128,9 @@ fn a_scan_goes_on_from_a_file()
     let mut again = Scan::from_bytes(&everything.to_bytes()).expect("read back");
     assert_eq!(again.count(), everything.count());
     game.put(HEAP + 8, &4_u8.to_le_bytes());
-    again.again(&game, &Condition::Increased, &Progress::default()).expect("again");
+    again.again(&game, &Condition::Increased, Against::Last, &Progress::default()).expect("again");
     let listed = Scan::from_bytes(&again.to_bytes()).expect("read back");
-    assert_eq!(listed.places(9), [Candidate { at: HEAP + 8, before: [4, 0, 0, 0, 0, 0, 0, 0] }]);
+    assert_eq!(listed.places(9), [Candidate { at: HEAP + 8, before: [4, 0, 0, 0, 0, 0, 0, 0], first: [3, 0, 0, 0, 0, 0, 0, 0] }]);
     assert!(Scan::from_bytes(b"something else").is_err());
     let bytes = again.to_bytes();
     assert!(Scan::from_bytes(&bytes[..bytes.len() - 1]).is_err());
@@ -168,4 +168,54 @@ fn a_condition_is_read_as_people_write_it()
     );
     assert!(read("many").is_err());
     assert!(read("5..").is_err());
+}
+
+#[test]
+fn a_step_is_taken_back_when_it_was_the_wrong_one()
+{
+    let game = MadeUp::game(Width::Bits32);
+    for at in [0x10, 0x20]
+    {
+        game.put(HEAP + at, &100_i32.to_le_bytes());
+    }
+    let mut scan = first(&game, NumberKind::I32, &Condition::Unknown);
+    let every = scan.count();
+    assert!(!scan.back(), "the first look is no step");
+    assert_eq!(scan.count(), every);
+    game.put(HEAP + 0x10, &90_i32.to_le_bytes());
+    scan.again(&game, &Condition::Decreased, Against::Last, &Progress::default()).expect("again");
+    scan.again(&game, &Condition::Increased, Against::Last, &Progress::default()).expect("again");
+    assert_eq!((left(&scan).len(), scan.steps_back()), (0, 2));
+    assert!(scan.back());
+    assert_eq!(left(&scan), [HEAP + 0x10]);
+    assert!(scan.back() && scan.is_everything());
+    assert_eq!((scan.count(), scan.steps_back()), (every, 0));
+}
+
+#[test]
+fn a_value_is_compared_with_the_first_look()
+{
+    let game = MadeUp::game(Width::Bits32);
+    let set = |values: [i32; 3]| {
+        for (index, value) in values.into_iter().enumerate()
+        {
+            game.put(HEAP + 0x10 * u64::try_from(index).expect("small"), &value.to_le_bytes());
+        }
+    };
+    set([50, 60, 70]);
+    let kind = NumberKind::I32;
+    let mut scan = first(&game, kind, &Condition::Between(wanted(kind, "50"), wanted(kind, "70")));
+    // All three fall, and then the first is as it was, the second rises a little, and the third falls on.
+    set([40, 45, 60]);
+    scan.again(&game, &Condition::Decreased, Against::Last, &Progress::default()).expect("again");
+    set([50, 50, 55]);
+    let left_by = |condition: Condition, against: Against| {
+        let mut own = Scan::from_bytes(&scan.to_bytes()).expect("read again");
+        own.again(&game, &condition, against, &Progress::default()).expect("again");
+        return left(&own).into_iter().map(|at| return (at - HEAP) / 0x10).collect::<Vec<_>>();
+    };
+    assert_eq!(left_by(Condition::Increased, Against::Last), [0, 1]);
+    assert_eq!(left_by(Condition::Unchanged, Against::First), [0]);
+    assert_eq!(left_by(Condition::Decreased, Against::First), [1, 2]);
+    assert_eq!(left_by(Condition::DecreasedBy(wanted(kind, "15")), Against::First), [2]);
 }

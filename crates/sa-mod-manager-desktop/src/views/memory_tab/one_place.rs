@@ -8,6 +8,7 @@ use super::super::hints::memory as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{text_field, thousands, titled_card, told};
 use super::super::super::window::{EntryDraft, MemoryPanelState, PlaceAnswer, PlaceSide};
+use crate::live_memory::script::starting::Wish;
 use crate::theme::{self, colors};
 
 const LIST_HEIGHT: f32 = 340.0;
@@ -72,6 +73,21 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
                 }
             });
         });
+        if matches!(panel.place_side, PlaceSide::Code | PlaceSide::Writers)
+        {
+            ui.add_enabled_ui(is_open && !panel.place.trim().is_empty(), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(theme::muted(ui, "A script for the instruction there:"));
+                    for (hint, wish) in [(&hints::TAKE_OUT, Wish::TakeOut), (&hints::OWN_CODE, Wish::OwnCode)]
+                    {
+                        if ui.button(hint.name).explained(hint).clicked()
+                        {
+                            panel.make_script(ui.ctx(), wish);
+                        }
+                    }
+                });
+            });
+        }
         answer(ui, panel);
     });
 }

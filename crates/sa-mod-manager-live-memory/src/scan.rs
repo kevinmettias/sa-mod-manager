@@ -3,6 +3,7 @@
 //! known, everything is remembered and only what changed as expected is kept.
 
 mod comparison;
+pub mod group;
 mod storage;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -62,6 +63,19 @@ pub struct Candidate
     pub at: u64,
     /// The bytes of the number, the rest nothing. For a pattern there are none.
     pub before: [u8; 8],
+    /// The same at the first look of the search.
+    pub first: [u8; 8],
+}
+
+/// What a look compares a value with that changed, rose or stayed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Against
+{
+    /// The look before it.
+    #[default]
+    Last,
+    /// The first look of the search.
+    First,
 }
 
 /// A search that is under way.
@@ -71,7 +85,13 @@ pub struct Scan
     sought: Sought,
     alignment: u64,
     found: Found,
+    /// What was left before each of the last steps, the newest at the end.
+    earlier: Vec<Found>,
 }
+
+/// So many steps can be taken back, as long as they do not take more room than this together.
+const MOST_EARLIER: usize = 10;
+const MOST_EARLIER_BYTES: usize = 1 << 30;
 
 /// To stop a scan from outside, and to see how far it is.
 #[derive(Debug, Default)]
@@ -104,7 +124,7 @@ impl Scan
                 let bytes = space.bytes(range.start, usize::try_from(range.end.saturating_sub(range.start)).ok()?)?;
                 return Some(vec![Block { at: range.start, bytes }]);
             })?;
-            return Ok(Self { sought, alignment, found: Found::Everything(blocks) });
+            return Ok(Self { sought, alignment, found: Found::Everything(blocks), earlier: Vec::new() });
         }
         if condition.needs_earlier()
         {
@@ -128,14 +148,15 @@ impl Scan
                 _ => Vec::new(),
             });
         })?;
-        return Self::listed(sought, alignment, listed);
+        check_count(&listed)?;
+        return Ok(Self { sought, alignment, found: Found::Listed(listed), earlier: Vec::new() });
     }
 
     /// Look again, and keep the places where `condition` holds.
     ///
     /// # Errors
     /// When the scan was stopped. What was found before is still there then.
-    pub fn again(&mut self, space: &dyn Space, condition: &Condition, progress: &Progress) -> Result<(), String>
+    pub fn again(&mut self, space: &dyn Space, condition: &Condition, against: Against, progress: &Progress) -> Result<(), String>
     {
         if *condition == Condition::Unknown
         {
@@ -154,7 +175,7 @@ impl Scan
                 let test = Test::of(*kind, condition)?;
                 let runs = runs_of(places, kind.length());
                 in_parallel(&runs, progress, |run| {
-                    return Some(kept(space, run, &test));
+                    return Some(kept(space, run, &test, against));
                 })?
             }
             (Sought::Pattern(pattern), Found::Listed(places)) => {
@@ -166,17 +187,32 @@ impl Scan
             }
             (Sought::Pattern(_), Found::Everything(_)) => return Err("a pattern is never unknown".to_string()),
         };
-        *self = Self::listed(self.sought.clone(), self.alignment, listed)?;
+        check_count(&listed)?;
+        self.earlier.push(std::mem::replace(&mut self.found, Found::Listed(listed)));
+        let mut room = 0_usize;
+        let fits = self.earlier.iter().rev().take(MOST_EARLIER).take_while(|found| {
+            room = room.saturating_add(found.room());
+            return room <= MOST_EARLIER_BYTES;
+        });
+        let too_many = self.earlier.len().saturating_sub(fits.count());
+        self.earlier.drain(..too_many);
         return Ok(());
     }
 
-    fn listed(sought: Sought, alignment: u64, places: Vec<Candidate>) -> Result<Self, String>
+    /// Take the last step back, as when the wrong button was pressed. `false` when there is none to take back.
+    pub fn back(&mut self) -> bool
     {
-        if places.len() > MOST_LISTED
-        {
-            return Err(format!("{} places have that value; look for one that is less common", places.len()));
-        }
-        return Ok(Self { sought, alignment, found: Found::Listed(places) });
+        let earlier = self.earlier.pop();
+        let is_there = earlier.is_some();
+        self.found = earlier.unwrap_or_else(|| return std::mem::replace(&mut self.found, Found::Listed(Vec::new())));
+        return is_there;
+    }
+
+    /// How many steps can be taken back.
+    #[must_use]
+    pub fn steps_back(&self) -> usize
+    {
+        return self.earlier.len();
     }
 
     #[must_use]
@@ -218,6 +254,11 @@ impl Scan
     }
 }
 
+fn check_count(places: &[Candidate]) -> Result<(), String>
+{
+    return if places.len() > MOST_LISTED { Err(format!("{} places have that value; look for one that is less common", places.len())) } else { Ok(()) };
+}
+
 /// The stretches to look through, none larger than what is read at once.
 fn windows(space: &dyn Space, area: &Area, length: usize) -> Vec<Range<u64>>
 {
@@ -246,7 +287,7 @@ fn pattern_places(query: &Query, bytes: &[u8], at: u64, alignment: u64, own: usi
         let place = at.saturating_add(u64::try_from(index).unwrap_or(u64::MAX));
         if place.checked_rem(alignment) == Some(0)
         {
-            places.push(Candidate { at: place, before: [0; 8] });
+            places.push(Candidate { at: place, before: [0; 8], first: [0; 8] });
         }
         from = index.saturating_add(1);
     }
@@ -277,7 +318,7 @@ fn runs_of(places: &[Candidate], length: usize) -> Vec<&[Candidate]>
     return runs;
 }
 
-fn kept(space: &dyn Space, run: &[Candidate], test: &Test) -> Vec<Candidate>
+fn kept(space: &dyn Space, run: &[Candidate], test: &Test, against: Against) -> Vec<Candidate>
 {
     let (Some(first), Some(last)) = (run.first(), run.last()) else
     {
@@ -300,7 +341,8 @@ fn kept(space: &dyn Space, run: &[Candidate], test: &Test) -> Vec<Candidate>
     };
     let keep = |place: &Candidate| {
         let now = now(place)?;
-        return test.holds(now, place.before).then_some(Candidate { at: place.at, before: now });
+        let earlier = if against == Against::First { place.first } else { place.before };
+        return test.holds(now, earlier).then_some(Candidate { at: place.at, before: now, first: place.first });
     };
     return run.iter().filter_map(keep).collect();
 }

@@ -9,9 +9,12 @@ use crate::byte_editing::search::BytePattern;
 use crate::byte_editing::values::{Endian, ValueKind, hex};
 use crate::live_memory::place::Place;
 use crate::live_memory::pointer_search::{PointerMap, PointerOptions, still_leading};
-use crate::live_memory::scan::{Area, Condition, Progress, Scan, Sought};
+use crate::live_memory::scan::group::{Member, find_group};
+use crate::live_memory::scan::{Against, Area, Condition, Progress, Scan, Sought};
+use crate::live_memory::script::starting::Wish;
 use crate::live_memory::space::{Space, SpaceBytes};
 use crate::live_memory::structure::{Likely, members};
+use crate::live_memory::system::pause::StandStill;
 use crate::live_memory::system::trace::End;
 use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions, starts_before};
@@ -28,6 +31,8 @@ mod tests;
 
 pub(crate) use self::keeper::{Connection, Keeper, KeeperAsk, ShownEntry, ShownMemory};
 
+/// Values that belong together are looked for in so many bytes.
+const GROUP_BYTES: u64 = 256;
 /// So many of the places that were found are listed.
 pub(crate) const MOST_LISTED: usize = 200;
 
@@ -39,6 +44,16 @@ pub(crate) struct FoundPlace
     pub(crate) place: String,
 }
 
+/// Several values that stand close together.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FoundGroup
+{
+    /// The place of the first of them.
+    pub(crate) place: String,
+    /// Each value with how far it is from there.
+    pub(crate) values: Vec<(String, u64)>,
+}
+
 /// A search that was begun, between two of its steps.
 pub(crate) struct OpenSearch
 {
@@ -48,6 +63,8 @@ pub(crate) struct OpenSearch
     pub(crate) kind: String,
     pub(crate) count: u64,
     pub(crate) is_everything: bool,
+    /// How many of its steps can be taken back.
+    pub(crate) steps_back: usize,
     pub(crate) places: Vec<FoundPlace>,
 }
 
@@ -97,6 +114,15 @@ pub(crate) struct MemoryPanelState
     pub(crate) looks_at_code: bool,
     pub(crate) search: Option<OpenSearch>,
     pub(crate) searching: Option<Job<OpenSearch>>,
+    /// The next look compares with the first one, and not with the last.
+    pub(crate) against_first: bool,
+    /// The game stands still while it is searched.
+    pub(crate) searches_still: bool,
+    /// Values that stand close together, and where.
+    pub(crate) groups: Option<Vec<FoundGroup>>,
+    grouping: Option<Job<Vec<FoundGroup>>>,
+    /// A script for an instruction, on its way into the card for a new entry.
+    scripting: Option<Job<String>>,
     /// The place that is asked about, as it was written.
     pub(crate) place: String,
     pub(crate) place_side: PlaceSide,
@@ -185,6 +211,24 @@ impl MemoryPanelState
                 Err(why) => problem = Some(why),
             }
         }
+        if let Some(done) = self.grouping.as_ref().and_then(Job::take)
+        {
+            self.grouping = None;
+            match done
+            {
+                Ok(groups) => self.groups = Some(groups),
+                Err(why) => problem = Some(why),
+            }
+        }
+        if let Some(done) = self.scripting.as_ref().and_then(Job::take)
+        {
+            self.scripting = None;
+            match done
+            {
+                Ok(script) => self.draft = Some(EntryDraft { script: Some(script), ..EntryDraft::default() }),
+                Err(why) => problem = Some(why),
+            }
+        }
         if let Some(done) = self.comparing.as_ref().and_then(Job::take)
         {
             self.comparing = None;
@@ -200,7 +244,12 @@ impl MemoryPanelState
     /// Whether it is not known yet how the game stands, or something is still looked for.
     pub(crate) fn is_loading(&self) -> bool
     {
-        return self.shown().connection == Connection::Unknown || self.searching.is_some() || self.asking.is_some() || self.comparing.is_some();
+        return self.shown().connection == Connection::Unknown || self.searching.is_some() || self.asking.is_some() || self.comparing.is_some() || self.is_grouping();
+    }
+
+    pub(crate) fn is_grouping(&self) -> bool
+    {
+        return self.grouping.is_some();
     }
 
     pub(crate) fn shown(&self) -> ShownMemory
@@ -224,7 +273,10 @@ impl MemoryPanelState
     /// Begin a search, or go on with the one that is open.
     pub(crate) fn begin_search(&mut self, context: &egui::Context, text: &str, is_first: bool)
     {
+        self.groups = None;
         let (root, text, kind) = (self.game_root(), text.to_string(), self.search_kind.clone());
+        let is_still = self.searches_still;
+        let against = if self.against_first { Against::First } else { Against::Last };
         let is_everywhere = self.looks_at_code;
         let open = if is_first { None } else { self.search.take() };
         if is_first
@@ -232,12 +284,65 @@ impl MemoryPanelState
             self.search = None;
         }
         self.searching = Some(Job::begin(context, move |progress| {
-            let memory = GameMemory::open(&root, None, Purpose::Look)?;
+            let memory = GameMemory::open(&root, None, purpose_of_search(is_still))?;
+            // It goes on when this is dropped, however the search ends.
+            let _standing = is_still.then(|| return StandStill::of(&memory.program)).transpose().map_err(AppError::Usage)?;
             return match open
             {
-                Some(open) => next_step(&memory, open, &text, progress),
+                Some(open) => next_step(&memory, open, &text, against, progress),
                 None => first_step(&memory, kind, &text, is_everywhere, progress),
             };
+        }));
+    }
+
+    /// Look once for several values that stand close together, `i32:100 f32:50`.
+    pub(crate) fn begin_group(&mut self, context: &egui::Context, texts: &str)
+    {
+        self.search = None;
+        self.groups = None;
+        let (root, texts, is_still) = (self.game_root(), texts.to_string(), self.searches_still);
+        self.grouping = Some(Job::begin(context, move |progress| {
+            let members: Vec<Member> = texts.split_whitespace().map(Member::parse).collect::<Result<_, _>>().map_err(AppError::Usage)?;
+            let memory = GameMemory::open(&root, None, purpose_of_search(is_still))?;
+            let _standing = is_still.then(|| return StandStill::of(&memory.program)).transpose().map_err(AppError::Usage)?;
+            let found = find_group(&memory.program, &members, GROUP_BYTES, &Area::default(), progress).map_err(AppError::Usage)?;
+            return Ok(found.iter().take(MOST_LISTED).map(|group| {
+                let begin = group.at();
+                let values = texts.split_whitespace().zip(&group.places).map(|(text, at)| return (text.to_string(), at.saturating_sub(begin)));
+                return FoundGroup { place: Place::of(&memory.program, begin).to_string(), values: values.collect() };
+            }).collect());
+        }));
+    }
+
+    /// Whether what is typed names several values with their kinds.
+    pub(crate) fn is_group_typed(&self) -> bool
+    {
+        let mut texts = self.search_text.split_whitespace();
+        return self.search_text.split_whitespace().count() > 1 && texts.all(|text| return text.contains(':'));
+    }
+
+    /// Take the last step of the search back.
+    pub(crate) fn step_back(&mut self, context: &egui::Context)
+    {
+        let Some(mut open) = self.search.take() else
+        {
+            return;
+        };
+        let root = self.game_root();
+        self.searching = Some(Job::begin(context, move |_| {
+            let memory = GameMemory::open(&root, None, Purpose::Look)?;
+            open.scan.back();
+            return Ok(opened(&memory, open.scan, open.kind));
+        }));
+    }
+
+    /// Make a script for the instruction at the place, which the card for a new entry shows then.
+    pub(crate) fn make_script(&mut self, context: &egui::Context, wish: Wish)
+    {
+        let (root, place) = (self.game_root(), self.place.clone());
+        self.scripting = Some(Job::begin(context, move |_| {
+            let memory = GameMemory::open(&root, None, Purpose::Look)?;
+            return memory.starting_script(memory.place(&place)?, wish);
         }));
     }
 
@@ -277,7 +382,13 @@ fn first_step(memory: &GameMemory, kind: String, text: &str, is_everywhere: bool
     return Ok(opened(memory, scan, kind));
 }
 
-fn next_step(memory: &GameMemory, open: OpenSearch, text: &str, progress: &Progress) -> Result<OpenSearch, AppError>
+/// A game that is to stand still has to be one that may be changed.
+fn purpose_of_search(is_still: bool) -> Purpose
+{
+    return if is_still { Purpose::Change } else { Purpose::Look };
+}
+
+fn next_step(memory: &GameMemory, open: OpenSearch, text: &str, against: Against, progress: &Progress) -> Result<OpenSearch, AppError>
 {
     if open.run != memory.run
     {
@@ -289,7 +400,7 @@ fn next_step(memory: &GameMemory, open: OpenSearch, text: &str, progress: &Progr
         Sought::Number(kind) => Condition::parse(*kind, text).map_err(AppError::Usage)?,
         Sought::Pattern(_) => Condition::Unchanged,
     };
-    scan.again(&memory.program, &condition, progress).map_err(AppError::Usage)?;
+    scan.again(&memory.program, &condition, against, progress).map_err(AppError::Usage)?;
     return Ok(opened(memory, scan, kind));
 }
 
@@ -298,7 +409,7 @@ fn opened(memory: &GameMemory, scan: Scan, kind: String) -> OpenSearch
     let places = scan.places(MOST_LISTED).iter().map(|found| {
         return FoundPlace { at: found.at, place: Place::of(&memory.program, found.at).to_string() };
     });
-    return OpenSearch { run: memory.run, count: scan.count(), is_everything: scan.is_everything(), places: places.collect(), scan, kind };
+    return OpenSearch { run: memory.run, count: scan.count(), is_everything: scan.is_everything(), steps_back: scan.steps_back(), places: places.collect(), scan, kind };
 }
 
 /// So long instructions are waited for that use a place.

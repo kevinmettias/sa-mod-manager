@@ -1,8 +1,9 @@
+use super::pause::{StandStill, is_paused, pause, resume};
 use super::trace::{End, TraceOptions, trace};
 use super::watch::{Use, WatchOptions, watch};
 use super::*;
 use crate::place::Names;
-use crate::scan::{Area, Condition, Progress, Scan, Sought, Wanted};
+use crate::scan::{Against, Area, Condition, Progress, Scan, Sought, Wanted};
 use crate::script::{switch_off, switch_on};
 use sa_mod_manager_byte_editing::values::NumberKind;
 use std::io::{BufRead, BufReader};
@@ -121,7 +122,7 @@ fn a_value_that_falls_is_found_in_a_program_that_runs()
     for _ in 0..3
     {
         std::thread::sleep(Duration::from_millis(40));
-        scan.again(&program, &Condition::Decreased, &Progress::default()).expect("again");
+        scan.again(&program, &Condition::Decreased, Against::Last, &Progress::default()).expect("again");
     }
     let left: Vec<u64> = scan.places(10).iter().map(|place| return place.at).collect();
     assert_eq!(left, [game.health]);
@@ -187,6 +188,29 @@ fn a_program_is_followed_from_a_place_on_and_runs_on_afterwards()
     let after = game.health();
     std::thread::sleep(Duration::from_millis(60));
     assert!(game.health() < after, "it still runs");
+}
+
+#[test]
+fn a_program_stands_still_until_it_is_let_go()
+{
+    let game = Game::begin();
+    let program = game.open(Access::Change);
+    let falls = || {
+        let before = game.health();
+        std::thread::sleep(Duration::from_millis(60));
+        return game.health() < before;
+    };
+    assert!(falls() && !is_paused(&program) && !resume(&program));
+    pause(&program).expect("it stops");
+    assert!(is_paused(&program) && !falls());
+    assert!(pause(&program).expect_err("it stands already").contains("already"));
+    drop(StandStill::of(&program).expect("it stands already"));
+    assert!(is_paused(&program), "who stopped it lets it go on, and nobody else");
+    assert!(resume(&program) && falls());
+    let still = StandStill::of(&program).expect("it stops");
+    assert!(!falls());
+    drop(still);
+    assert!(falls());
 }
 
 fn instructions_length(program: &RunningProgram, at: u64) -> usize

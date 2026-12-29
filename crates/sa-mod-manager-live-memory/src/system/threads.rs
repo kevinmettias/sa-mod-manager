@@ -43,6 +43,9 @@ pub(super) enum Next
     Free,
 }
 
+/// What the system answers when a thread cannot be stopped or let go.
+const REFUSED: u32 = u32::MAX;
+
 /// The processor stops after the next instruction when this is set.
 const TRAP: u32 = 1 << 8;
 
@@ -93,6 +96,34 @@ impl Thread
         // SAFETY: takes plain numbers; the handle is null when the system refuses.
         let handle = unsafe { OpenThread(rights, 0, thread_id) };
         return (!handle.is_null()).then(|| return Self { handle: Owned(handle), width });
+    }
+
+    /// Stop it once more than it is stopped already. `false` when the system refuses.
+    pub(super) fn stop(&self) -> bool
+    {
+        // SAFETY: the handle is ours and valid.
+        return unsafe { SuspendThread(self.handle.0) } != REFUSED;
+    }
+
+    /// Take one stop back.
+    pub(super) fn go_on(&self) -> bool
+    {
+        // SAFETY: the handle is ours and valid.
+        return unsafe { ResumeThread(self.handle.0) } != REFUSED;
+    }
+
+    /// Whether somebody stopped it. The system only tells that when it is stopped once more.
+    pub(super) fn is_stopped(&self) -> bool
+    {
+        // SAFETY: the handle is ours and valid.
+        let before = unsafe { SuspendThread(self.handle.0) };
+        if before == REFUSED
+        {
+            // A thread that has just ended keeps nobody waiting.
+            return true;
+        }
+        self.go_on();
+        return before > 0;
     }
 
     /// Do something while the thread stands still.

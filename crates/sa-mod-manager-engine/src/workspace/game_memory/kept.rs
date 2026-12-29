@@ -175,8 +175,77 @@ pub(super) fn keep_taken_clocks(game_root: &Path, run: Run, taken: &Applied) -> 
     return write(game_root, CLOCKS_FILE, &SwitchedOn { process_id: run.process_id, started: run.started, scripts });
 }
 
-/// Keep a search, for the next command to go on with.
+/// So many steps of a search can be taken back.
+const EARLIER_SCANS: usize = 5;
+/// A step that takes more room than this on the disk is not kept.
+const LARGEST_EARLIER: u64 = 1 << 30;
+
+/// The search as it was `steps` before now.
+fn earlier_scan(game_root: &Path, steps: usize) -> PathBuf
+{
+    return if steps == 0 { path_of(game_root, SCAN_FILE) } else { path_of(game_root, &format!("earlier-{steps}-{SCAN_FILE}")) };
+}
+
+/// Keep a search after another step of it. The one before it can be taken back with [`step_back`].
+pub fn keep_next_scan(game_root: &Path, run: Run, scan: &Scan) -> Result<(), AppError>
+{
+    let is_small = fs::metadata(earlier_scan(game_root, 0)).is_ok_and(|about| return about.len() <= LARGEST_EARLIER);
+    if is_small
+    {
+        for steps in (0..EARLIER_SCANS).rev()
+        {
+            let (from, to) = (earlier_scan(game_root, steps), earlier_scan(game_root, steps.saturating_add(1)));
+            if from.is_file()
+            {
+                fs::rename(&from, &to).map_err(|err| return AppError::Usage(format!("cannot keep the last step of the search in {}: {err}", to.display())))?;
+            }
+        }
+    }
+    else
+    {
+        forget_earlier(game_root);
+    }
+    return keep(game_root, run, scan);
+}
+
+/// Take the last step of the search back. Returns the search as it was before.
+pub fn step_back(game_root: &Path, run: Run) -> Result<Scan, AppError>
+{
+    kept_scan(game_root, run)?;
+    if !earlier_scan(game_root, 1).is_file()
+    {
+        return Err(AppError::Usage("no step of this search can be taken back".to_string()));
+    }
+    for steps in 0..EARLIER_SCANS
+    {
+        let (from, to) = (earlier_scan(game_root, steps.saturating_add(1)), earlier_scan(game_root, steps));
+        if from.is_file()
+        {
+            fs::rename(&from, &to).map_err(|err| return AppError::Usage(format!("cannot take the step back to {}: {err}", to.display())))?;
+        }
+    }
+    return kept_scan(game_root, run);
+}
+
+fn forget_earlier(game_root: &Path)
+{
+    for path in (1..=EARLIER_SCANS).map(|steps| return earlier_scan(game_root, steps)).filter(|path| return path.is_file())
+    {
+        if let Err(error) = fs::remove_file(&path)
+        {
+            log_warn!("a step of the last search stays in {}: {error}", path.display());
+        }
+    }
+}
+
+/// Keep a search that was just begun, for the next command to go on with.
 pub fn keep_scan(game_root: &Path, run: Run, scan: &Scan) -> Result<(), AppError>
+{
+    forget_earlier(game_root);
+    return keep(game_root, run, scan);
+}
+
+fn keep(game_root: &Path, run: Run, scan: &Scan) -> Result<(), AppError>
 {
     let mut bytes = run.process_id.to_le_bytes().to_vec();
     bytes.extend(run.started.to_le_bytes());
@@ -200,6 +269,7 @@ pub fn kept_scan(game_root: &Path, run: Run) -> Result<Scan, AppError>
 
 pub fn forget_scan(game_root: &Path)
 {
+    forget_earlier(game_root);
     let path = path_of(game_root, SCAN_FILE);
     if path.is_file()
         && let Err(error) = fs::remove_file(&path)

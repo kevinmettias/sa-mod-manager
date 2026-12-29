@@ -7,6 +7,7 @@ use crate::game::GameContext;
 use crate::game_launch::{is_in_folder, program_start_ticks, running_install_programs, running_program_names};
 use crate::prelude::{AppError, Path, PathBuf};
 use sa_mod_manager_live_memory::place::{Names, Place};
+use sa_mod_manager_live_memory::script::starting::{Wish, starting_script};
 use sa_mod_manager_live_memory::script::{Applied, switch_off, switch_on};
 use sa_mod_manager_live_memory::space::{Module, Space};
 use sa_mod_manager_live_memory::speed;
@@ -207,6 +208,12 @@ impl GameMemory
 
 impl GameMemory
 {
+    /// A script to begin with, for the instruction at a place: it takes it out, or puts own code in its place.
+    pub fn starting_script(&self, place: u64, wish: Wish) -> Result<String, AppError>
+    {
+        return starting_script(&self.program, place, wish).map_err(AppError::Usage);
+    }
+
     /// What the game does from a place in its code on. Only its own files are followed, those of its mods
     /// included, and what they call of the system is run and not shown.
     pub fn trace(&self, place: u64, most_steps: usize, goes_into_calls: bool, most_time: Duration, is_stopped: &AtomicBool) -> Result<Trace, AppError>

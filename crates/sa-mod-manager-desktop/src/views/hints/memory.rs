@@ -111,6 +111,16 @@ hints! {
         why: "It leads from a number to the part of the game that decides about it.",
         when: "When you found a value and want more than to change it once.",
     }
+    TAKE_OUT = "Take it out" {
+        what: "Writes a script that puts nothing in the place of this instruction, and opens it as a new entry. Nothing in the game changes before you add it and switch it on.",
+        why: "Without the instruction that takes health or money away, nobody loses any.",
+        when: "After a watch showed which instruction changes the value, and you clicked it.",
+    }
+    OWN_CODE = "Own code in its place" {
+        what: "Writes a script that jumps to code of your own, runs what stood there after it and goes back. It opens as a new entry.",
+        why: "You can change what the instruction does, and not only leave it out.",
+        when: "When you know a little machine code: halve the damage, or add twice the money.",
+    }
     STEPS = "Step by step" {
         what: "Waits until the game comes to this place in its code, and lists every instruction that it runs from there to the end of the function, with the registers that each one changed.",
         why: "You see which way the game took and with which numbers, and not only what could happen.",
@@ -196,6 +206,11 @@ hints! {
         why: "The badge reminds you which key does what.",
         when: "Before you go into the game, to have the keys in mind.",
     }
+    STAND_STILL = "Stand still" {
+        what: "Stops the whole game where it is, sound and picture too, until you press it again. It also goes on when you close this window.",
+        why: "You can look around in its memory and change values in peace.",
+        when: "In the middle of something that would go on without you.",
+    }
     SPEED_STEP = "A speed" {
         what: "Lets time in the game pass at this speed from now on. The game goes on running while it changes.",
         why: "One click is enough, and 1 brings back the usual speed.",
@@ -230,6 +245,26 @@ hints! {
         what: "Keeps only the places whose value did not change since the search before.",
         why: "It sorts out clocks, positions and everything else that never stands still.",
         when: "After you waited or walked around without touching the value you look for.",
+    }
+    STEP_BACK = "One step back" {
+        what: "Takes the last step of the search back. The places that it threw away are there again.",
+        why: "A wrong button or a wrong number does not cost you the whole search.",
+        when: "When suddenly no place is left, or you pressed Rose where it fell. Up to ten steps can be taken back.",
+    }
+    AGAINST_FIRST = "Compare with the first search" {
+        what: "Rose, Fell, Changed and Is the same then speak of the very first search, and not of the last step.",
+        why: "A value that goes up and down is easily lost from step to step, but it can be compared with how it began.",
+        when: "When the value is again what it was at the beginning: tick this and press Is the same.",
+    }
+    SEARCH_STILL = "The game stands still while it is searched" {
+        what: "Stops the game for as long as the search takes, mostly less than a second, and lets it go on by itself.",
+        why: "Nothing changes while it is read, so values that change all the time are found as well.",
+        when: "When you look for a place, a speed or a timer.",
+    }
+    A_GROUP = "Values that stand together" {
+        what: "Where the first of them is, and how far each is from there. Click it to see what else is in this structure.",
+        why: "What belongs to one player or one car stands close together, so more of it is right beside.",
+        when: "When only a few places are listed. The one that changes with the game is the right one.",
     }
     BEGIN_ANEW = "Begin anew" {
         what: "Forgets the places that are left and goes back to a first search. The table is not touched.",

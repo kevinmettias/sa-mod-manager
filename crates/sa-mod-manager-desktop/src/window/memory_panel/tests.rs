@@ -41,3 +41,14 @@ fn a_game_that_does_not_run_is_said_to_be_so_and_its_own_table_is_shown()
     let rows: Vec<_> = rows.iter().map(|row| return (row.entry.name.as_str(), row.key.as_deref(), row.is_own)).collect();
     assert_eq!(rows, [("Gold", Some("Num1"), true)]);
 }
+
+#[test]
+fn several_values_with_their_kinds_are_a_group()
+{
+    let is_group = |text: &str| return MemoryPanelState { search_text: text.to_string(), ..MemoryPanelState::default() }.is_group_typed();
+    assert!(is_group("i32:100 f32:50") && is_group("  i32:100   f32:0.5..1  i32:350 "));
+    for one in ["100", "i32:100", "100 50", "i32:100 50", "up:5", ""]
+    {
+        assert!(!is_group(one), "{one}");
+    }
+}

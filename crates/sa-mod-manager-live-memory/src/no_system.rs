@@ -176,6 +176,42 @@ pub mod trace
     }
 }
 
+pub mod pause
+{
+    use super::RunningProgram;
+    use std::marker::PhantomData;
+
+    #[must_use]
+    pub fn is_paused(program: &RunningProgram) -> bool
+    {
+        match *program {}
+    }
+
+    /// # Errors
+    /// Never: there is no program that it could be called for.
+    pub fn pause(program: &RunningProgram) -> Result<(), String>
+    {
+        match *program {}
+    }
+
+    pub fn resume(program: &RunningProgram) -> bool
+    {
+        match *program {}
+    }
+
+    pub struct StandStill<'program>(PhantomData<&'program RunningProgram>);
+
+    impl<'program> StandStill<'program>
+    {
+        /// # Errors
+        /// Never: there is no program that it could be called for.
+        pub fn of(program: &'program RunningProgram) -> Result<Self, String>
+        {
+            match *program {}
+        }
+    }
+}
+
 /// The keyboard is not asked here, as there is no game to play.
 pub mod keys
 {

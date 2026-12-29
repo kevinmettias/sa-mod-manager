@@ -267,6 +267,46 @@ fn while_it_plays(game: &mut Game, args: &[&str]) -> serde_json::Value
 }
 
 #[test]
+fn a_search_is_taken_back_compared_with_its_beginning_and_the_game_stands_still()
+{
+    let mut game = Game::begin("memory-steps");
+    let count = |report: &serde_json::Value| return report["count"].as_u64().expect("a count");
+    let first = game.json(&["memory", "scan", "73519287", "--type", "i32", "--still"]);
+    assert!(count(&first) >= 1, "{first}");
+    assert_eq!(game.tell("500"), 500, "it goes on after the search");
+    assert_eq!(count(&game.json(&["memory", "next", "500"])), 1);
+    assert_eq!(count(&game.json(&["memory", "next", "up"])), 0);
+    assert_eq!(count(&game.json(&["memory", "back"])), 1);
+    assert_eq!(count(&game.json(&["memory", "next", "down", "--first"])), 1);
+    game.tell("73519287");
+    assert_eq!(count(&game.json(&["memory", "next", "same", "--first"])), 1);
+    assert_eq!(count(&game.json(&["memory", "next", "same", "--first"])), 1);
+    game.out(&["memory", "forget"]);
+    assert!(refusal(&game.root, &["memory", "back"]).contains("no search"));
+
+    assert!(refusal(&game.root, &["memory", "group", "i32:1"]).contains("2 to"));
+    game.out(&["memory", "pause"]);
+    assert!(refusal(&game.root, &["memory", "pause"]).contains("already"));
+    assert!(game.out(&["memory", "resume"]).contains("goes on"));
+    assert_eq!(game.tell("9"), 9, "it goes on");
+}
+
+#[test]
+fn a_script_is_made_for_the_instruction_that_changes_a_value()
+{
+    let mut game = Game::begin("memory-make-script");
+    let gold = game.gold.clone();
+    let writers = while_it_plays(&mut game, &["memory", "watch", &gold, "--limit", "1", "--for", "20"]);
+    let place = writers[0]["place"].as_str().expect("an instruction").to_string();
+    assert!(game.out(&["memory", "script", &place, "--name", "Keep the gold"]).contains("keep-the-gold"));
+    let before = game.tell("30");
+    game.out(&["memory", "on", "keep-the-gold"]);
+    assert_eq!(game.tell("99"), before, "nobody writes the gold any more");
+    game.out(&["memory", "off", "keep-the-gold"]);
+    assert_eq!(game.tell("99"), 99);
+}
+
+#[test]
 fn the_game_is_followed_from_the_instruction_that_changes_a_value()
 {
     let mut game = Game::begin("memory-trace");

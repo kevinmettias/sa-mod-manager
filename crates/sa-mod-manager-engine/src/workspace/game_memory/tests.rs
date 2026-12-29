@@ -94,3 +94,35 @@ fn a_key_belongs_to_one_entry_and_goes_with_it()
     own.remove(&gold).expect("the entry goes");
     assert!(own.keys.is_empty(), "and its key with it");
 }
+
+#[test]
+fn the_steps_of_a_search_are_kept_and_taken_back()
+{
+    use sa_mod_manager_byte_editing::values::NumberKind;
+    use sa_mod_manager_live_memory::scan::{Against, Area, Condition, Progress, Scan, Sought};
+    use sa_mod_manager_live_memory::system::{Access, RunningProgram};
+    use super::kept::{keep_next_scan, keep_scan, step_back};
+    // The test itself is a program with a memory.
+    let program = RunningProgram::open(std::process::id(), Access::Read).expect("this program");
+    let mark = Box::new(0x5EED_1234_ABCD_0001_u64);
+    let at = std::ptr::from_ref(mark.as_ref()).addr() as u64;
+    let area = Area { range: at..at + 8, ..Area::default() };
+    let root = test_fixture_root("game-memory-steps");
+    let run = Run { process_id: std::process::id(), started: 1 };
+    let mut scan = Scan::first(&program, Sought::Number(NumberKind::U64), &Condition::Unknown, &area, &Progress::default()).expect("a scan");
+    keep_scan(&root, run, &scan).expect("kept");
+    assert!(step_back(&root, run).is_err(), "nothing came before the first look");
+    for condition in [Condition::Unchanged, Condition::Changed]
+    {
+        scan.again(&program, &condition, Against::Last, &Progress::default()).expect("again");
+        keep_next_scan(&root, run, &scan).expect("kept");
+    }
+    assert_eq!(kept_scan(&root, run).expect("kept").count(), 0);
+    assert_eq!(step_back(&root, run).expect("one back").count(), 1);
+    assert!(step_back(&root, run).expect("two back").is_everything());
+    assert!(step_back(&root, run).is_err());
+    keep_next_scan(&root, run, &scan).expect("kept");
+    keep_scan(&root, run, &scan).expect("a new search");
+    assert!(step_back(&root, run).is_err(), "a new search has no steps yet");
+    assert_eq!(*mark, 0x5EED_1234_ABCD_0001);
+}

@@ -98,6 +98,10 @@ the table stands for its place too.
 | Hold values | `memory hold health=100 armour=100`; `health+` may still rise and `money-` still fall |
 | Find a value | `memory scan 100 --type i32`, change it in the game, `memory next 95`, and so on |
 | Find a value that is not shown | `memory scan unknown --type f32`, then `memory next down`, `up`, `changed`, `same`, `down:5`, `>10` or `10..20` |
+| Take a wrong step back | `memory back`, up to five times |
+| Compare with the first search, and not with the last step | `memory next same --first`; also `up`, `down`, `changed` and `down:5` |
+| Find several values that stand close together, in one go | `memory group i32:100 f32:50 i32:350 --within 256`, in whatever order they stand |
+| Let the game stand still | `memory pause`, `memory resume`; or only while it is searched, `--still` with `scan`, `next` and `group` |
 | Find bytes or a text | `memory scan "8B 45 ?? 89" --type hex --all`; `--all` looks at code too |
 | Keep what was found | `memory add main+77CE50 --name Money --type i32 --max 999999` |
 | Find the way that lasts over a restart | `memory pointers <place>`, start the game anew, find the value again, `memory pointers <place> --again` |
@@ -109,6 +113,7 @@ the table stands for its place too.
 | See which mods changed the program | `memory changes`, and `memory changes --by <mod or file>` for the places of one |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
 | Switch an entry while playing | `memory key money Num1`, `memory key money none` |
+| Make a script for an instruction | `memory script <place>` takes it out, `--own` puts your code in its place; `--name "No damage"` adds it to the table |
 | Switch a script on and off | `memory add --script <file> --name "No reload"`, `memory on no-reload`, `memory off no-reload` |
 
 Scripts are in the language of Cheat Engine's auto assembler: `[ENABLE]`, `[DISABLE]`, `aobscan`, `alloc`,
@@ -121,6 +126,11 @@ ends in, and says how many places each mod changed. Where two of them changed co
 both, as that is where they may be in each other's way. A changed number, or code that was only taken out, leads
 nowhere, so nothing tells who did it. When the code is packed in the file, as in some games from Steam, only the
 jumps into other files are found. `--in <file>` looks at another file that the game loaded.
+
+**From a value to a script.** Find the value, `memory watch <place>` to see which instruction writes it, and
+`memory script <that instruction> --name "No damage"` to have it taken out by an entry of the table. On the Memory page
+these are three clicks: **What writes it**, the instruction in the list, **Take it out**. The script finds its place by
+the bytes around it, so it still fits after a new start, and mostly in another version of the game too.
 
 The speed is changed at the clocks that the files of the game ask for the time. A game that finds its clocks in
 another way says so and stays as it is, and one that counts pictures and not time does not change.

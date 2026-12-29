@@ -9,7 +9,7 @@ use eframe::egui;
 use crate::byte_editing::values::ValueKind;
 use crate::game_launch::is_program_running_as;
 use crate::live_memory::hotkey::{Hotkey, KeysDown};
-use crate::live_memory::system::keys;
+use crate::live_memory::system::{keys, pause};
 use crate::live_memory::table::{Entry, Hold, Holding, Reading};
 use crate::prelude::AppError;
 use crate::workspace::game_memory::kept::{keep_own_table, own_table};
@@ -63,6 +63,8 @@ pub(crate) struct ShownMemory
     pub(crate) rows: Vec<ShownEntry>,
     /// How fast time goes for the game, where 1 is as usual.
     pub(crate) speed: Option<f64>,
+    /// The game was let stand still from here.
+    pub(crate) stands_still: bool,
     /// The values at the places that a search found, in their order.
     pub(crate) looked_at: Vec<Option<String>>,
 }
@@ -74,6 +76,8 @@ pub(crate) enum KeeperAsk
     Hold { id: String, hold: Hold },
     Release(String),
     Speed(f64),
+    /// Let the game stand still, or go on.
+    Stand { is_still: bool },
     /// Give an entry a key, or take it away.
     Key { id: String, key: Option<String> },
     Switch { id: String, is_on: bool },
@@ -122,6 +126,7 @@ impl Keeper
             looked: None,
             hotkeys: hotkeys_of(root),
             keys_down: KeysDown::default(),
+            stands_still: false,
         };
         std::thread::spawn(move || work.go_on(&asked));
         return Self { root: root.to_path_buf(), asks, shared };
@@ -168,6 +173,19 @@ struct Work
     /// Which entry each key switches.
     hotkeys: Vec<(Hotkey, String)>,
     keys_down: KeysDown,
+    /// The game was let stand still. It goes on when the window is closed, as nobody else would let it.
+    stands_still: bool,
+}
+
+impl Drop for Work
+{
+    fn drop(&mut self)
+    {
+        if let Some(memory) = self.memory.as_ref().filter(|_| return self.stands_still)
+        {
+            pause::resume(&memory.program);
+        }
+    }
 }
 
 fn hotkeys_of(root: &Path) -> Vec<(Hotkey, String)>
@@ -200,7 +218,7 @@ impl Work
                 Err(RecvTimeoutError::Disconnected) => return,
             }
             let is_watched = locked(&self.shared.watched).elapsed() < UNWATCHED_AFTER;
-            if !is_watched && self.holding.is_empty() && self.hotkeys.is_empty()
+            if !is_watched && self.holding.is_empty() && self.hotkeys.is_empty() && !self.stands_still
             {
                 // Nobody looks, so the game is let go.
                 self.memory = None;
@@ -212,6 +230,7 @@ impl Work
                 self.memory = None;
                 self.holding = Holding::default();
                 self.looked = None;
+                self.stands_still = false;
                 tried_last = None;
             }
             if self.memory.is_none() && is_due(tried_last, TRY_EVERY)
@@ -245,6 +264,7 @@ impl Work
         {
             Ok(memory) => {
                 let version = memory.version.clone();
+                self.stands_still = pause::is_paused(&memory.program);
                 self.memory = Some(memory);
                 Connection::Open { version, only_looking: self.only_looking.clone() }
             }
@@ -338,6 +358,7 @@ impl Work
         let mut shown = locked(&self.shared.shown);
         shown.connection = self.connection.clone();
         shown.speed = speed;
+        shown.stands_still = self.stands_still;
         shown.rows = rows;
         shown.looked_at = looked_at;
         drop(shown);
@@ -381,6 +402,19 @@ impl Work
                 return self.reload();
             }
             KeeperAsk::Speed(factor) => return self.changing()?.set_speed(factor),
+            KeeperAsk::Stand { is_still } => {
+                let program = &self.changing()?.program;
+                if is_still
+                {
+                    pause::pause(program).map_err(AppError::Usage)?;
+                }
+                else
+                {
+                    pause::resume(program);
+                }
+                self.stands_still = is_still;
+                return Ok(());
+            }
             KeeperAsk::Switch { id, is_on } => {
                 let memory = self.changing()?;
                 return if is_on { memory.switch_on(&id) } else { memory.switch_off(&id) };

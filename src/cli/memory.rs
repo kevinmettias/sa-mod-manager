@@ -13,16 +13,17 @@ mod changes;
 mod following;
 mod looking;
 mod searching;
+mod standing;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, found, forget, show, code, structure, pointers, template, copy, watch, trace, changes, speed, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, back, group, found, forget, show, code, structure, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--program", "--type", "--name", "--group", "--note", "--at", "--length", "--limit", "--for", "--search", "--min",
-        "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by",
+        "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by", "--within",
     ],
-    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls"],
+    without: &["--json", "--all", "--again", "--reads", "--runs", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own"],
     repeated: &[],
 };
 
@@ -46,6 +47,8 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "open" => table::open_elsewhere(given),
         "scan" => searching::scan(given),
         "next" => searching::next(given),
+        "back" => searching::back(given),
+        "group" => searching::group(given),
         "found" => searching::found(given),
         "forget" => searching::forget(given),
         "pointers" => searching::pointers(given),
@@ -56,6 +59,9 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "copy" => looking::copy(given),
         "watch" => looking::watch_place(given),
         "trace" => following::trace(given),
+        "script" => standing::script(given),
+        "pause" => standing::stand(given, true),
+        "resume" => standing::stand(given, false),
         "changes" => changes::changes(given),
         "speed" => speed(given),
         "key" => table::key(given),

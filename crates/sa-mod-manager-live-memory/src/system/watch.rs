@@ -244,7 +244,7 @@ fn close_files(event: &DEBUG_EVENT)
     }
 }
 
-fn threads_of(process_id: u32) -> Vec<u32>
+pub(super) fn threads_of(process_id: u32) -> Vec<u32>
 {
     // SAFETY: takes plain numbers.
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
