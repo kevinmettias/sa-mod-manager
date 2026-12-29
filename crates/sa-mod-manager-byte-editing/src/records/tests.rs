@@ -130,3 +130,13 @@ fn a_column_is_read_as_another_kind()
     assert!(list.read_as(&bytes, &last, kind("f64")).is_err());
     assert!(list.read_as(&bytes, &Column { offset: 1, ..last }, kind("u8")).is_err());
 }
+
+#[test]
+fn a_list_is_found_in_a_piece_of_something_larger()
+{
+    let bytes = save(20);
+    let copied = crate::source::Copied { at: 0x100_0000, bytes };
+    let found = Records::around(&copied, 0x100_0000 + 704 + 9 * 48 + 30, None).expect("a list");
+    assert_eq!((found.from, found.length, found.count), (0x100_0000 + 704, LENGTH, 20));
+    assert!(Records::around(&copied, 0xFF_0000, None).is_none(), "nothing is known there");
+}

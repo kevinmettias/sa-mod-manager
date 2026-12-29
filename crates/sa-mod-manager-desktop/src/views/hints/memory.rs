@@ -6,6 +6,11 @@ hints! {
         why: "What a guide tells you is in your table after a minute.",
         when: "When you know the place of a value already and do not need to search for it.",
     }
+    TAKE_BACK = "Take back" {
+        what: "Puts the bytes back that stood there before your last change: a value that you typed, one for a whole list, or values that you put back together. Where the game has written since, its own value stays. Press it again for the change before.",
+        why: "You can try something out without starting the game anew when it goes wrong.",
+        when: "When a change did something else than you wanted. Scripts have a switch of their own, and what was changed in an earlier start of the game is gone with it.",
+    }
     MORE_TABLES = "Tables of other programs" {
         what: "Takes entries in from a table file, writes yours out as one, or hands your table to a memory tool on this computer.",
         why: "Tables that others made for this game can be used here, and yours by them.",
@@ -200,6 +205,36 @@ hints! {
         what: "The bytes from this place on, each read as what it most likely is: a number, a real number, a text or the address of something else.",
         why: "Health, armour and position of one person mostly stand close together.",
         when: "When you know one value of a thing and want the others.",
+    }
+    LISTED = "As a table" {
+        what: "Finds the list of equal records that this place is in and shows it as a table, one row for each person, car or shop, which goes on with the game. What has just changed stands out.",
+        why: "From the health of one person you get to that of all of them, and see which column is what while you play.",
+        when: "When you know one value of a thing of which the game has many.",
+    }
+    LISTED_ALL = "Every column" {
+        what: "Shows the columns too that were the same in every record when the list was found.",
+        why: "They tell nothing about the difference between two records, so they are left out at first.",
+        when: "When you look for something that is the same for all of them now.",
+    }
+    A_LISTED_RECORD = "Where a record begins" {
+        what: "The address of the first byte of this record. Click it to make it the place that is asked about.",
+        why: "What writes it and What is around it then speak of this one thing.",
+        when: "When you want to know more about one person or car of the list.",
+    }
+    A_LISTED_CELL = "A value of the list" {
+        what: "What stands there now. Click it to type another value above the table. Coloured ones have changed in the last two seconds.",
+        why: "You change one thing of the list without a search of its own.",
+        when: "When you know which column it is, or want to find out: change it and look what happens in the game.",
+    }
+    LISTED_ALIKE = "The same for all of them" {
+        what: "Puts the value that you clicked into this column of every record. Records that hold nothing but zeros are empty places in the list and stay empty. Take back, at the top of the page, undoes it.",
+        why: "All people healthy or all cars whole is one click.",
+        when: "After you gave one of them the value that all should have.",
+    }
+    KEEP_LISTED = "Into the table of the game" {
+        what: "Opens the card for a new entry with the address and the kind of the value that you clicked.",
+        why: "In that table a value can be held, get a key and be remembered.",
+        when: "When this one value is what you were looking for.",
     }
     CODE_THERE = "Code" {
         what: "The instructions at this place and just before it, as the processor reads them.",

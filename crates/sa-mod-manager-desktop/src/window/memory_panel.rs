@@ -7,6 +7,7 @@ use std::time::Duration;
 use eframe::egui;
 use crate::byte_editing::search::BytePattern;
 use crate::byte_editing::values::{Endian, ValueKind, hex};
+use crate::live_memory::listed::Asked;
 use crate::live_memory::place::Place;
 use crate::live_memory::pointer_search::{PointerMap, PointerOptions, still_leading};
 use crate::live_memory::scan::group::{Member, find_group};
@@ -27,9 +28,12 @@ use crate::workspace::game_memory::{GameMemory, Purpose, Run};
 use super::own_thread::Job;
 
 mod keeper;
+mod listed;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use self::listed::{FoundList, ListedMemory};
+use self::listed::look_for_list;
 pub(crate) use self::keeper::{Connection, Keeper, KeeperAsk, ShownEntry, ShownMemory, ShownRemembered};
 
 /// Values that belong together are looked for in so many bytes.
@@ -83,6 +87,8 @@ pub(crate) enum PlaceSide
     Steps,
     /// What is around it, read as a structure.
     Around,
+    /// The list of equal records that it is in.
+    Listed,
     Code,
     /// All code that names it, whether it is run now or not.
     Named,
@@ -107,6 +113,7 @@ pub(crate) enum PlaceAnswer
     Remembered(u64, Vec<u8>),
     Lines(Vec<PlaceLine>),
     Ways(Vec<String>),
+    Listed(Box<FoundList>),
 }
 
 /// A line about a place in the memory, and where it leads.
@@ -148,6 +155,13 @@ pub(crate) struct MemoryPanelState
     pub(crate) remembered: Option<(u64, Vec<u8>)>,
     pub(crate) asking: Option<Job<PlaceAnswer>>,
     pub(crate) answer: Option<PlaceAnswer>,
+    /// The list that is shown as a table, and the stretch that the thread copies for it.
+    pub(crate) listed: Option<ListedMemory>,
+    copying: Option<(u64, u64)>,
+    /// The place is asked about as soon as the game is known, for a picture, which cannot click.
+    pub(crate) asks_at_once: bool,
+    /// Why something could not be done that was asked for on the page.
+    pub(crate) refused: Option<AppError>,
     /// What mods changed in the program of the game, and whose changes are listed.
     pub(crate) comparing: Option<Job<ChangedCode>>,
     pub(crate) changed_code: Option<ChangedCode>,
@@ -194,6 +208,9 @@ impl MemoryPanelState
         *self = Self {
             keeper: Some(Keeper::begin(context, root)),
             search_kind: if self.search_kind.is_empty() { "i32".to_string() } else { std::mem::take(&mut self.search_kind) },
+            asks_at_once: self.asks_at_once,
+            place: if self.asks_at_once { std::mem::take(&mut self.place) } else { String::new() },
+            place_side: if self.asks_at_once { self.place_side } else { PlaceSide::default() },
             ..Self::default()
         };
     }
@@ -209,7 +226,7 @@ impl MemoryPanelState
         {
             keeper.is_watched();
         }
-        let mut problem = self.keeper.as_ref().and_then(Keeper::take_problem);
+        let mut problem = self.keeper.as_ref().and_then(Keeper::take_problem).or_else(|| return self.refused.take());
         if let Some(done) = self.searching.as_ref().and_then(Job::take)
         {
             self.searching = None;
@@ -231,9 +248,15 @@ impl MemoryPanelState
             match done
             {
                 Ok(PlaceAnswer::Remembered(at, bytes)) => self.remembered = Some((at, bytes)),
+                Ok(PlaceAnswer::Listed(found)) => self.take_list(*found),
                 Ok(answer) => self.answer = Some(answer),
                 Err(why) => problem = Some(why),
             }
+        }
+        self.follow_list();
+        if std::mem::take(&mut self.asks_at_once)
+        {
+            self.ask_about_place(context, false);
         }
         if let Some(done) = self.grouping.as_ref().and_then(Job::take)
         {
@@ -418,6 +441,7 @@ impl MemoryPanelState
     {
         let (root, place, side) = (self.game_root(), self.place.clone(), self.place_side);
         self.answer = None;
+        self.listed = None;
         self.asking = Some(Job::begin(context, move |progress| return about_place(&root, &place, side, is_again, progress)));
     }
 }
@@ -492,6 +516,7 @@ fn about_place(root: &Path, place: &str, side: PlaceSide, is_again: bool, progre
         PlaceSide::WorksOn => works_on(&memory, at, &progress.is_cancelled).map(PlaceAnswer::Lines),
         PlaceSide::Steps => steps(&memory, at, &progress.is_cancelled).map(PlaceAnswer::Lines),
         PlaceSide::Around => Ok(PlaceAnswer::Lines(around(&memory, at))),
+        PlaceSide::Listed => look_for_list(&memory, at, Asked::Around(None)),
         PlaceSide::Code => Ok(PlaceAnswer::Lines(code(&memory, at))),
         PlaceSide::Named => Ok(PlaceAnswer::Lines(memory.uses_of(at).into_iter().map(|used| {
             return PlaceLine { text: format!("{:<24} {}", memory.program.name_of(used.at), used.text), hint: String::new(), leads_to: Some(used.at) };

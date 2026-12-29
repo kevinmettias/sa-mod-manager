@@ -174,8 +174,9 @@ impl BytesPanelState
         let (text, used) = (list.cell(document, row, &column), list.used_rows(document).collect::<Vec<_>>());
         let count = self.write_rows(&column, used.iter().copied(), &text)?;
         let empty = list.count.saturating_sub(u64::try_from(used.len()).unwrap_or(0));
-        let left = if empty == 0 { String::new() } else { format!("; {empty} are empty and were left alone") };
-        self.rows.said = format!("{count} other records changed{left}");
+        let left = match empty { 0 => String::new(), 1 => "; 1 is empty and was left alone".to_string(), _ => format!("; {empty} are empty and were left alone") };
+        let changed = if count == 1 { "1 other record".to_string() } else { format!("{count} other records") };
+        self.rows.said = format!("{changed} changed{left}");
         return Ok(());
     }
 
@@ -222,7 +223,7 @@ impl BytesPanelState
         };
         let changes = changes_of_spreadsheet(&text, &open.file.document).map_err(AppError::Usage)?;
         let count = self.write_changes("From a spreadsheet", &changes)?;
-        self.rows.said = if count == 0 { "Nothing in it is different".to_string() } else { format!("{count} values changed. Write puts them into the file") };
+        self.rows.said = if count == 0 { "Nothing in it is different".to_string() } else { format!("{} changed. Write puts that into the file", if count == 1 { "1 value".to_string() } else { format!("{count} values") }) };
         return Ok(());
     }
 }

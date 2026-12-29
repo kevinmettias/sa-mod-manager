@@ -11,18 +11,19 @@ use super::{print_json_report, usage_error};
 
 mod changes;
 mod following;
+mod lists;
 mod looking;
 mod remembering;
 mod searching;
 mod standing;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, hold, remember, recall, remembered, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, undo, hold, remember, recall, remembered, add, remove, on, off, scan, next, back, group, found, forget, show, code, uses, structure, rows, pointers, template, copy, watch, trace, script, changes, speed, pause, resume, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--program", "--type", "--name", "--group", "--note", "--at", "--length", "--limit", "--for", "--search", "--min",
-        "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by", "--within", "--against",
+        "--max", "--script", "--step", "--depth", "--in", "--from", "--to", "--with", "--out", "--by", "--within", "--against", "--every", "--as", "--set", "--row", "--export",
     ],
     without: &["--json", "--all", "--again", "--reads", "--runs", "--places", "--hex", "--any-case", "--unaligned", "--yes", "--absolute", "--calls", "--first", "--still", "--own", "--keep", "--since", "--delete"],
     repeated: &[],
@@ -38,6 +39,7 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "table" => table::show(given),
         "get" => table::get(given),
         "set" => table::set(given),
+        "undo" => undo(given),
         "hold" => table::hold(given),
         "remember" => remembering::remember(given),
         "recall" => remembering::recall(given),
@@ -60,6 +62,7 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "code" => looking::code(given),
         "uses" => looking::uses(given),
         "structure" => looking::structure(given),
+        "rows" => lists::rows(given),
         "template" => looking::template(given),
         "copy" => looking::copy(given),
         "watch" => looking::watch_place(given),
@@ -109,6 +112,28 @@ fn programs(given: Given) -> Result<(), AppError>
     if let Some(refusal) = refusal
     {
         println!("not changed: {refusal}");
+    }
+    return Ok(());
+}
+
+/// Take the last change of the game's memory back.
+fn undo(given: Given) -> Result<(), AppError>
+{
+    given.nothing_more()?;
+    let memory = open(&given, Purpose::Change)?;
+    let (what, taken) = memory.take_back(given.has("--all"))?;
+    if given.is_json()
+    {
+        return print_json_report(&serde_json::json!({ "what": what, "restored": taken.restored, "left": taken.left }));
+    }
+    if taken.restored == 0
+    {
+        return Err(told(format!("the game has written there itself since `{what}`, so nothing was put back; --all puts the old values there anyway")));
+    }
+    println!("taken back: {what}");
+    if taken.left > 0
+    {
+        println!("{} of {} places were left alone, as the game has written there itself since", taken.left, taken.left.saturating_add(taken.restored));
     }
     return Ok(());
 }

@@ -6,15 +6,19 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use eframe::egui;
+use crate::byte_editing::records::Change;
+use crate::byte_editing::source::Copied;
 use crate::byte_editing::values::ValueKind;
 use crate::game_launch::is_program_running_as;
 use crate::live_memory::hotkey::{Hotkey, KeysDown};
+use crate::live_memory::listed::copy_from;
+use crate::live_memory::space::Space;
 use crate::live_memory::system::{keys, pause};
 use crate::live_memory::table::{Entry, Hold, Holding, Reading};
 use crate::prelude::AppError;
 use crate::workspace::game_memory::kept::{OwnTable, keep_own_table, own_table};
 use crate::workspace::game_memory::remembered::{key_id, meant_entries, of_key_id};
-use crate::workspace::game_memory::{GameMemory, Purpose, game_programs, why_not};
+use crate::workspace::game_memory::{GameMemory, Purpose, Run, game_programs, why_not};
 use super::value_at;
 
 /// Often enough that the game does not show the value it had in between.
@@ -69,6 +73,10 @@ pub(crate) struct ShownMemory
     pub(crate) remembered: Vec<ShownRemembered>,
     /// The values at the places that a search found, in their order.
     pub(crate) looked_at: Vec<Option<String>>,
+    /// The list that is shown as a table, as it is now.
+    pub(crate) copied: Option<Arc<Copied>>,
+    /// The change that can be taken back next.
+    pub(crate) last_change: Option<String>,
 }
 
 /// Values that were remembered together.
@@ -105,6 +113,12 @@ pub(crate) enum KeeperAsk
     Reload,
     /// Show what is at these places.
     Look { places: Vec<u64>, kind: ValueKind },
+    /// Copy this stretch again and again, from a place on and so many bytes, or none any more.
+    Copy(Option<(u64, u64)>),
+    /// Put these bytes at their places, which are those of one run of the game. `what` is said of it.
+    WriteBytes { run: Run, what: String, changes: Vec<Change> },
+    /// Take the last change back.
+    TakeBack,
 }
 
 struct Shared
@@ -142,6 +156,8 @@ impl Keeper
             only_looking: None,
             holding: Holding::default(),
             looked: None,
+            copied: None,
+            last_change: None,
             hotkeys: hotkeys_of(root),
             keys_down: KeysDown::default(),
             stands_still: false,
@@ -163,6 +179,11 @@ impl Keeper
     pub(super) fn shown(&self) -> ShownMemory
     {
         return locked(&self.shared.shown).clone();
+    }
+
+    pub(super) fn copied(&self) -> Option<Arc<Copied>>
+    {
+        return locked(&self.shared.shown).copied.clone();
     }
 
     pub(super) fn take_problem(&self) -> Option<AppError>
@@ -188,6 +209,9 @@ struct Work
     only_looking: Option<String>,
     holding: Holding,
     looked: Option<(Vec<u64>, ValueKind)>,
+    copied: Option<(u64, u64)>,
+    /// The change that can be taken back next, as it was when something was last asked for or done with a key.
+    last_change: Option<String>,
     /// Which entry each key switches.
     hotkeys: Vec<(Hotkey, String)>,
     keys_down: KeysDown,
@@ -242,6 +266,7 @@ impl Work
                     {
                         *locked(&self.shared.problem) = Some(why);
                     }
+                    self.last_change = self.memory.as_ref().and_then(GameMemory::last_change);
                     looked_last = None;
                 }
                 Err(RecvTimeoutError::Timeout) => {}
@@ -260,6 +285,7 @@ impl Work
                 self.memory = None;
                 self.holding = Holding::default();
                 self.looked = None;
+                self.last_change = None;
                 self.stands_still = false;
                 tried_last = None;
             }
@@ -271,6 +297,7 @@ impl Work
             }
             if self.switch_by_keys()
             {
+                self.last_change = self.memory.as_ref().and_then(GameMemory::last_change);
                 looked_last = None;
             }
             self.keep_holding();
@@ -295,6 +322,7 @@ impl Work
             Ok(memory) => {
                 let version = memory.version.clone();
                 self.stands_still = pause::is_paused(&memory.program);
+                self.last_change = memory.last_change();
                 self.memory = Some(memory);
                 Connection::Open { version, only_looking: self.only_looking.clone() }
             }
@@ -392,6 +420,7 @@ impl Work
         let own = self.memory.as_ref().map_or_else(|| return own_table(&self.root).unwrap_or_default(), |memory| return memory.own.clone());
         let remembered = shown_remembered(&own, &names);
         let speed = self.memory.as_ref().map(GameMemory::speed);
+        let copied = self.memory.as_ref().zip(self.copied).and_then(|(memory, (at, length))| return copy_from(&memory.program, at, length));
         // All at once: a game that runs without values would be told to have none.
         let mut shown = locked(&self.shared.shown);
         shown.connection = self.connection.clone();
@@ -400,6 +429,8 @@ impl Work
         shown.rows = rows;
         shown.remembered = remembered;
         shown.looked_at = looked_at;
+        shown.copied = copied.map(Arc::new);
+        shown.last_change.clone_from(&self.last_change);
         drop(shown);
         self.context.request_repaint();
     }
@@ -421,7 +452,8 @@ impl Work
             KeeperAsk::Write { id, text } => {
                 let hold = self.holding.of(&id);
                 let memory = self.changing()?;
-                memory.entry(&id)?.write(&memory.program, &memory.names(), &text).map_err(AppError::Usage)?;
+                let (entry, names) = (memory.entry(&id)?, memory.names());
+                memory.change(&format!("{} = {text}", entry.name), |program| return entry.write(program, &names, &text).map_err(AppError::Usage))?;
                 if let Some(hold) = hold
                 {
                     self.holding.hold(&id, hold, &text);
@@ -504,8 +536,47 @@ impl Work
             }
             KeeperAsk::Reload => return self.reload(),
             KeeperAsk::Look { places, kind } => self.looked = Some((places, kind)),
+            KeeperAsk::Copy(stretch) => self.copied = stretch,
+            KeeperAsk::WriteBytes { run, what, changes } => {
+                let memory = self.changing()?;
+                if memory.run != run
+                {
+                    return Err(AppError::Usage("the game was started anew since this list was found; look for it again".to_string()));
+                }
+                let write = |program: &dyn Space| return changes.iter().try_for_each(|(range, bytes)| return program.write(range.start, bytes));
+                memory.change(&what, |program| return write(program).map_err(AppError::Usage))?;
+            }
+            KeeperAsk::TakeBack => return self.take_back(),
         }
         return Ok(());
+    }
+
+    fn take_back(&mut self) -> Result<(), AppError>
+    {
+        let (what, taken) = self.changing()?.take_back(false)?;
+        if let Some(memory) = &self.memory
+        {
+            // What is held is held at the value that it has again.
+            let names = memory.names();
+            for entry in &memory.table().entries
+            {
+                if let Some((hold, now)) = self.holding.of(&entry.id).zip(entry.read(&memory.program, &names).text)
+                {
+                    self.holding.hold(&entry.id, hold, &now);
+                }
+            }
+            if taken.restored == 0
+            {
+                // Otherwise it would stand before all earlier ones for good.
+                memory.forget_last_change()?;
+            }
+        }
+        return match (taken.restored, taken.left)
+        {
+            (_, 0) => Ok(()),
+            (0, _) => Err(AppError::Usage(format!("`{what}` was not taken back: the game has written there itself since"))),
+            (_, left) => Err(AppError::Usage(format!("`{what}` was taken back but for {left} places, where the game has written itself since"))),
+        };
     }
 
     fn reload(&mut self) -> Result<(), AppError>

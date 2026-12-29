@@ -8,7 +8,9 @@
 pub mod code_changes;
 pub mod follow;
 pub mod hotkey;
+pub mod listed;
 pub mod place;
+pub mod recording;
 pub mod pointer_search;
 pub mod scan;
 pub mod script;

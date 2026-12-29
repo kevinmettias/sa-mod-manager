@@ -17,6 +17,7 @@ use crate::workspace::game_memory::program_name;
 
 mod changed_code;
 mod known;
+mod listed_rows;
 mod one_place;
 mod remembered;
 mod searching;
@@ -72,6 +73,14 @@ impl ManagerWindow
                 }
             });
             more.response.explained(&hints::MORE_TABLES);
+            let last = shown.last_change.clone().unwrap_or_default();
+            ui.add_enabled_ui(!last.is_empty(), |ui| {
+                let said = if last.is_empty() { hints::TAKE_BACK.refused("Nothing was changed in this run of the game.") } else { hints::TAKE_BACK.now(&last) };
+                if labeled_button(ui, Icon::Undo, hints::TAKE_BACK.name, Weight::Plain).explained(said).clicked()
+                {
+                    self.memory.ask(KeeperAsk::TakeBack);
+                }
+            });
         });
         match done
         {

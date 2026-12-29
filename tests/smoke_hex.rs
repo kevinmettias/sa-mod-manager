@@ -600,7 +600,7 @@ fn the_values_of_a_list_are_changed_here_and_in_a_spreadsheet()
     let with = |more: &[&str]| return out(&root, &[list.as_slice(), more].concat());
     let second = |row: usize| return u32::from_le_bytes(fs::read(&path).expect("the save")[204 + row * 16..208 + row * 16].try_into().expect("four"));
     let dry = with(&["--set", "+4=5", "--dry-run"]);
-    assert!(dry.contains("12 of 13 records change") && dry.contains("1 are empty and left alone") && dry.contains("nothing was written"), "{dry}");
+    assert!(dry.contains("12 of 13 records change") && dry.contains("1 is empty and left alone") && dry.contains("nothing was written"), "{dry}");
     with(&["--set", "+4=777", "--row", "2..3"]);
     assert_eq!([0, 1, 2, 3].map(second), [90_000, 777, 777, 92_100]);
     let table = root.join("list.csv");

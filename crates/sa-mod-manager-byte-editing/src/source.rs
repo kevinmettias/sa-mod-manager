@@ -9,6 +9,12 @@ use std::path::Path;
 /// gaps between what it uses.
 pub trait ByteSource
 {
+    /// The first place that can have a byte. A piece that was read out of something larger begins later than 0.
+    fn begin(&self) -> u64
+    {
+        return 0;
+    }
+
     /// One past the last place that can have a byte.
     fn end(&self) -> u64;
 
@@ -67,8 +73,39 @@ impl ByteSource for Vec<u8>
     }
 }
 
+/// Bytes that were read at one moment out of something larger, at the places that they have there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copied
+{
+    pub at: u64,
+    pub bytes: Vec<u8>,
+}
+
+impl ByteSource for Copied
+{
+    fn begin(&self) -> u64
+    {
+        return self.at;
+    }
+
+    fn end(&self) -> u64
+    {
+        return self.at.saturating_add(self.bytes.end());
+    }
+
+    fn read(&self, at: u64, into: &mut [u8]) -> bool
+    {
+        return at.checked_sub(self.at).is_some_and(|at| return self.bytes.read(at, into));
+    }
+}
+
 impl<Source: ByteSource + ?Sized> ByteSource for &Source
 {
+    fn begin(&self) -> u64
+    {
+        return (**self).begin();
+    }
+
     fn end(&self) -> u64
     {
         return (**self).end();

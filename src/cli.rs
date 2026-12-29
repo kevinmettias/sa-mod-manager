@@ -71,6 +71,7 @@ mod dev_links;
 mod mod_option;
 mod given;
 mod hex;
+mod record_lists;
 mod memory;
 
 use self::global_options::CONFIG_FLAG;

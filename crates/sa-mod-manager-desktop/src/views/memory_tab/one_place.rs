@@ -22,7 +22,7 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
         let before = panel.place_side;
         ui.horizontal_wrapped(|ui| {
             for (side, hint) in [
-                (PlaceSide::Writers, &hints::WHAT_WRITES), (PlaceSide::Readers, &hints::WHAT_USES), (PlaceSide::Around, &hints::AROUND),
+                (PlaceSide::Writers, &hints::WHAT_WRITES), (PlaceSide::Readers, &hints::WHAT_USES), (PlaceSide::Around, &hints::AROUND), (PlaceSide::Listed, &hints::LISTED),
                 (PlaceSide::Code, &hints::CODE_THERE), (PlaceSide::WorksOn, &hints::WORKS_ON), (PlaceSide::Steps, &hints::STEPS), (PlaceSide::Named, &hints::NAMED_BY), (PlaceSide::Ways, &hints::WAYS),
             ]
             {
@@ -40,6 +40,7 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
             PlaceSide::WorksOn => "The place has to be an instruction, such as one that What writes it found. The game is watched for up to a minute: let it happen to several people or cars",
             PlaceSide::Steps => "The place has to be code. As soon as the game comes there, it is followed instruction by instruction to the end of the function, which makes it stand still for a moment",
             PlaceSide::Around => "The bytes from there on, read as what they most likely are",
+            PlaceSide::Listed => "People, cars and shops stand in long lists. Any place in one is enough, such as somebody's health, and all of them are a table",
             PlaceSide::Code => "The machine code around it",
             PlaceSide::Named => "All code of the game and its mods that names this place, without waiting for it to be run",
             PlaceSide::Ways => "Chains of pointers that begin at a fixed place of the program. Look again after the game was started anew: only the ones that still lead there are kept",
@@ -96,6 +97,10 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
             });
         }
         answer(ui, panel);
+        if panel.place_side == PlaceSide::Listed
+        {
+            super::listed_rows::show(ui, panel, is_open && can_change);
+        }
     });
 }
 
@@ -134,10 +139,11 @@ fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
 {
     let mut goes_to: Option<String> = None;
     let mut draft = None;
-    let area = egui::ScrollArea::vertical().id_salt("memory_place").max_height(LIST_HEIGHT).auto_shrink([false, true]);
+    let area = egui::ScrollArea::vertical().id_salt("memory_place").max_height(LIST_HEIGHT).min_scrolled_height(LIST_HEIGHT).auto_shrink([false, true]);
     match &panel.answer
     {
-        None | Some(PlaceAnswer::Remembered(..)) => {}
+        // These have a place of their own on the page.
+        None | Some(PlaceAnswer::Remembered(..) | PlaceAnswer::Listed(..)) => {}
         Some(PlaceAnswer::Hits(hits)) if hits.is_empty() => told(ui, "Nothing used it in this time"),
         Some(PlaceAnswer::Hits(hits)) => {
             area.show(ui, |ui| {

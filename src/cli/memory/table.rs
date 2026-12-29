@@ -99,7 +99,7 @@ pub(super) fn set(mut given: Given) -> Result<(), AppError>
     let entry = entry(&given, &memory, &name)?;
     let names = memory.names();
     let before = entry.read(&memory.program, &names);
-    entry.write(&memory.program, &names, &value).map_err(told)?;
+    memory.change(&format!("{} = {value}", entry.name), |program| return entry.write(program, &names, &value).map_err(told))?;
     let after = entry.read(&memory.program, &names);
     println!("{}  (was {})", shown(&entry, &after), before.text.unwrap_or_else(|| return "–".to_string()));
     return Ok(());
@@ -135,7 +135,7 @@ pub(super) fn hold(mut given: Given) -> Result<(), AppError>
         let entry = entry(&given, &memory, name)?;
         let now = entry.read(&memory.program, &names).text;
         let value = value.map(str::to_string).or(now).ok_or_else(|| return told(format!("`{name}` cannot be read now; say what to hold it at")))?;
-        entry.write(&memory.program, &names, &value).map_err(told)?;
+        memory.change(&format!("{name} held at {value}"), |program| return entry.write(program, &names, &value).map_err(told))?;
         println!("held: {name} at {value}");
         holding.hold(&entry.id, hold, &value);
         held.entries.push(entry);

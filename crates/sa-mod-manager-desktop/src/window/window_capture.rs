@@ -381,6 +381,12 @@ fn apply_view(
         }
         "bytes-at" | "bytes-mark" | "bytes-follow" | "bytes-side" | "bytes-find" | "bytes-type" | "bytes-against" | "bytes-template" => ui.bytes.look(key, value)?,
         "memory-place" => ui.memory.place = value.to_string(),
+        "memory-listed" =>
+        {
+            ui.memory.place = value.to_string();
+            ui.memory.place_side = super::PlaceSide::Listed;
+            ui.memory.asks_at_once = true;
+        }
         "memory-search" => ui.memory.table_search = value.to_string(),
         "editor-names" => ui.save_editor.named_search = value.to_string(),
         "editor-search" =>

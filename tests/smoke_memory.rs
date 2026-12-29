@@ -16,6 +16,10 @@ use std::sync::atomic::{AtomicI32, Ordering};
 const PLAYS_THE_GAME: &str = "SAMM_PLAYS_THE_GAME";
 static GOLD: AtomicI32 = AtomicI32::new(0);
 
+/// What a person of the game is made of: a number, what they have left, where they stand, and their gang.
+const PERSON: usize = 6;
+static PEOPLE: [[AtomicI32; PERSON]; 24] = [const { [const { AtomicI32::new(0) }; PERSON] }; 24];
+
 /// Not a test of its own: the game. It prints where its gold is, sets it to every number it is told and
 /// answers with what it has, until its input ends. Told to nap, it answers with how long that seemed to it.
 #[test]
@@ -25,6 +29,18 @@ fn plays_the_game()
     {
         return;
     }
+    for (index, person) in (0_u8..).zip(&PEOPLE)
+    {
+        let real = |number: f32| return number.to_bits().cast_signed();
+        // The last four places are empty.
+        let is_there = index < 20;
+        let values = [i32::from(index) + 1, real(100.0 - f32::from(index)), real(2400.5 + 3.0 * f32::from(index)), real(-1700.25), i32::from(index % 4) + 1, 0];
+        for (place, value) in person.iter().zip(values).filter(|_| return is_there)
+        {
+            place.store(value, Ordering::SeqCst);
+        }
+    }
+    println!("people {:x}", (&raw const PEOPLE).addr());
     GOLD.store(FIRST_GOLD, Ordering::SeqCst);
     println!("gold {:x}", (&raw const GOLD).addr());
     for line in std::io::stdin().lines().map_while(Result::ok)
@@ -34,6 +50,17 @@ fn plays_the_game()
             let begun = std::time::Instant::now();
             std::thread::sleep(std::time::Duration::from_millis(100));
             println!("has {}", begun.elapsed().as_millis());
+            continue;
+        }
+        if let Some(person) = line.trim().strip_prefix("hurt ").and_then(|index| return PEOPLE.get(index.parse::<usize>().ok()?))
+        {
+            person[1].store(1.0_f32.to_bits().cast_signed(), Ordering::SeqCst);
+            println!("has 1");
+            continue;
+        }
+        if let Some(person) = line.trim().strip_prefix("health of ").and_then(|index| return PEOPLE.get(index.parse::<usize>().ok()?))
+        {
+            println!("has {}", f32::from_bits(person[1].load(Ordering::SeqCst).cast_unsigned()));
             continue;
         }
         if let Ok(gold) = line.trim().parse()
@@ -55,6 +82,7 @@ struct Game
     child: Child,
     input: Option<ChildStdin>,
     lines: std::io::Lines<BufReader<std::process::ChildStdout>>,
+    people: String,
     gold: String,
 }
 
@@ -78,8 +106,9 @@ impl Game
             .expect("the game begins");
         let input = child.stdin.take();
         let mut lines = BufReader::new(child.stdout.take().expect("its words")).lines();
-        let gold = lines.by_ref().map_while(Result::ok).find_map(|line| return line.split_once("gold ").map(|(_, at)| return at.trim().to_string()));
-        return Self { root, child, input, lines, gold: gold.expect("where its gold is") };
+        let mut place_of = |what: &str| return lines.by_ref().map_while(Result::ok).find_map(|line| return line.split_once(what).map(|(_, at)| return at.trim().to_string()));
+        let (people, gold) = (place_of("people "), place_of("gold "));
+        return Self { root, child, input, lines, people: people.expect("where its people are"), gold: gold.expect("where its gold is") };
     }
 
     /// Tell the game a number, or nothing. Returns the gold it has.
@@ -147,6 +176,44 @@ fn the_game_goes_as_fast_as_it_is_told()
     assert!(refusal(&game.root, &["memory", "speed", "1000"]).contains("between"));
     assert_eq!(game.json(&["memory", "speed", "1x"])["speed"], 1.0);
     assert_eq!(game.tell("12"), 12, "it goes on as before");
+}
+
+#[test]
+fn the_people_of_the_game_are_a_table_and_change_together()
+{
+    let mut game = Game::begin("memory-rows");
+    let first = u64::from_str_radix(&game.people, 16).expect("a place");
+    // From any place in it, without a word about how long a record is.
+    let inside = format!("{:X}", first + 9 * 24 + 5);
+    let found = game.json(&["memory", "rows", &inside]);
+    assert_eq!(found["length"], 24, "{found}");
+    assert!(found["count"].as_u64().is_some_and(|count| return (19..=24).contains(&count)), "{found}");
+    let people = game.people.clone();
+    let list = ["memory", "rows", people.as_str(), "--every", "24", "--length", "24"];
+    let with = |game: &Game, more: &[&str]| return game.out(&[list.as_slice(), more].concat());
+    let table = game.json(&[list.as_slice(), &["--limit", "3"]].concat());
+    assert_eq!((&table["from"], &table["rows"][2]["cells"][1]), (&first.into(), &"98".into()), "{table}");
+    let told = with(&game, &["--set", "+4=500"]);
+    assert!(told.contains("20 of 24 records change") && told.contains("4 are empty and left alone"), "{told}");
+    assert_eq!((game.tell("health of 0"), game.tell("health of 19"), game.tell("health of 20")), (500, 500, 0));
+    with(&game, &["--set", "+4=7", "--row", "3"]);
+    assert_eq!((game.tell("health of 2"), game.tell("health of 3")), (7, 500));
+    // Each change is taken back by itself, and what the game has changed since is its own.
+    assert!(game.out(&["memory", "undo"]).contains("taken back: +4=7"));
+    assert_eq!((game.tell("health of 2"), game.tell("health of 3")), (500, 500));
+    assert_eq!(game.tell("hurt 0"), 1);
+    let back = game.out(&["memory", "undo"]);
+    assert!(back.contains("taken back: +4=500") && back.contains("1 of 20 places were left alone"), "{back}");
+    assert_eq!((game.tell("health of 0"), game.tell("health of 1"), game.tell("health of 19")), (1, 99, 81));
+    assert!(refusal(&game.root, &["memory", "undo"]).contains("nothing was changed"));
+    game.out(&["memory", "set", &format!("{:X}", first + 24 + 4), "250", "--type", "f32"]);
+    assert_eq!((game.tell("health of 1"), game.tell("hurt 1")), (250, 1));
+    assert!(refusal(&game.root, &["memory", "undo"]).contains("--all"));
+    game.out(&["memory", "undo", "--all"]);
+    assert_eq!(game.tell("health of 1"), 99);
+    let sheet = with(&game, &["--export", "csv", "--limit", "2"]);
+    assert!(sheet.starts_with("record,at,i32 +0,f32 +4,"), "{sheet}");
+    assert!(refusal(&game.root, &["memory", "rows", "10", "--every", "8"]).contains("nothing at 10"));
 }
 
 #[test]

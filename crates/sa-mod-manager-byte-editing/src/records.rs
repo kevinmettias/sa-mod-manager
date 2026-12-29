@@ -15,7 +15,7 @@ use std::ops::Range;
 use crate::values::{Endian, NumberKind, TextKind, ValueKind};
 
 /// So much on both sides of a place is looked at.
-const REACH: usize = 1 << 17;
+pub const REACH: usize = 1 << 17;
 /// A record is no shorter and no longer than this.
 const SHORTEST: usize = 6;
 const LONGEST: usize = 2048;
@@ -231,8 +231,8 @@ pub fn likely_lengths(source: &dyn ByteSource, at: u64) -> Vec<usize>
 /// The bytes around a place, where they begin, and where the place is in them.
 fn surroundings(source: &dyn ByteSource, at: u64) -> Option<(u64, Vec<u8>, usize)>
 {
-    let start = at.saturating_sub(u64::try_from(REACH).ok()?);
-    return Some((start, source.bytes_up_to(start, REACH.saturating_mul(2)), usize::try_from(at.saturating_sub(start)).ok()?));
+    let start = at.saturating_sub(u64::try_from(REACH).ok()?).max(source.begin());
+    return Some((start, source.bytes_up_to(start, REACH.saturating_mul(2)), usize::try_from(at.checked_sub(start)?).ok()?));
 }
 
 fn number_at(source: &dyn ByteSource, at: u64) -> Option<u64>

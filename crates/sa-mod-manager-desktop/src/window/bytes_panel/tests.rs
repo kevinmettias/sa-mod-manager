@@ -433,7 +433,7 @@ fn the_values_of_a_table_are_changed_one_by_one_in_all_records_and_in_a_spreadsh
     let text = std::fs::read_to_string(&table).expect("the table");
     std::fs::write(&table, text.replace(",5000", ",77")).expect("changed");
     panel.take_spreadsheet(&table).expect("taken over");
-    assert_eq!((document(&panel).get(240), panel.rows.said.as_str()), (Some(&77), "1 values changed. Write puts them into the file"));
+    assert_eq!((document(&panel).get(240), panel.rows.said.as_str()), (Some(&77), "1 value changed. Write puts that into the file"));
     panel.take_spreadsheet(&table).expect("taken over");
     assert_eq!(panel.rows.said, "Nothing in it is different");
     assert!(panel.write_cell("many").is_err());

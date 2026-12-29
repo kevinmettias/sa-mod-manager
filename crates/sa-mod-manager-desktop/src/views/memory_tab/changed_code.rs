@@ -96,7 +96,7 @@ fn answer(ui: &mut egui::Ui, code: &ChangedCode, chosen: &mut Option<Author>, ti
     };
     let places: Vec<_> = code.places.iter().filter(|place| return place.author == *author).collect();
     ui.label(theme::muted(ui, format!("{} of {}", thousands(places.len()), who(author, title_of))));
-    let area = egui::ScrollArea::vertical().id_salt("memory_changed_code").max_height(LIST_HEIGHT).auto_shrink([false, true]);
+    let area = egui::ScrollArea::vertical().id_salt("memory_changed_code").max_height(LIST_HEIGHT).min_scrolled_height(LIST_HEIGHT).auto_shrink([false, true]);
     area.show_rows(ui, LINE_HEIGHT, places.len(), |ui, rows| {
         for place in places.get(rows).unwrap_or_default()
         {

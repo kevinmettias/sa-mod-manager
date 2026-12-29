@@ -8,7 +8,8 @@ use super::super::chips::choice;
 use super::super::hint::{Explained, Said};
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::page_parts::{counted, nothing_here, text_field, thousands, told};
+use super::super::page_parts::{counted, nothing_here, thousands, told};
+use super::super::typed_value::typed_over;
 use super::super::search_field::search_field;
 use crate::byte_editing::inspector::readings;
 use crate::byte_editing::source::ByteSource;
@@ -138,7 +139,7 @@ fn values(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError
                     ui.add(Label::new(mono(row.text)).truncate()).explained(hints::READ_AS.named(row.name).about(meaning_of(row.name)));
                     return;
                 };
-                if let Some(text) = typed_over(ui, row.name, at, &row.text)
+                if let Some(text) = typed_over(ui, row.name, at, &row.text, hints::VALUE_HERE.named(row.name))
                 {
                     written = Some((kind, text));
                 }
@@ -188,26 +189,6 @@ fn meaning_of(name: &str) -> String
         _ => return String::new(),
     };
     return bytes.map(|bytes| return format!("{kind}, of {bytes} {}.", if bytes == 1 { "byte" } else { "bytes" })).unwrap_or_default();
-}
-
-/// A field with a value that is there. Returns what was typed instead, once Enter is pressed.
-pub(super) fn typed_over(ui: &mut egui::Ui, name: &str, at: u64, text: &str) -> Option<String>
-{
-    let id = ui.id().with((name, at));
-    let mut typed = ui.data(|data| return data.get_temp::<String>(id)).unwrap_or_else(|| return text.to_string());
-    let field = ui.add(text_field(&mut typed).id(id.with("field")).font(egui::FontId::monospace(theme::SMALL_SIZE)).desired_width(f32::INFINITY)).explained(hints::VALUE_HERE.named(name));
-    if field.has_focus()
-    {
-        ui.data_mut(|data| data.insert_temp(id, typed));
-        return None;
-    }
-    if !field.lost_focus()
-    {
-        return None;
-    }
-    ui.data_mut(|data| data.remove::<String>(id));
-    let is_meant = ui.input(|input| return input.key_pressed(egui::Key::Enter));
-    return Some(typed).filter(|typed| return is_meant && typed != text);
 }
 
 fn fields(ui: &mut egui::Ui, panel: &mut BytesPanelState)

@@ -155,6 +155,7 @@ the table stands for its place too.
 | See what runs, and which version it is | `memory programs` |
 | See the table of the game | `memory table`, `memory table --search health` |
 | Read or write a value | `memory get money`, `memory set money 50000`, `memory get B7CE50 --type i32` |
+| Take the last change back | `memory undo`, up to fifty times; where the game has written since, its own value stays, unless `--all` is given |
 | Remember values under a name, and put them back together | `memory remember "Grove Street" Player/Place`, `memory recall "Grove Street"`; `memory remembered` lists them |
 | Hold values | `memory hold health=100 armour=100`; `health+` may still rise and `money-` still fall |
 | Find a value | `memory scan 100 --type i32`, change it in the game, `memory next 95`, and so on |
@@ -165,6 +166,8 @@ the table stands for its place too.
 | Let the game stand still | `memory pause`, `memory resume`; or only while it is searched, `--still` with `scan`, `next` and `group` |
 | Find bytes or a text | `memory scan "8B 45 ?? 89" --type hex --all`; `--all` looks at code too |
 | Keep what was found | `memory add main+77CE50 --name Money --type i32 --max 999999` |
+| See all things of a kind as a table: people, cars, shops | `memory rows <place of one value of one of them>`; `--every <bytes>` when you know how long a record is, with the place where the first begins, and `--as +8=u16` to read a column in another way |
+| Change a value for all of them, or for some | `memory rows <place> --set +540=100`, with `--row 3` or `--row 2..5` for some; records of zeros only are left alone |
 | Find the way that lasts over a restart | `memory pointers <place>`, start the game anew, find the value again, `memory pointers <place> --again` |
 | See what is around a place | `memory show <place>`, `memory structure <place>`, `memory code <place>` |
 | See what changes in a structure while you play | `memory structure <place> --keep`, do something in the game, `memory structure --since` |
@@ -197,6 +200,15 @@ files are found. `--in <file>` looks at another file that the game loaded.
 **Machine code with names.** Beside an instruction of the running game stands what it speaks of: a function of Windows,
 a text, a value, a place in another file (`DfEngine.dll+0x6B4B0`), or the mod that a jump goes on to over a piece of
 memory without a file (`goes on to DfEngine.dll`).
+
+**From one to all of them.** Games keep their people, cars and shops in long lists of equal records. Find one value of
+one of them, such as somebody's health, and `memory rows <place>` shows the list that it is in, one row for each. On the
+Memory page that is **As a table** under **One place**: the table goes on with the game, and what has changed in the last
+two seconds is coloured. How long a record is and where the list begins is found out, which is a good guess and no more;
+the page has the other lengths that fit, and buttons to move the beginning. A click on a value lets you type another one,
+give it to all of them, or take it into the table of the game, where it can be held. **Take back** at the top of the page
+undoes that and every other value that was changed in this run of the game. A record may be up to 2048 bytes
+long to be found by itself; for a longer one say `--every`.
 
 **Coming back to a place.** `memory remember <name> <group or entry>...` keeps the values as they are now, and
 `memory recall <name>` writes all of them back at once while the game stands still for a moment. With the group for the

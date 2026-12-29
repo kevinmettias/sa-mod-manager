@@ -1,27 +1,18 @@
 //! Beside the bytes: the list of equal records that the cursor is in, as a table whose cells lead to their bytes and
 //! can be typed over.
 
-use eframe::egui::{self, Label, Sense, vec2};
+use eframe::egui;
 use super::super::super::window::BytesPanelState;
-use super::super::chips::choice;
 use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
-use super::super::kinds::kind_picker;
 use super::super::page_parts::{thousands, told};
-use super::beside::{LINE_HEIGHT, mono, typed_over};
-use crate::byte_editing::records::{Column, Records};
-use crate::byte_editing::source::ByteSource;
+use super::super::record_table::{Clicked, Fit, TableLook, chosen_cell, fitting, lengths_row, record_table};
+use crate::byte_editing::records::Records;
 use crate::prelude::AppError;
-use crate::theme::{self, colors};
+use crate::theme;
 
-const LETTER_WIDTH: f32 = 7.6;
-const PLACE_WIDTH: f32 = 72.0;
-/// A cell shows no more letters than this.
-const WIDEST: usize = 22;
 const KNOWN_HEIGHT: f32 = 420.0;
-/// So many rows say how wide a column has to be.
-const MEASURED: u64 = 60;
 
 pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
@@ -46,20 +37,9 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         return done;
     };
     let (at, own, lengths) = (found.at, found.list.as_ref().map(|list| return list.length), found.lengths.clone());
-    let mut wanted = own;
-    if !lengths.is_empty()
+    if let Some(length) = lengths_row(ui, &lengths, own)
     {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(theme::muted(ui, "Bytes in a record:")).explained(&hints::RECORD_LENGTH);
-            for length in &lengths
-            {
-                choice(ui, &mut wanted, Some(*length), &length.to_string(), None).explained(&hints::RECORD_LENGTH);
-            }
-        });
-    }
-    if wanted != own
-    {
-        return panel.find_rows(ui.ctx(), at, wanted);
+        return panel.find_rows(ui.ctx(), at, Some(length));
     }
     let Some(list) = found.list.clone() else
     {
@@ -73,9 +53,11 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         ui.checkbox(&mut panel.rows.shows_same, "All columns").explained(&hints::ALL_COLUMNS);
     });
     // Of a list that is known nothing has to be set right.
-    if !is_known
+    match if is_known { None } else { fitting(ui) }
     {
-        fitting(ui, panel);
+        Some(Fit::Begin(by)) => panel.move_rows(by),
+        Some(Fit::Rows(by)) => panel.stretch_rows(by),
+        None => {}
     }
     let columns = panel.rows.columns();
     if columns.is_empty()
@@ -84,34 +66,29 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         return done;
     }
     done = done.and(changing(ui, panel, &list));
-    if let Some((at, length)) = table(ui, panel, &list, &columns)
+    let Some(open) = &panel.open else
     {
-        panel.go_to(at, length);
+        return done;
+    };
+    let clicked = record_table(ui, &TableLook {
+        id: "bytes_rows",
+        list: &list,
+        columns: &columns,
+        source: &open.file.document,
+        before: None,
+        chosen: panel.chosen_cell().map(|(row, column)| return (row, column.offset)),
+        record_hint: &hints::A_RECORD,
+        cell_hint: &hints::A_CELL,
+        height: None,
+    });
+    let wide = |length: usize| return u64::try_from(length).unwrap_or(1);
+    match clicked
+    {
+        Some(Clicked::Record(at)) => panel.go_to(at, wide(list.length)),
+        Some(Clicked::Cell(row, column)) => panel.go_to(list.place(row, &column), wide(column.length)),
+        None => {}
     }
     return done;
-}
-
-/// Where the list begins and how long it is, to be set right by hand.
-fn fitting(ui: &mut egui::Ui, panel: &mut BytesPanelState)
-{
-    ui.horizontal_wrapped(|ui| {
-        ui.label(theme::muted(ui, "Begins:")).explained(&hints::MOVE_ROWS);
-        for (words, by) in [("\u{2212}4", -4), ("\u{2212}1", -1), ("+1", 1), ("+4", 4)]
-        {
-            if ui.button(words).explained(hints::MOVE_ROWS.named(words)).clicked()
-            {
-                panel.move_rows(by);
-            }
-        }
-        ui.label(theme::muted(ui, "Rows:")).explained(&hints::STRETCH_ROWS);
-        for (words, by) in [("\u{2212}1 ", -1), ("+1 ", 1), ("+10 ", 10)]
-        {
-            if ui.button(words).explained(hints::STRETCH_ROWS.named(words)).clicked()
-            {
-                panel.stretch_rows(by);
-            }
-        }
-    });
 }
 
 /// The lists that the package has names for, to choose from.
@@ -149,21 +126,12 @@ fn changing(ui: &mut egui::Ui, panel: &mut BytesPanelState, list: &Records) -> R
     let shown = chosen.zip(panel.open.as_ref()).map(|((row, column), open)| return (row, column, list.cell(&open.file.document, row, &column)));
     if let Some((row, column, text)) = shown
     {
-        let mut typed = None;
-        let mut read_as = None;
-        ui.horizontal(|ui| {
-            let name = format!("Record {}, {}", row.saturating_add(1), title(list, &column));
-            ui.label(theme::strong(ui, name, theme::SMALL_SIZE)).explained(hints::A_COLUMN.now(column.kind.id()));
-            let mut kind = column.kind.id();
-            kind_picker(ui, "bytes_column_kind", &mut kind, &hints::READ_COLUMN_AS);
-            read_as = Some(kind).filter(|kind| return *kind != column.kind.id());
-            typed = typed_over(ui, &column.kind.id(), list.place(row, &column), &text);
-        });
-        if let Some(typed) = typed
+        let wish = chosen_cell(ui, list, (row, &column), &text);
+        if let Some(typed) = wish.typed
         {
             done = panel.write_cell(&typed);
         }
-        if let Some(kind) = read_as
+        if let Some(kind) = wish.read_as
         {
             done = panel.read_column_as(&kind);
         }
@@ -199,65 +167,3 @@ fn changing(ui: &mut egui::Ui, panel: &mut BytesPanelState, list: &Records) -> R
     return done;
 }
 
-/// What a column is called, or how far it is from the beginning of a record.
-fn title(list: &Records, column: &Column) -> String
-{
-    return list.name(column).map_or_else(|| return format!("+{:X}", column.offset), str::to_string);
-}
-
-fn cut(text: String) -> String
-{
-    return if text.chars().count() > WIDEST { format!("{}\u{2026}", text.chars().take(WIDEST.saturating_sub(1)).collect::<String>()) } else { text };
-}
-
-/// Draw the table. Returns the cell that was clicked, as the place and the length of its bytes.
-fn table(ui: &mut egui::Ui, panel: &BytesPanelState, list: &Records, columns: &[Column]) -> Option<(u64, u64)>
-{
-    let document: &dyn ByteSource = &panel.open.as_ref()?.file.document;
-    let chosen = panel.chosen_cell();
-    let widths: Vec<f32> = columns.iter().map(|column| {
-        let letters = (0..list.count.min(MEASURED)).map(|row| return cut(list.cell(document, row, column)).chars().count()).max().unwrap_or(0);
-        let letters = letters.max(cut(title(list, column)).chars().count());
-        #[expect(clippy::cast_precision_loss, reason = "a few letters")]
-        return letters.max(4) as f32 * LETTER_WIDTH + 10.0;
-    }).collect();
-    let size = |width: f32| return vec2(width, LINE_HEIGHT);
-    let mut goes_to = None;
-    let rows = usize::try_from(list.count).unwrap_or(0);
-    egui::ScrollArea::both().id_salt("bytes_rows").auto_shrink([false, false]).show_rows(ui, LINE_HEIGHT, rows.saturating_add(1), |ui, shown| {
-        for line in shown
-        {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                let Some(row) = line.checked_sub(1).and_then(|row| return u64::try_from(row).ok()) else
-                {
-                    ui.add_sized(size(PLACE_WIDTH), Label::new(mono(String::new())));
-                    for (column, width) in columns.iter().zip(&widths)
-                    {
-                        let name = mono(cut(title(list, column))).color(colors(ui).muted);
-                        ui.add_sized(size(*width), Label::new(name).truncate()).explained(hints::A_COLUMN.now(format!("{}, {} at +{:X}", title(list, column), column.kind.id(), column.offset)));
-                    }
-                    return;
-                };
-                let start = list.from.saturating_add(row.saturating_mul(u64::try_from(list.length).unwrap_or(0)));
-                let place = mono(format!("{start:08X}")).color(colors(ui).muted);
-                if ui.add_sized(size(PLACE_WIDTH), Label::new(place).sense(Sense::click())).explained(&hints::A_RECORD).clicked()
-                {
-                    goes_to = Some((start, u64::try_from(list.length).unwrap_or(1)));
-                }
-                for (column, width) in columns.iter().zip(&widths)
-                {
-                    let at = list.place(row, column);
-                    let is_marked = chosen.is_some_and(|(chosen_row, chosen)| return chosen_row == row && chosen.offset == column.offset);
-                    let text = mono(cut(list.cell(document, row, column)));
-                    let text = if is_marked { text.color(colors(ui).accent).strong() } else { text };
-                    if ui.add_sized(size(*width), Label::new(text).truncate().sense(Sense::click())).explained(&hints::A_CELL).clicked()
-                    {
-                        goes_to = Some((at, u64::try_from(column.length).unwrap_or(1)));
-                    }
-                }
-            });
-        }
-    });
-    return goes_to;
-}

@@ -4,6 +4,7 @@
 use crate::prelude::{AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, fs, log_warn, state_directory, write_bytes_atomic};
 use sa_mod_manager_live_memory::hotkey::Hotkey;
 use sa_mod_manager_live_memory::place::{Names, Place};
+use sa_mod_manager_live_memory::recording::Step;
 use sa_mod_manager_live_memory::scan::Scan;
 use sa_mod_manager_live_memory::script::Applied;
 use sa_mod_manager_live_memory::table::{Entry, Table};
@@ -17,6 +18,7 @@ const SCRIPTS_FILE: &str = "switched-on.json";
 /// Apart from the scripts, whose ids the person chooses.
 const CLOCKS_FILE: &str = "clocks.json";
 const WAYS_FILE: &str = "pointers.json";
+const STEPS_FILE: &str = "steps.json";
 
 /// What the person added for a game: entries, and names for places.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -178,6 +180,27 @@ pub(super) fn keep_taken_clocks(game_root: &Path, run: Run, taken: &Applied) -> 
 {
     let scripts = BTreeMap::from([("clocks".to_string(), taken.clone())]);
     return write(game_root, CLOCKS_FILE, &SwitchedOn { process_id: run.process_id, started: run.started, scripts });
+}
+
+/// The changes that were made to one run of the program.
+#[derive(Default, Serialize, Deserialize)]
+struct KeptSteps
+{
+    process_id: u32,
+    started: u64,
+    steps: Vec<Step>,
+}
+
+/// The changes that were made to this run of the program, the last one at the end.
+pub(super) fn kept_steps(game_root: &Path, run: Run) -> Vec<Step>
+{
+    let kept: Option<KeptSteps> = fs::read(path_of(game_root, STEPS_FILE)).ok().and_then(|text| return serde_json::from_slice(&text).ok());
+    return kept.filter(|kept| return kept.process_id == run.process_id && kept.started == run.started).map(|kept| return kept.steps).unwrap_or_default();
+}
+
+pub(super) fn keep_steps(game_root: &Path, run: Run, steps: Vec<Step>) -> Result<(), AppError>
+{
+    return write(game_root, STEPS_FILE, &KeptSteps { process_id: run.process_id, started: run.started, steps });
 }
 
 /// So many steps of a search can be taken back.

@@ -23,6 +23,7 @@ pub mod kept;
 pub mod named_code;
 mod permission;
 pub mod remembered;
+pub mod steps;
 #[cfg(test)]
 mod tests;
 

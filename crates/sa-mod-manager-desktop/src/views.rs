@@ -15,6 +15,8 @@ mod game_facts;
 mod minimized_game;
 mod icons;
 mod kinds;
+mod record_table;
+mod typed_value;
 mod cards;
 mod chips;
 mod motion;

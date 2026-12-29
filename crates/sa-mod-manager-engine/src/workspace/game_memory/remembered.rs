@@ -120,6 +120,7 @@ impl GameMemory
 
     /// Put remembered values back, all at once: a place that is put back number by number would be somewhere else
     /// in between. When one of them is nowhere at the moment, none is written.
+    /// It is one change, which can be taken back.
     pub fn put_back(&self, remembered: &Remembered) -> Result<usize, AppError>
     {
         let names = self.names();
@@ -136,10 +137,13 @@ impl GameMemory
             }
             values.push((entry, value));
         }
-        for (entry, value) in &values
-        {
-            entry.write(&self.program, &names, value).map_err(|why| return AppError::Usage(format!("`{}`: {why}", entry.id)))?;
-        }
+        self.change(&remembered.name, |program| {
+            for (entry, value) in &values
+            {
+                entry.write(program, &names, value).map_err(|why| return AppError::Usage(format!("`{}`: {why}", entry.id)))?;
+            }
+            return Ok(());
+        })?;
         drop(still);
         return Ok(values.len());
     }

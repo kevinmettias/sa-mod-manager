@@ -129,7 +129,7 @@ fn found_groups(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
     };
     ui.label(theme::strong(ui, if groups.is_empty() { "They stand together nowhere".to_string() } else { counted(groups.len(), "place", "places") }, theme::SMALL_SIZE));
     let mut goes_to = None;
-    let area = egui::ScrollArea::vertical().id_salt("memory_groups").max_height(LIST_HEIGHT).auto_shrink([false, true]);
+    let area = egui::ScrollArea::vertical().id_salt("memory_groups").max_height(LIST_HEIGHT).min_scrolled_height(LIST_HEIGHT).auto_shrink([false, true]);
     area.show_rows(ui, LINE_HEIGHT, groups.len(), |ui, rows| {
         for group in groups.get(rows).unwrap_or_default()
         {
@@ -164,7 +164,7 @@ fn found_places(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMe
     ui.label(theme::strong(ui, format!("{} places{listed}", thousands(usize::try_from(search.count).unwrap_or(usize::MAX))), theme::SMALL_SIZE));
     let mut draft = None;
     let mut goes_to = None;
-    let area = egui::ScrollArea::vertical().id_salt("memory_found").max_height(LIST_HEIGHT).auto_shrink([false, true]);
+    let area = egui::ScrollArea::vertical().id_salt("memory_found").max_height(LIST_HEIGHT).min_scrolled_height(LIST_HEIGHT).auto_shrink([false, true]);
     area.show_rows(ui, LINE_HEIGHT, search.places.len(), |ui, rows| {
         for index in rows
         {

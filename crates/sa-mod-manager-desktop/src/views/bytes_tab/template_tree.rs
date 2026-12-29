@@ -6,7 +6,8 @@ use super::super::hint::Explained;
 use super::super::hints::bytes as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{nothing_here, thousands, told};
-use super::beside::{LINE_HEIGHT, leading_line, mono, typed_over};
+use super::super::typed_value::typed_over;
+use super::beside::{LINE_HEIGHT, leading_line, mono};
 use crate::prelude::AppError;
 use crate::theme::{self, colors};
 use crate::workspace::file_templates::own_template_folder;
@@ -90,7 +91,7 @@ fn changing(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppErr
             });
             list.response.explained(&hints::FIELD_CHOICE);
         }
-        if let Some(text) = typed_over(ui, &field.type_name, field.at, &value)
+        if let Some(text) = typed_over(ui, &field.type_name, field.at, &value, hints::VALUE_HERE.named(&field.type_name))
         {
             typed = Some(text);
         }
