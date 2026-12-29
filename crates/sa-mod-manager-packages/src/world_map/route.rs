@@ -5,6 +5,7 @@ mod order;
 
 use self::order::{Costs, cheapest_order, order_kind_by_kind};
 use super::MapMarker;
+use super::at_once::each_of;
 use crate::progress::ItemStanding;
 use super::roads::{Aim, Leg, RoadWays};
 
@@ -249,6 +250,13 @@ impl Itinerary
             StopOrder::KindByKind => order_kind_by_kind(costs),
         };
         return way.into_iter().filter_map(|place| return place.checked_sub(1)).collect();
+    }
+
+    /// The same for each of the orders, all looked for at once.
+    #[must_use]
+    pub fn in_each_order(&self) -> Vec<(StopOrder, Vec<usize>)>
+    {
+        return each_of(&StopOrder::ALL, |order| return (*order, self.in_order(*order)));
     }
 }
 

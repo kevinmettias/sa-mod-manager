@@ -5557,3 +5557,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   Saints Row 2. Up to eight are read at once now, one of the same content once, in the window and by
   `progress --history`. The titles and places on the Saves page are read the same way.
 - `each_of` moved from the map code to the foundation (`at_once.rs`), so that there is one such helper.
+
+### 2026-12-28 — routes over a whole map are shorter
+
+- The order of the stops is found by looking only at the places near each stop, so there is time for many more tries.
+  GTA V: 236 km and 4 h 16 min in place of 251 km and 4 h 25 min for 390 stops; Saints Row 2: 92 in place of 95 km for
+  325. The routes of San Andreas and GTA IV with 51 and 99 stops were as good as they get, and stay within 100 m.
+- With one kind at a time GTA V takes 9 h 8 min in place of 9 h 25 min.

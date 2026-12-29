@@ -236,18 +236,16 @@ impl MapRoute
         let places: Vec<([f64; 2], &str)> = open.iter().map(|stop| return (stop.world, stop.kind())).collect();
         let itinerary = Itinerary::new(ways, self.here(), &places);
         let has_kinds = open.iter().zip(open.iter().skip(1)).any(|(one, other)| return one.kind() != other.kind());
-        let in_order = |order: StopOrder| {
-            return itinerary.in_order(order).into_iter().filter_map(|place| return open.get(place)).collect::<Vec<_>>();
-        };
+        let stops_of = |way: Vec<usize>| return way.into_iter().filter_map(|place| return open.get(place)).collect::<Vec<_>>();
         self.sequences.clear();
         if !has_kinds
         {
-            self.stops.extend(in_order(StopOrder::Mixed).into_iter().cloned());
+            self.stops.extend(stops_of(itinerary.in_order(StopOrder::Mixed)).into_iter().cloned());
             return;
         }
-        for order in StopOrder::ALL
+        for (order, way) in itinerary.in_each_order()
         {
-            let way = in_order(order);
+            let way = stops_of(way);
             self.sequences.push((order, way.iter().map(|stop| return stop.world.map(f64::to_bits)).collect()));
             if order == self.order
             {
