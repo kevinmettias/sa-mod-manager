@@ -81,7 +81,7 @@ pub fn pickups<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, Co
                 Operand::Integer(rounds) if *rounds > 0 && kind == "weapon" => Some(format!("{rounds} rounds")),
                 _ => None,
             };
-            told.push(Told { kind, place, height: constant_height(position), name, note });
+            told.push(Told { kind, place, height: constant_height(position), name: name.into(), note });
         }
     }
     if told.is_empty()

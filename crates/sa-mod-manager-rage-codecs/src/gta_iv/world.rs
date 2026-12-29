@@ -6,8 +6,9 @@
 //! lists of what stands where.
 
 mod drawable;
-mod lists;
+pub(super) mod lists;
 mod placements;
+mod rooms;
 mod resource_data;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::indexing_slicing)]
@@ -26,6 +27,7 @@ use crate::{CodecError, FileSource};
 
 use lists::{Lists, Models};
 use placements::Standing;
+pub(super) use rooms::{Room, StandingThing, Surroundings, surroundings, surroundings_files};
 use resource_data::ResourceData;
 
 const MODEL: &str = "wdr";

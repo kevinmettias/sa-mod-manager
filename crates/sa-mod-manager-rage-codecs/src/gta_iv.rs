@@ -10,6 +10,7 @@ pub mod areas;
 pub mod cab_jobs;
 pub mod characters;
 pub mod city_places;
+pub mod city_things;
 mod game_text;
 mod item_places;
 mod map_icons;

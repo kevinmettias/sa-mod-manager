@@ -606,6 +606,55 @@ name = "Police stations"
 listed_under = "Services"
 symbol = "👮"
 
+# From the map files of the game, which the user can read out for himself: they stand unencrypted in its archives.
+[[places]]
+name = "Telescopes"
+listed_under = "Things to do"
+symbol = "🔭"
+note = "Look far over the city and the sea."
+
+[[places]]
+name = "Arcade machines"
+listed_under = "Things to do"
+symbol = "🎮"
+note = "They are there to look at: nobody can play them in the story."
+
+[[places]]
+name = "Drinks machines"
+listed_under = "Things to do"
+symbol = "🍫"
+note = "A can costs a dollar and gives health back."
+
+[[places]]
+name = "Cash machines"
+listed_under = "Services"
+symbol = "🏧"
+note = "People who draw money here have it with them. You can look at your own account."
+
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
+note = "Some of them open only while a mission needs them."
+
+[[places]]
+name = "Aircraft"
+listed_under = "Vehicles that are parked"
+symbol = "✈"
+note = "The game parks one here."
+
+[[places]]
+name = "Boats"
+listed_under = "Vehicles that are parked"
+symbol = "⛵"
+note = "The game parks one here."
+
+[[places]]
+name = "Special vehicles"
+listed_under = "Vehicles that are parked"
+symbol = "🚗"
+note = "The game parks one here."
+
 [symbols]
 skills = "🏋"
 missions = "🎬"

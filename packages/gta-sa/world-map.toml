@@ -414,6 +414,78 @@ symbol = "🔑"
 position = { codec = "gta-sa.entrance-positions", named = ["house"] }
 note = "They open while the job of a burglar runs. The game puts more houses to rob where no door is on its map."
 
+# The garages of the map by their use, and where the script lets the player wake up.
+[[places]]
+name = "Pay 'n' Spray"
+listed_under = "Services"
+symbol = "🎨"
+position = { codec = "gta-sa.service-positions", named = ["spray-shop"] }
+note = "Drive in to have the car repaired and painted. While nobody sees you, it takes the wanted level away."
+
+[[places]]
+name = "Bomb shops"
+listed_under = "Services"
+symbol = "💣"
+position = { codec = "gta-sa.service-positions", named = ["bomb-shop"] }
+note = "Drive in to have a bomb put into the car."
+
+[[places]]
+name = "Hospitals"
+listed_under = "Services"
+symbol = "🏥"
+position = { codec = "gta-sa.service-positions", named = ["hospital"] }
+note = "You wake up at the nearest one after a death."
+
+[[places]]
+name = "Police stations"
+listed_under = "Services"
+symbol = "🚓"
+position = { codec = "gta-sa.service-positions", named = ["police-station"] }
+note = "You come out of the nearest one after an arrest."
+
+[[places]]
+name = "Police impounds"
+listed_under = "Services"
+symbol = "🚧"
+position = { codec = "gta-sa.service-positions", named = ["impound"] }
+note = "A car that you lose in an arrest can end up here."
+
+[[places]]
+name = "Garages of your own"
+listed_under = "Services"
+symbol = "🏠"
+position = { codec = "gta-sa.service-positions", named = ["garage"] }
+note = "Each belongs to a house, and opens once the house is yours."
+
+# What flies, swims or has two wheels, and cars that no traffic has.
+[[places]]
+name = "Aircraft"
+listed_under = "Vehicles that are parked"
+symbol = "✈"
+position = { codec = "gta-sa.parked-vehicle-positions", named = ["aircraft"] }
+note = "It is back when you return some time later. The airports open with a pilot's licence."
+
+[[places]]
+name = "Boats"
+listed_under = "Vehicles that are parked"
+symbol = "⛵"
+position = { codec = "gta-sa.parked-vehicle-positions", named = ["boat"] }
+note = "It is back when you return some time later."
+
+[[places]]
+name = "Motorbikes and bicycles"
+listed_under = "Vehicles that are parked"
+symbol = "🚲"
+position = { codec = "gta-sa.parked-vehicle-positions", named = ["bike"] }
+note = "It is back when you return some time later."
+
+[[places]]
+name = "Cars that nobody drives"
+listed_under = "Vehicles that are parked"
+symbol = "🚗"
+position = { codec = "gta-sa.parked-vehicle-positions", named = ["rare-car"] }
+note = "These never come by in the traffic, so here is where to find one."
+
 # What lies there again some minutes after it was taken.
 [[places]]
 name = "Weapons"

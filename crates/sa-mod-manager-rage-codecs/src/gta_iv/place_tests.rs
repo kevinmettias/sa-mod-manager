@@ -248,7 +248,7 @@ fn the_places_of_the_city_have_their_kind_and_the_name_of_the_shop()
     {
         panic!("{:?}", read_from(&rows));
     };
-    let told: Vec<_> = places.iter().map(|told| return (told.kind, told.name, told.place)).collect();
+    let told: Vec<_> = places.iter().map(|told| return (told.kind, told.name.as_ref(), told.place)).collect();
     assert_eq!(told, [
         ("russian-shop", "Russian Shop", [90.0, 9.0]),
         ("modo", "Modo", [30.0, 3.0]),

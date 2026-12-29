@@ -208,6 +208,12 @@ fn a_real_install_gives_the_map_and_every_marker()
         }
     }
 
+    for edition in [Edition::Base, Edition::LostAndDamned, Edition::BalladOfGayTony]
+    {
+        tell_things(&city_things::city_things(&files, edition).expect("the things in the city"), edition);
+        assert!(!city_things::city_thing_files(&files, edition).expect("the files").archives.is_empty());
+    }
+
     let areas = areas::areas(&files).expect("read the areas");
     let names: BTreeSet<&str> = areas.iter().map(|area| return area.name.as_str()).collect();
     eprintln!("areas: {} outlines, {} names", areas.len(), names.len());
@@ -256,5 +262,28 @@ fn a_real_install_gives_the_map_and_every_marker()
         let [moved, stored] = [0.0, 2.0].map(|outwards| difference(&quarters, &tiles, outwards));
         eprintln!("quarters against tiles: {moved:.1} as decoded, {stored:.1} as stored");
         assert!(moved * 1.5 < stored, "{moved} as decoded, {stored} as stored");
+    }
+}
+
+/// Prints how many places of each kind there are, and the names of the rooms.
+fn tell_things(places: &ItemPlaces, edition: Edition)
+{
+    let ItemPlaces::Told(told) = places else
+    {
+        panic!("things have a kind");
+    };
+    let mut kinds: std::collections::BTreeMap<&str, Vec<String>> = std::collections::BTreeMap::new();
+    for spot in told
+    {
+        let [x, y] = spot.place;
+        kinds.entry(spot.kind).or_default().push(format!("{} ({x:.0} {y:.0}) {}", spot.name, spot.note.as_deref().unwrap_or_default()));
+    }
+    for (kind, places) in &kinds
+    {
+        eprintln!("{edition:?} thing {kind}: {} {}", places.len(), places.join("; "));
+    }
+    for kind in ["arcade-machine", "food-stand", "cash-machine", "telescope", "train-station", "room", "stairs", "cable-car"]
+    {
+        assert!(kinds.contains_key(kind), "{edition:?} has no {kind}");
     }
 }

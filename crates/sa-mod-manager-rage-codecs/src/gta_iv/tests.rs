@@ -391,7 +391,7 @@ fn a_pickup_has_the_weapon_that_the_script_asked_a_model_for()
 
     let found = pickups(&scripts(&files));
 
-    let told = |kind, place, name, note: Option<&str>| return Told { kind, place, height: Some(9.5), name, note: note.map(str::to_string) };
+    let told = |kind, place, name: &'static str, note: Option<&str>| return Told { kind, place, height: Some(9.5), name: name.into(), note: note.map(str::to_string) };
     assert_eq!(
         found,
         Ok(ItemPlaces::Told(vec![

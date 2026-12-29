@@ -9,11 +9,13 @@ mod entrances;
 mod landmarks;
 mod level;
 mod parked_cars;
+mod parked_vehicles;
 mod pickups;
 mod placed_objects;
 mod races;
 mod reward_vehicles;
 mod script;
+mod services;
 mod shops;
 mod starts;
 mod vehicle_jobs;
@@ -24,11 +26,13 @@ pub use burglary::{BURGLARY_HOUSE_CODEC, burglary_house_positions, burglary_hous
 use entrances::ENTRANCE_CODEC;
 use level::{LEVEL_FILE, LevelFile};
 pub(crate) use level::{ZONE_FILE, Zone, placement_rows, placement_sources, zones};
+pub use parked_vehicles::{PARKED_VEHICLE_CODEC, parked_vehicle_positions, parked_vehicle_sources};
 use pickups::PICKUP_CODEC;
 use entrances::flat;
 use script::{
     ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
 };
+use services::SERVICE_CODEC;
 use starts::Strand;
 pub use vehicle_jobs::{VEHICLE_JOB_CODEC, vehicle_job_positions, vehicle_job_sources};
 
@@ -174,9 +178,11 @@ enum Source
     Entrances,
     /// What lies on the map and comes back after it was taken.
     Pickups,
+    /// Hospitals, police stations and the garages of the city.
+    Services,
 }
 
-const CODECS: [(&str, Source); 29] = [
+const CODECS: [(&str, Source); 30] = [
     ("gta-sa.tag-positions", Source::GangTags),
     ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
     ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
@@ -206,6 +212,7 @@ const CODECS: [(&str, Source); 29] = [
     ("gta-sa.shop-positions", Source::Shops),
     (ENTRANCE_CODEC, Source::Entrances),
     (PICKUP_CODEC, Source::Pickups),
+    (SERVICE_CODEC, Source::Services),
 ];
 
 fn source(codec_id: &str) -> Result<&'static Source, CodecError>
@@ -254,9 +261,14 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
         Source::Girlfriends => landmarks::girlfriends(&script()?),
         Source::RewardVehicles => reward_vehicles::markers(&script()?),
         Source::Shops => shops::markers(read)?,
-        Source::Entrances | Source::Pickups =>
+        kind @ (Source::Entrances | Source::Pickups | Source::Services) =>
         {
-            let spots = if matches!(source(codec_id)?, Source::Pickups) { pickups::pickup_positions(read)? } else { entrances::entrance_positions(read)? };
+            let spots = match kind
+            {
+                Source::Pickups => pickups::pickup_positions(read)?,
+                Source::Services => services::service_positions(read)?,
+                _ => entrances::entrance_positions(read)?,
+            };
             return if spots.positions.is_empty() { Err(nothing_found(codec_id, read)?) } else { Ok(spots) };
         }
         Source::Burglary =>
@@ -330,6 +342,10 @@ pub fn position_sources(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<String
     if matches!(source, Source::Pickups)
     {
         return pickups::pickup_sources(read);
+    }
+    if matches!(source, Source::Services)
+    {
+        return services::service_sources(read);
     }
     let mut sources: Vec<String> = match source
     {

@@ -121,6 +121,10 @@ pub(super) const CREATE_CAR_GENERATOR_WITH_PLATE: Command = command(
         Integer, Integer, Label, Global,
     ],
 );
+/// Where the player wakes up after a death, or after an arrest: place, heading, and how
+/// much of the map has to be open.
+pub(super) const ADD_HOSPITAL: Command = command(0x016C, &[Float, Float, Float, Float, Integer]);
+pub(super) const ADD_POLICE_STATION: Command = command(0x016D, &[Float, Float, Float, Float, Integer]);
 /// The generator, or an array of them, and how many cars it still makes.
 pub(super) const SWITCH_CAR_GENERATOR: Command = command(0x014C, &[Number, Integer]);
 /// The zone, and the row of `popcycle.dat` that its people and cars follow.

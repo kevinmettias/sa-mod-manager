@@ -816,6 +816,27 @@ type 3 does so once, and 2 is used in missions alone.
   one inside a police station counts for each of its doors.
 - A place 900 units up is in an interior, and is shown at the doors that lead there.
 
+## Services
+
+Codec `gta-sa.service-positions` (`positions/services.rs`).
+
+- **Garages** are the rows of the section `grge` in the map files: a corner (3), the corner next to it (2), that on the
+  other side (2), the height, how the door opens, the use, the name. The uses: 2 to 4 put a bomb into the car, 5 paints
+  it, 33 to 35 are the impounds, and 16 to 18, 24 to 32, 39 to 42 and 45 belong to houses. *Inferred from the names and
+  places of the 45 rows; the numbers of the tuning shops and of the burglars agree with what the script does there.*
+- **Hospitals and police stations** are where the script lets the player wake up: 016C (`ADD_HOSPITAL_RESTART`) and 016D
+  (`ADD_POLICE_RESTART`), each with a place, a heading and how much of the map has to be open.
+- On the owner's install: 11 spray shops, 3 bomb shops, 3 impounds, 17 garages, 8 hospitals and 7 police stations.
+
+## Parked vehicles
+
+Codec `gta-sa.parked-vehicle-positions` (`positions/parked_vehicles.rs`): the car generators of the map files, of
+`models/gta3.img` and of the main script that are there from the start of the game to its end ("Vehicle jobs"). The fourth
+column of `data/vehicles.ide` says what a vehicle is. All that fly, swim or have two wheels are taken, and of the cars
+those whose model is in no row of `data/cargrp.dat`, which has the traffic. The same model within 60 units is one place.
+On the owner's install: 13 places with aircraft, 73 with boats, 46 with bikes, 44 with cars that never drive around,
+among them the Monster, the Sandking and the Dozers. *Verified by the test `real_places.rs`.*
+
 ## Not in the checklist
 
 - **Burger Shot deliveries** are the Las Venturas courier missions, which count and

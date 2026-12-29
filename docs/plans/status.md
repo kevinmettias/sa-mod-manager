@@ -6105,3 +6105,21 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   draws the same picture as before.
 - What was read is put together by the threads that read it. The window hands it over for 3 ms in a frame and goes on in
   the next one; a block of Stilwater of 14 MB had cost 10 ms by itself.
+
+### 2026-12-29 — what no map shows, in every game
+
+- San Andreas: Pay 'n' Spray, bomb shops, hospitals, police stations, impounds and garages, and where aircraft, boats, bikes
+  and the cars stand that no traffic has.
+- GTA IV, all three stories: arcade machines, telescopes, food stands, drinks and cash machines, the cable car, subway
+  stations with their names, toll booths, the card game of The Lost and Damned, every room that can be walked into with
+  its name, and the houses with stairs. All of it comes from the lists of what stands where.
+- Saints Row: The Third had no places of its own on the map. It has the bar, the casino and other rooms, the shops with a
+  till and what is in it, garages, helipads and docks, hospitals, dancers and guitar players.
+- The map works for the original Saints Row: The Third too. Its archives and zones are packed in another way, which no codec
+  could read: the picture, hoods, blocks, roads and every place of the checklist were missing. The city from above is still for
+  the Remastered only.
+- GTA V has headings for telescopes, arcade, drinks and cash machines, buildings to enter and parked vehicles. Their
+  places are in the user's own `map.toml`; `docs/formats/gta-v-save.md` says how they are read without a key.
+- GTA IV: the checklist names the thirty cars for Stevie and says which are sold, and which Exotic Exports are delivered.
+  The save keeps the order they are asked for in the record of a script. A save layout can have an `optional` anchor for
+  that, and a `count_field` an `order`.

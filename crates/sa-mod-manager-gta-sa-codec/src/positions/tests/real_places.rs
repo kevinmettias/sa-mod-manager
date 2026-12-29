@@ -7,7 +7,8 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
 
 use super::{MarkerPositions, ReadFile, marker_positions};
-use crate::positions::{ENTRANCE_CODEC, PICKUP_CODEC, activity_positions, activity_sources};
+use crate::archive::MAIN_ARCHIVE;
+use crate::positions::{ENTRANCE_CODEC, PICKUP_CODEC, SERVICE_CODEC, activity_positions, activity_sources, parked_vehicle_positions};
 
 #[test]
 fn a_real_install_gives_the_things_to_do_the_doors_and_the_pickups()
@@ -29,6 +30,8 @@ fn a_real_install_gives_the_things_to_do_the_doors_and_the_pickups()
         activity_positions(read, &read_archives).expect("things to do"),
         marker_positions(ENTRANCE_CODEC, read).expect("doors"),
         marker_positions(PICKUP_CODEC, read).expect("pickups"),
+        marker_positions(SERVICE_CODEC, read).expect("services"),
+        parked_vehicle_positions(read, &|offset, length| return read_archives(MAIN_ARCHIVE, offset, length)).expect("parked vehicles"),
     ]
     {
         tell(&found);

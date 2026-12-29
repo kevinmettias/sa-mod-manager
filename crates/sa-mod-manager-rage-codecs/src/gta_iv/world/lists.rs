@@ -10,6 +10,8 @@ use crate::{CodecError, FileSource};
 
 const LIST_OF_LISTS: &str = "common/data/gta.dat";
 const LIST_OF_ARCHIVES: &str = "common/data/images.txt";
+/// What an episode adds, in its own folder.
+const CONTENT_OF_AN_EPISODE: &str = "content.dat";
 
 /// Sections with things that stand in the world: always, at some hours, and moving ones of
 /// both kinds.
@@ -65,6 +67,41 @@ impl Lists
         return Ok(lists);
     }
 
+    /// What an episode adds to these, by the name of its folder. Its list has the paths
+    /// from there.
+    pub(super) fn of_episode<S: FileSource>(source: &S, folder: &str) -> Result<Self, CodecError>
+    {
+        let mut lists = Self { models: Vec::new(), placements: Vec::new(), archives: Vec::new(), water: None };
+        for line in text_of(source, &there(source, &format!("{folder}/{CONTENT_OF_AN_EPISODE}"))?)?.lines()
+        {
+            let mut words = line.split_whitespace();
+            let (Some(kind), Some(path)) = (words.next(), words.next().map(str::to_ascii_lowercase)) else
+            {
+                continue;
+            };
+            match (kind, path.strip_suffix("ipl"))
+            {
+                ("IDE" | "DELAYED_IDE", _) => lists.models.extend(effective_path(source, &format!("{folder}/{path}"))?),
+                ("IPL", Some(stem)) =>
+                {
+                    lists.placements.extend(effective_path(source, &format!("{folder}/{stem}{PLACEMENTS}"))?);
+                    lists.archives.extend(effective_path(source, &format!("{folder}/{stem}img"))?);
+                }
+                _ => {}
+            }
+        }
+        return Ok(lists);
+    }
+
+    /// Without the archives that have nothing but models and textures. The one that goes on
+    /// with a list of what stands where has the same name.
+    pub(super) fn with_placements_only(mut self) -> Self
+    {
+        let stems: Vec<String> = self.placements.iter().map(|path| return stem(path).to_string()).collect();
+        self.archives.retain(|path| return stems.iter().any(|list| return list == stem(path)));
+        return self;
+    }
+
     pub(super) fn all_but_archives(self) -> Vec<String>
     {
         let mut all = self.models;
@@ -74,12 +111,19 @@ impl Lists
     }
 }
 
+/// The name of a file without its folder and its ending.
+fn stem(path: &str) -> &str
+{
+    let name = path.rsplit('/').next().unwrap_or(path);
+    return name.rsplit_once('.').map_or(name, |(stem, _)| return stem);
+}
+
 fn there<S: FileSource>(source: &S, path: &str) -> Result<String, CodecError>
 {
     return effective_path(source, path)?.ok_or_else(|| return CodecError::new(format!("`{path}` is missing")));
 }
 
-pub(super) fn text_of<S: FileSource>(source: &S, path: &str) -> Result<String, CodecError>
+pub(in crate::gta_iv) fn text_of<S: FileSource>(source: &S, path: &str) -> Result<String, CodecError>
 {
     return Ok(String::from_utf8_lossy(&bytes_of(source, path)?).into_owned());
 }

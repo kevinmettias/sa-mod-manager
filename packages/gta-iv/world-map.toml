@@ -981,6 +981,249 @@ symbol = "🔥"
 only_with = "tbogt_seagulls"
 position = { codec = "gta-iv.tbogt-city-place-positions", named = ["fire-station"] }
 
+# What the map of the game does not mark: things in the streets and rooms to walk into, from
+# the lists of what stands where. The episodes have the same city with rooms of their own.
+[[places]]
+name = "Arcade machines"
+listed_under = "Things to do"
+symbol = "🎮"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["arcade-machine"] }
+note = "QUB3D is on them."
+
+[[places]]
+name = "Cable car"
+listed_under = "Things to do"
+symbol = "🚠"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["cable-car"] }
+
+[[places]]
+name = "Telescopes"
+listed_under = "Things to do"
+symbol = "🔭"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["telescope"] }
+note = "Look far over the water and the city."
+
+[[places]]
+name = "Food stands"
+listed_under = "Things to do"
+symbol = "🍴"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["food-stand"] }
+note = "A bite gives health back."
+
+[[places]]
+name = "Drinks machines"
+listed_under = "Things to do"
+symbol = "🍫"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["vending-machine"] }
+note = "A can costs a dollar and gives health back."
+
+[[places]]
+name = "Cash machines"
+listed_under = "Services"
+symbol = "🏧"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["cash-machine"] }
+note = "People who draw money here have it with them."
+
+[[places]]
+name = "Subway stations"
+listed_under = "Services"
+symbol = "🚇"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["train-station"] }
+note = "The trains can be ridden."
+
+[[places]]
+name = "Toll booths"
+listed_under = "Services"
+symbol = "🚧"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["toll-booth"] }
+
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["room"] }
+note = "Some of them open only while a mission needs them."
+
+[[places]]
+name = "Houses with stairs"
+listed_under = "Doors"
+symbol = "⬆"
+only_with = "pigeons"
+position = { codec = "gta-iv.city-thing-positions", named = ["stairs"] }
+note = "The stairs lead to flats, and in many houses to the roof."
+
+[[places]]
+name = "Arcade machines"
+listed_under = "Things to do"
+symbol = "🎮"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["arcade-machine"] }
+note = "QUB3D is on them."
+
+[[places]]
+name = "Card game"
+listed_under = "Things to do"
+symbol = "🃏"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["card-game"] }
+
+[[places]]
+name = "Cable car"
+listed_under = "Things to do"
+symbol = "🚠"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["cable-car"] }
+
+[[places]]
+name = "Telescopes"
+listed_under = "Things to do"
+symbol = "🔭"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["telescope"] }
+note = "Look far over the water and the city."
+
+[[places]]
+name = "Food stands"
+listed_under = "Things to do"
+symbol = "🍴"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["food-stand"] }
+note = "A bite gives health back."
+
+[[places]]
+name = "Drinks machines"
+listed_under = "Things to do"
+symbol = "🍫"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["vending-machine"] }
+note = "A can costs a dollar and gives health back."
+
+[[places]]
+name = "Cash machines"
+listed_under = "Services"
+symbol = "🏧"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["cash-machine"] }
+note = "People who draw money here have it with them."
+
+[[places]]
+name = "Subway stations"
+listed_under = "Services"
+symbol = "🚇"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["train-station"] }
+note = "The trains can be ridden."
+
+[[places]]
+name = "Toll booths"
+listed_under = "Services"
+symbol = "🚧"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["toll-booth"] }
+
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["room"] }
+note = "Some of them open only while a mission needs them."
+
+[[places]]
+name = "Houses with stairs"
+listed_under = "Doors"
+symbol = "⬆"
+only_with = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-city-thing-positions", named = ["stairs"] }
+note = "The stairs lead to flats, and in many houses to the roof."
+
+[[places]]
+name = "Arcade machines"
+listed_under = "Things to do"
+symbol = "🎮"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["arcade-machine"] }
+note = "QUB3D is on them."
+
+[[places]]
+name = "Cable car"
+listed_under = "Things to do"
+symbol = "🚠"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["cable-car"] }
+
+[[places]]
+name = "Telescopes"
+listed_under = "Things to do"
+symbol = "🔭"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["telescope"] }
+note = "Look far over the water and the city."
+
+[[places]]
+name = "Food stands"
+listed_under = "Things to do"
+symbol = "🍴"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["food-stand"] }
+note = "A bite gives health back."
+
+[[places]]
+name = "Drinks machines"
+listed_under = "Things to do"
+symbol = "🍫"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["vending-machine"] }
+note = "A can costs a dollar and gives health back."
+
+[[places]]
+name = "Cash machines"
+listed_under = "Services"
+symbol = "🏧"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["cash-machine"] }
+note = "People who draw money here have it with them."
+
+[[places]]
+name = "Subway stations"
+listed_under = "Services"
+symbol = "🚇"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["train-station"] }
+note = "The trains can be ridden."
+
+[[places]]
+name = "Toll booths"
+listed_under = "Services"
+symbol = "🚧"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["toll-booth"] }
+
+[[places]]
+name = "Buildings to enter"
+listed_under = "Doors"
+symbol = "🚪"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["room"] }
+note = "Some of them open only while a mission needs them."
+
+[[places]]
+name = "Houses with stairs"
+listed_under = "Doors"
+symbol = "⬆"
+only_with = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-city-thing-positions", named = ["stairs"] }
+note = "The stairs lead to flats, and in many houses to the roof."
+
 [symbols]
 girlfriends = "❤"
 story_missions = "🎬"

@@ -1200,6 +1200,7 @@ in no file either; the package lists them by name, with its source (`packages/gt
 | 44 shops with their names | `shop_controller.c`: one function gives the place of a shop by its number, another the key of its name; from 44 on they are of GTA Online |
 | bars, cinemas, tennis courts, golf, darts, the strip and comedy club, Tequi-la-la, shooting ranges, the cable car, fairground rides, yoga, car washes | `standard_global_init.c`: the marks of the map, each with the number of its picture (93 bar, 135 cinema, 122 tennis, 109 golf, 103 darts, 121 strip club, 102 comedy club, 136 music venue, 119 shooting range, 36 cable car, 266 fairground, 197 yoga, 100 car wash). A second mark for darts, in Tequi-la-la, is left out: whether it can be played there was not checked |
 | 5 hospitals, 7 police stations | `standard_global_init.c`: where the player goes on after dying and after an arrest |
+| 14 places with telescopes, 4 with arcade machines, 50 with drinks machines, 62 with cash machines, 79 buildings to enter, parked aircraft, boats and special vehicles | the map files (`.ymap`) in `x64a.rpf` to `x64w.rpf`, see below |
 | the same and money in the 12 wrecks under water | `underwaterpickups.c`: created again when the player returns to the wreck; the money and the heavy weapons once a game day |
 | health packs in the homes | `savegame_bed.c` |
 | start of each mission | `standard_global_init.c`: the mission table names a blip, and the blip table gives its place; some blips have one place for each character |
@@ -1208,6 +1209,18 @@ in no file either; the package lists them by name, with its source (`packages/gt
 | random events | the `re_*.c` file of the event |
 | hobbies and jobs, properties | the blip table of `standard_global_init.c`, and the script of the activity |
 | flights under bridges, for-sale signs, murder mystery, peyote plants | `flyunderbridges.c`, `forsalesigns.c`, `murdermystery.c`, `animal_controller.c` |
+
+**Map files without a key.** The index of an archive is encrypted, but its resources are not: each starts at a multiple of
+512 bytes with 16 bytes of no use and a plain deflate stream, as the tiles of the radar do. The first bytes of an unpacked
+map file are always the same, and `0x50524430` stands at `0x10`, so they can be picked out by trying every block. At
+`0x30` is the pointer to the list of data blocks, at `0x4C` its length; a row has the hash of what is in the block, its
+bytes and its pointer. 3461354627 are things (128 bytes: model at 8, place at 32), 164374718 rooms (160 bytes, the same two
+places), 1860713439 parking places (80 bytes: place at 16, model at 44, 0 for any car). Pointers count from the start
+without their highest digit. All hashes are Jenkins' one-at-a-time of the small letters. *Observed on the owner's install of
+the older edition: 6,021 files with 748,958 things and 241 rooms. The rooms with names in the published scripts stand where
+those places are.* A thing within 150 metres of the middle of the map and close to the height 0 is part of a room and counts
+from the middle of that, so it is left out. All archives together have 37 GB, so no codec reads this while the map opens.
+
 
 ### Package data for the map
 

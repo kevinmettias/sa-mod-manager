@@ -4,7 +4,10 @@
 use super::vehicle_jobs::archive;
 use super::{SCRIPT_FILE, byte, call, float, floats, global, label, marker_positions, position_sources, short};
 use crate::archive::{INTERIOR_ARCHIVE, MAIN_ARCHIVE};
-use crate::positions::{ENTRANCE_CODEC, MarkerPositions, PICKUP_CODEC, STREAMED_SCRIPTS, activity_positions, activity_sources};
+use crate::positions::{
+    ENTRANCE_CODEC, MarkerPositions, PICKUP_CODEC, SERVICE_CODEC, STREAMED_SCRIPTS, activity_positions, activity_sources,
+    parked_vehicle_positions, parked_vehicle_sources,
+};
 use crate::text_file::made_up::text_file;
 
 const HOOP: i32 = 947;
@@ -65,6 +68,8 @@ fn script() -> Vec<u8>
         named("CRANES"),
         near(-2080.0, 256.0),
         call(0x0471, &[global(3), global(70), floats(&[50.0, 50.0]), byte(0)]),
+        call(0x016C, &[floats(&[2027.0, -1420.0, 16.0, 137.0]), byte(0)]),
+        call(0x016D, &[floats(&[1550.0, -1675.0, 14.0, 90.0]), byte(0)]),
         named("ADPLANE"),
         call(0x0A40, &[floats(&[1685.0, -2238.0, 14.0]), byte(14), global(95)]),
     ]
@@ -83,7 +88,7 @@ fn files(path: &str) -> Option<Vec<u8>>
         }
         "text/american.gxt" =>
         {
-            return Some(text_file(&[("BAR2", "Bar"), ("SHOP", "24-7"), ("DINER1", "Diner"), ("HOUSE1", "House"), ("HALL", "Generator Hall")]));
+            return Some(text_file(&[("BAR2", "Bar"), ("SHOP", "24-7"), ("DINER1", "Diner"), ("HOUSE1", "House"), ("HALL", "Generator Hall"), ("DODO", "Dodo"), ("BUS", "Bus")]));
         }
         "data/paths/tracks.dat" => "2\r\n1700 -1950 14 1\r\n1800 -1950 14 0\r\n",
         "data/gta.dat" => "IDE DATA\\MAPS\\A.IDE\r\nIPL DATA\\MAPS\\A.IPL\r\nIPL DATA\\MAPS\\B.IPL\r\n",
@@ -92,7 +97,12 @@ fn files(path: &str) -> Option<Vec<u8>>
             "objs\r\n947, bskballhub_lax01, x, 100, 0\r\n2964, K_POOLTABLESM, x, 100, 0\r\n2779, cj_coin_op_2, x, 100, 0\r\n2872, CJ_COIN_OP_3, x, 100, 0\r\nend\r\n"
         }
         "DATA/MAPS/A.IPL" => DOORS,
-        "DATA/MAPS/B.IPL" => "inst\r\n947, bskballhub_lax01, 0, 1000, -1000, 13, 0, 0, 0, 1, -1\r\n2779, cj_coin_op_2, 6, 25, 33, 1003, 0, 0, 0, 1, -1\r\nend\r\n",
+        "data/vehicles.ide" => "cars\r\n# number, model\r\n593, dodo, dodo, plane, DODO, DODO, null\r\n509, bike, bike, bmx, BIKE, NONAME, null\r\n\
+            431, bus, bus, car, BUS, BUS, null\r\n445, admiral, admiral, car, ADMIRAL, ADMIRAL, null\r\nend\r\n",
+        "data/cargrp.dat" => "admiral, sadler # Workers\r\n# bus\r\n",
+        "DATA/MAPS/B.IPL" => "grge\r\n10, 20, 3, 20, 20, 10, 40, 9, 1, 5, spray\r\n0, 0, 3, 2, 0, 0, 2, 9, 1, 33, police\r\n0, 0, 3, 2, 0, 0, 2, 9, 1, 1, story\r\nend\r\n\
+            cars\r\n400, 500, 20, 0, 593, 1, 1, 0, 0, 0, 0, 0\r\n410, 500, 20, 0, 593, 1, 1, 0, 0, 0, 0, 0\r\n900, 500, 20, 0, 593, 1, 1, 0, 0, 60, 0, 0\r\n\
+            5, 6, 7, 0, 445, 1, 1, 0, 0, 0, 0, 0\r\n7, 8, 9, 0, 431, 1, 1, 0, 0, 0, 0, 0\r\n8, 9, 9, 0, 509, 1, 1, 0, 0, 0, 0, 0\r\nend\r\ninst\r\n947, bskballhub_lax01, 0, 1000, -1000, 13, 0, 0, 0, 1, -1\r\n2779, cj_coin_op_2, 6, 25, 33, 1003, 0, 0, 0, 1, -1\r\nend\r\n",
         _ => return None,
     };
     return Some(text.as_bytes().to_vec());
@@ -227,6 +237,31 @@ fn every_door_outside_says_what_it_leads_into_and_when()
     assert_eq!(of_kind(&found, "house"), [at(700.0, 700.0, "House: Open to burglars, 20:00 to 6:00")]);
     let sources = position_sources(ENTRANCE_CODEC, &files).expect("the files");
     assert_eq!(sources, ["data/gta.dat", "DATA/MAPS/A.IPL", "DATA/MAPS/B.IPL", "text/american.gxt"]);
+}
+
+#[test]
+fn a_garage_is_known_by_its_use_and_the_script_says_where_the_player_wakes_up()
+{
+    let found = marker_positions(SERVICE_CODEC, &files).expect("the services");
+    let places = |kind: &str| return of_kind(&found, kind).into_iter().map(|(place, _)| return place).collect::<Vec<_>>();
+    assert_eq!(places("spray-shop"), [[15.0, 30.0]]);
+    assert_eq!(places("impound"), [[1.0, 1.0]]);
+    assert_eq!(places("hospital"), [[2027.0, -1420.0]]);
+    assert_eq!(places("police-station"), [[1550.0, -1675.0]]);
+    assert_eq!(found.positions.len(), 4, "a garage of the story is nothing to the player");
+    assert!(position_sources(SERVICE_CODEC, &files).expect("the files").contains(&SCRIPT_FILE.to_string()));
+}
+
+#[test]
+fn a_vehicle_that_drives_around_anyway_is_not_worth_the_way()
+{
+    let main = |offset: u64, length: usize| return archives(MAIN_ARCHIVE, offset, length);
+    let found = parked_vehicle_positions(&files, &main).expect("parked vehicles");
+    assert_eq!(of_kind(&found, "aircraft"), [at(400.0, 500.0, "Dodo: 2 of them"), at(900.0, 500.0, "Dodo: Locked 60 times in 100")]);
+    assert_eq!(of_kind(&found, "rare-car"), [at(7.0, 8.0, "Bus: -")]);
+    assert_eq!(of_kind(&found, "bike"), [at(8.0, 9.0, "bike: -")], "one without a name in the text file has that of its model");
+    assert_eq!(found.positions.len(), 4);
+    assert!(parked_vehicle_sources(&files, &main).expect("the sources").files.contains(&"data/cargrp.dat".to_string()));
 }
 
 #[test]

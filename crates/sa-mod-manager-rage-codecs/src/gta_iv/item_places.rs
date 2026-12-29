@@ -1,5 +1,7 @@
 //! The places of a checklist's items, as a position codec answers them.
 
+use std::borrow::Cow;
+
 use crate::CodecError;
 
 use super::script_places::Point;
@@ -27,7 +29,7 @@ pub struct Told
     pub kind: &'static str,
     pub place: Point,
     pub height: Option<f64>,
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     pub note: Option<String>,
 }
 

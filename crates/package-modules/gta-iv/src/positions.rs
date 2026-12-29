@@ -8,9 +8,10 @@ use sa_mod_manager_wasm_codec_guest::answers::{files_identity, parts_identity};
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_rage_codecs::CodecError;
 use sa_mod_manager_rage_codecs::gta_iv::{
-    self, Choice, Edition, ItemPlaces, Scripts, activities, cab_jobs, characters, city_places, odd_jobs, pickups,
+    self, Choice, Edition, ItemPlaces, Scripts, activities, cab_jobs, characters, city_places, city_things, odd_jobs, pickups,
     police_cars, script_positions, story_missions,
 };
+use sa_mod_manager_rage_codecs::FileSource;
 use serde_json::{Value, json};
 
 type Reader = fn(&Scripts<'_, GameFolder>) -> Result<ItemPlaces, CodecError>;
@@ -18,6 +19,18 @@ type Reader = fn(&Scripts<'_, GameFolder>) -> Result<ItemPlaces, CodecError>;
 /// The one codec that reads the map's archives. No script says where police cars
 /// are parked.
 const POLICE_CARS_CODEC: &str = "gta-iv.vigilante-positions";
+
+/// The codecs that read the map files of a story and not its scripts.
+const CITY_THING_CODECS: [(&str, Edition); 3] = [
+    ("gta-iv.city-thing-positions", Edition::Base),
+    ("gta-iv.tlad-city-thing-positions", Edition::LostAndDamned),
+    ("gta-iv.tbogt-city-thing-positions", Edition::BalladOfGayTony),
+];
+
+fn city_things_of(codec_id: &str) -> Option<Edition>
+{
+    return CITY_THING_CODECS.iter().find(|(id, _)| return *id == codec_id).map(|(_, edition)| return *edition);
+}
 
 /// What each codec reads, by its id between `gta-iv.` and `-positions`.
 const BASE_READERS: &[(&str, Reader)] = &[
@@ -105,6 +118,7 @@ fn reader(codec_id: &str) -> (Edition, Reader)
         .flat_map(|(_, readers)| return readers.iter())
         .map(|(name, _)| return format!("gta-iv.{name}-positions"))
         .chain([POLICE_CARS_CODEC.to_string()])
+        .chain(CITY_THING_CODECS.iter().map(|(id, _)| return (*id).to_string()))
         .collect();
     refuse(format!(
         "codec `{codec_id}` names no kind of place; the known ones are {}",
@@ -120,6 +134,14 @@ pub(crate) fn source_identity(codec_id: &str) -> Value
         let parts: Vec<&[u8]> = telling.iter().map(Vec::as_slice).collect();
         return parts_identity(&parts);
     }
+    if let Some(edition) = city_things_of(codec_id)
+    {
+        // The archives take gigabytes, so only their lengths count.
+        let files = city_things::city_thing_files(&GameFolder, edition).unwrap_or_else(|reason| refuse(reason));
+        let lengths = files.archives.iter().map(|path| return GameFolder.file_len(path).unwrap_or_else(|reason| refuse(reason)));
+        let lengths: Vec<u64> = lengths.flatten().collect();
+        return json!({ "identity": format!("{} {lengths:?}", files_identity(&files.lists)) });
+    }
     let (edition, _) = reader(codec_id);
     let source =
         gta_iv::position_source(&GameFolder, edition).unwrap_or_else(|reason| refuse(reason));
@@ -131,6 +153,10 @@ pub(crate) fn marker_positions(codec_id: &str) -> Value
     if codec_id == POLICE_CARS_CODEC
     {
         return answer(police_cars::police_cars(&GameFolder).unwrap_or_else(|reason| refuse(reason)));
+    }
+    if let Some(edition) = city_things_of(codec_id)
+    {
+        return answer(city_things::city_things(&GameFolder, edition).unwrap_or_else(|reason| refuse(reason)));
     }
     let (edition, read) = reader(codec_id);
     let places = Scripts::open(&GameFolder, edition)
@@ -164,7 +190,7 @@ fn answer(places: ItemPlaces) -> Value
             "positions": told.iter().map(|spot| return spot.place).collect::<Vec<_>>(),
             "ids": told.iter().map(|spot| return spot.kind).collect::<Vec<_>>(),
             "heights": told.iter().map(|spot| return spot.height).collect::<Vec<_>>(),
-            "names": told.iter().map(|spot| return spot.name).collect::<Vec<_>>(),
+            "names": told.iter().map(|spot| return spot.name.as_ref()).collect::<Vec<_>>(),
             "notes": told.iter().map(|spot| return spot.note.as_deref()).collect::<Vec<_>>(),
         }),
     };

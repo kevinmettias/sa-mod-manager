@@ -240,7 +240,8 @@ saves 2026-12-26.*
   where statistic 469 ("Number of Exotic Exports done") is 10, and 0 in the two early
   saves, where it is 0. `roman10m.sco` draws the order each time it runs and does not
   save it, so a save tells how many cars are delivered and not which. Until 2026-12-26
-  this page read the array as one word per car; that was wrong.
+  this page read the array as one word per car; that was wrong. The order does stand in the save while `roman10p` runs;
+  see "Clothes, phones and mission targets".
 - **Assassinations:** global 15946 is an array of 57 contacts of 111 words. Contact 19
   is the Fixer. Words 46 to 54 are 1 for each job done, in the order of play, and
   words 63 to 71 say which target has that place. The order is drawn for every game;
@@ -1004,6 +1005,26 @@ list of shops, which has the same four places: Hove Beach, North Holland, Middle
 What a story uses is told by `startup.sco`, which starts the script of each kind: the clothes shops only in the first
 story, `ambcomedyclub` and `ambcabaret` not in The Ballad of Gay Tony.
 
+**Things in the city.** Codecs `gta-iv.city-thing-positions`, `.tlad-` and `.tbogt-` (`gta_iv/city_things.rs`,
+`gta_iv/world/rooms.rs`). They read no script but what stands where ([gta-iv-world.md](gta-iv-world.md)):
+
+- `startup.sco` ties a script to a model with the command `0x71C30148` (name, hash of the model, two numbers, reach), so
+  wherever the city has such a thing it can be used: `puzzle_launcher` (QUB3D), `vendor`, `burgervendor`, `nutvendor`,
+  `sprunk`, `atmobj`, `telescope`. All three stories tie the same models of these kinds.
+- A **room** that can be walked into is a model of its own kind, from the section `mlo` of the lists of models: its name and
+  seven numbers, then a line for each thing in it (model, place, turn), then its parts from `mloroomstart` to `mloend`. It
+  stands in the city like any other model, and what is in it is turned with it. 114 rooms have a name in the codec. The
+  stairs of the apartment houses are models by the floor (`harlgen`, `projectsg`, `ten_strgrnd1`), so those within 45 m are
+  one house. Tunnels and platforms are left out.
+- An episode adds its own lists by the lines `IDE`, `DELAYED_IDE` and `IPL` of its `content.dat`.
+- `common/data/maps/ambient.ipl` (`ambientE1.ipl`, `ambientE2.ipl`) has the points where a script waits, by its name: cable
+  cars, toll booths, the card game of The Lost and Damned (`hi_lo_cards`), the way up the Rotterdam Tower.
+- The **stations** are the rows of `common/data/paths/tracks*.dat` whose fourth number is not 0; the fifth is the name.
+- On the owner's install, in every story: 99 food stands, 76 places with telescopes, 31 with cash machines, 26 with drinks
+  machines, 26 stations, 41 houses with stairs, 3 toll plazas and 5 arcade machines (6 in The Lost and Damned); 89, 99 and
+  113 rooms. *Verified by the test `real_data.rs`.*
+- The unknown icon 121 of The Ballad of Gay Tony is 9 m from the room `e2_maison`, so it is Maisonette 9.
+
 **The episodes**
 
 | Markers | Game | Place shown |
@@ -1105,8 +1126,17 @@ damage in "Not So Fast" is 462, inferred from the saves in which that mission wa
 - Global 10982 + 84 c + 41 is 1 while a friend offers help: c is 0 for Roman, 3 Little Jacob, 7 Dwayne, 8 Brucie, 13
   Packie. It follows from a liking of 75, which the friendships of the checklist show already.
 - **Stevie's cars and Exotic Exports by name.** Both orders are drawn once and stand among the locals of a script that is
-  saved while it runs: `car_theft_texts`, local 515 on the order and 546 the place in it, and `roman10p`, local 552 on ten
-  rows of car, place and position. The locals begin 134 bytes after the first letter of the script's name in its record.
-  The script is gone from the save before the job starts, so its place cannot be given in the layout, and the checklist
-  still counts these cars without their names. *Verified on one save each: both orders are permutations.*
+  saved while it runs. The record of a script in block 3 begins with its name, and its locals 134 bytes after the first
+  letter of that.
+  - `car_theft_texts`: local 514 is the length of the list plus one, 515 on the order, 546 the place in it. The numbers
+    are those of the script's own table of models: 0 Banshee, 1 Bobber, 2 Bobcat, 3 Buccaneer, 4 Comet, 5 Cavalcade,
+    6 Cognoscenti, 7 Coquette, 8 DF8-90, 9 Dilettante, 10 Dukes, 11 Contender, 12 Faggio, 13 Infernus, 14 Intruder,
+    15 Manana, 16 Huntley Sport, 17 Moonbeam, 18 NRG 900, 19 Patriot, 20 PMP 600, 21 Rancher, 22 Rebla, 23 Sabre GT,
+    24 Sentinel, 25 Sultan, 26 Super GT, 27 Turismo, 28 Voodoo, 29 Washington.
+  - `roman10p`: local 552 is the length, 553 on ten rows of car, place and position. The cars are in the order of the
+    choice in `roman10m.sco`: Banshee, Cavalcade, Feltzer, Intruder, Patriot, PMP 600, Sabre GT, NRG 900, PCJ 600, Sanchez.
+  - Both names stand in other lists of the save too. The record of the first is the one with more than sixteen zeros
+    behind the name, and that of the second comes after the list of what is loaded.
+  - *Verified on one save each: SGTA400 for Stevie, SGTA412 for the exports. Both orders are permutations.* Without the
+    record the save has only the count, which is 0 before the job begins, and the checklist says no more than that.
 - Comedy and cabaret acts, websites, television and the song service keep nothing for each one.
