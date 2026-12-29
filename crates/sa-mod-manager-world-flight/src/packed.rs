@@ -3,6 +3,7 @@
 //! of a city has up to fourteen megabytes, and a picture has a few milliseconds.
 
 use crate::mesh::{CORNER_BYTES, Cover, Mesh, Part};
+use crate::simpler::{LEVELS, versions};
 
 /// One of the bodies in it.
 #[derive(Debug, PartialEq, Eq)]
@@ -11,10 +12,17 @@ pub(crate) struct PackedBody
     pub(crate) number: u32,
     /// The number of its first corner.
     pub(crate) corner: usize,
-    /// Its parts, whose numbers of corners are counted from the first one of all bodies.
-    pub(crate) parts: Vec<Part>,
+    /// It itself, and then its simpler versions.
+    pub(crate) versions: [Version<Part>; LEVELS],
+}
+
+/// What is drawn of a body in one of its versions.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Version<P>
+{
+    pub(crate) parts: Vec<P>,
     /// The same for a shadow, for which all that nothing is seen through is one part.
-    pub(crate) in_shadow: Vec<Part>,
+    pub(crate) in_shadow: Vec<P>,
 }
 
 #[derive(Debug, Default)]
@@ -31,22 +39,33 @@ pub(crate) struct Packed
 
 impl Packed
 {
-    pub(crate) fn of(meshes: &[(u32, Mesh)]) -> Self
+    pub(crate) fn of(meshes: Vec<(u32, Mesh)>) -> Self
     {
-        let there = || return meshes.iter().filter(|(_, mesh)| return !mesh.numbers.is_empty());
-        let of_corners: usize = there().map(|(_, mesh)| return mesh.corners.len()).sum();
-        let numbers: usize = there().map(|(_, mesh)| return mesh.numbers.len()).sum();
+        // The simpler versions are more numbers behind those of a mesh.
+        let there: Vec<(u32, Mesh, [Vec<Part>; LEVELS])> = meshes
+            .into_iter()
+            .filter(|(_, mesh)| return !mesh.numbers.is_empty())
+            .map(|(number, mut mesh)| {
+                let versions = versions(&mut mesh);
+                return (number, mesh, versions);
+            })
+            .collect();
+        let of_corners: usize = there.iter().map(|(_, mesh, _)| return mesh.corners.len()).sum();
+        let numbers: usize = there.iter().map(|(_, mesh, _)| return mesh.numbers.len()).sum();
         let mut bytes: Vec<u8> = Vec::with_capacity(of_corners.saturating_add(numbers.saturating_mul(4)).next_multiple_of(CORNER_BYTES));
-        let mut bodies = Vec::with_capacity(meshes.len());
+        let mut bodies = Vec::with_capacity(there.len());
         let mut before = 0_u32;
-        for (number, mesh) in there()
+        for (number, mesh, versions) in &there
         {
-            let parts: Vec<Part> = mesh.parts.iter().map(|part| return Part { first: part.first.saturating_add(before), ..*part }).collect();
-            bodies.push(PackedBody { number: *number, corner: bytes.len() / CORNER_BYTES, in_shadow: shadow_parts(&parts), parts });
+            let versions = versions.each_ref().map(|parts| {
+                let parts: Vec<Part> = parts.iter().map(|part| return Part { first: part.first.saturating_add(before), ..*part }).collect();
+                return Version { in_shadow: shadow_parts(&parts), parts };
+            });
+            bodies.push(PackedBody { number: *number, corner: bytes.len() / CORNER_BYTES, versions });
             bytes.extend_from_slice(&mesh.corners);
             before = before.saturating_add(u32::try_from(mesh.numbers.len()).unwrap_or(u32::MAX));
         }
-        for (_, mesh) in there()
+        for (_, mesh, _) in &there
         {
             bytes.extend(mesh.numbers.iter().flat_map(|number| return number.to_le_bytes()));
         }
@@ -95,10 +114,10 @@ mod tests
             let count = u32::try_from(numbers.len()).expect("a few");
             return Mesh { corners: vec![7; corners * CORNER_BYTES], numbers: numbers.to_vec(), parts: vec![part(Cover::Holed, 0, 0, count)] };
         };
-        let packed = Packed::of(&[(4, mesh(3, &[0, 1, 2])), (5, Mesh::default()), (9, mesh(4, &[0, 1, 2, 1, 2, 3]))]);
+        let packed = Packed::of(vec![(4, mesh(3, &[0, 1, 2])), (5, Mesh::default()), (9, mesh(4, &[0, 1, 2, 1, 2, 3]))]);
         assert_eq!(packed.of_corners, 7 * CORNER_BYTES);
         assert_eq!(packed.bytes.len(), 9 * CORNER_BYTES, "the nine numbers fill up two corners");
-        let found: Vec<(u32, usize, u32)> = packed.bodies.iter().flat_map(|body| return body.parts.iter().map(|part| return (body.number, body.corner, part.first))).collect();
+        let found: Vec<(u32, usize, u32)> = packed.bodies.iter().flat_map(|body| return body.versions[0].parts.iter().map(|part| return (body.number, body.corner, part.first))).collect();
         assert_eq!(found, [(4, 0, 0), (9, 3, 3)], "what has no triangle is not in it");
         let last = packed.bytes.get(packed.of_corners + 8 * 4..packed.of_corners + 9 * 4).expect("the ninth number");
         assert_eq!(last, 3_u32.to_le_bytes());

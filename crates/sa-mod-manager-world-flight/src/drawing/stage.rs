@@ -9,14 +9,15 @@ use sa_mod_manager_world_scene::Placed;
 use super::look::{List, Look};
 use super::orders::{Drawn, KindOfPart, ORDER_BYTES, Orders};
 use super::pipelines::Pipelines;
-use super::stock::{Card, Stock, Stored};
+use super::stock::{Card, Stock};
 use super::kept_shadows::Wanted;
 use super::sunlight::{SunView, TOWARD_SUN, corners_of};
 use crate::camera::{Camera, Seen};
-use crate::choice::{Chosen, missed_within};
+use crate::choice::{Chosen, ChosenBody, missed_within};
 use crate::ground_paint::GroundPaint;
 use crate::loading::Loading;
 use crate::mesh::Cover;
+use crate::packed::Version;
 use crate::plan::Plan;
 use crate::scene::Scene;
 use crate::water::Water;
@@ -168,12 +169,12 @@ impl Stage
         self.queue.write_buffer(&look.view, 0, &view_bytes((camera, seen), &suns.map(|sun| return sun.view), look.painted.as_deref()));
         let is_there = |body: u32| return self.stock.body(body).is_some();
         let [of_picture, of_close, of_wide] = &mut look.lists;
-        let taken = self.taken(of_picture, &self.plan.seen(seen, height, is_there), |stored| return &stored.parts);
+        let taken = self.taken(of_picture, &self.plan.seen(seen, height, is_there), |version| return &version.parts);
         for (((Wanted { view, is_new }, layer), ways), list) in suns.iter().zip(&look.shadows).zip(&self.pipelines.shadows).zip([of_close, of_wide])
         {
             if *is_new
             {
-                let calls = self.taken(list, &self.plan.throwing(|middle, reach| return view.is_touched(middle, reach), is_there), |stored| return &stored.in_shadow);
+                let calls = self.taken(list, &self.plan.throwing(|middle, reach| return view.size_of(middle, reach), is_there), |version| return &version.in_shadow);
                 self.draw_shadow(encoder, &look.view_group, (layer, ways), (&list.things, &calls));
             }
         }
@@ -181,15 +182,15 @@ impl Stage
     }
 
     /// Hand the numbers of the chosen things over, and say what has to be drawn for them.
-    fn taken(&self, list: &mut List, chosen: &Chosen, parts: impl Fn(&Stored) -> &[KindOfPart]) -> Calls
+    fn taken(&self, list: &mut List, chosen: &Chosen, parts: impl Fn(&Version<KindOfPart>) -> &[KindOfPart]) -> Calls
     {
         self.queue.write_buffer(&list.things, 0, &chosen.things.iter().flat_map(|thing| return thing.to_le_bytes()).collect::<Vec<u8>>());
         let drawn: Vec<Drawn<'_>> = chosen
             .bodies
             .iter()
-            .filter_map(|(body, first, count)| {
+            .filter_map(|ChosenBody { body, level, first, count }| {
                 let stored = self.stock.body(*body)?;
-                return Some(Drawn { corner: stored.corner, parts: parts(stored), things: *first..first.saturating_add(*count) });
+                return Some(Drawn { corner: stored.corner, parts: parts(stored.versions.get(*level)?), things: *first..first.saturating_add(*count) });
             })
             .collect();
         let orders = Orders::of(&self.stock.kinds, &drawn);

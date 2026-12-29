@@ -1,6 +1,6 @@
 #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 use std::time::{Duration, Instant};
 
 use sa_mod_manager_world_scene::{Face, Model, PackedTexture, Placed, Shape, Surface, WaterFace, World};
@@ -64,9 +64,9 @@ fn village() -> World
 }
 
 /// A PC without a graphics card that can draw the world has none.
-fn drawn_village() -> Option<(Drawing, Loading)>
+fn drawn_village() -> Option<(Drawing, Loading, MutexGuard<'static, ()>)>
 {
-    let (device, queue) = card()?;
+    let (device, queue, alone) = card()?;
     let scene = Scene::of(village());
     let heights = Arc::new(Heights::over([-900.0; 2], [900.0; 2]));
     let loading = scene.read(Arc::new(Village), &heights, ([0.0; 2], 2), || {});
@@ -78,7 +78,7 @@ fn drawn_village() -> Option<(Drawing, Loading)>
         std::thread::sleep(Duration::from_millis(5));
     }
     drawing.take(&loading);
-    return Some((drawing, loading));
+    return Some((drawing, loading, alone));
 }
 
 fn all_rows(picture: &mut StillPicture, drawing: &Drawing) -> Vec<u8>
@@ -115,7 +115,7 @@ fn shown(drawing: &mut Drawing, loading: &Loading, (camera, size): (&Camera, [u3
 #[test]
 fn a_picture_in_parts_is_the_one_that_the_window_shows()
 {
-    let Some((mut drawing, loading)) = drawn_village() else
+    let Some((mut drawing, loading, _alone)) = drawn_village() else
     {
         eprintln!("skipped: this PC has no graphics card that can draw a world");
         return;
@@ -139,7 +139,7 @@ fn a_picture_in_parts_is_the_one_that_the_window_shows()
 #[test]
 fn a_card_that_reads_no_lists_draws_the_same()
 {
-    let Some((mut drawing, loading)) = drawn_village() else
+    let Some((mut drawing, loading, _alone)) = drawn_village() else
     {
         eprintln!("skipped: this PC has no graphics card that can draw a world");
         return;
@@ -155,7 +155,7 @@ fn a_card_that_reads_no_lists_draws_the_same()
 #[test]
 fn a_house_in_front_of_a_place_is_cut_open_when_that_has_to_be_seen()
 {
-    let Some((mut drawing, loading)) = drawn_village() else
+    let Some((mut drawing, loading, _alone)) = drawn_village() else
     {
         return;
     };
@@ -182,7 +182,7 @@ fn a_house_in_front_of_a_place_is_cut_open_when_that_has_to_be_seen()
 #[test]
 fn the_window_shows_the_same_after_a_picture_was_taken()
 {
-    let Some((mut drawing, loading)) = drawn_village() else
+    let Some((mut drawing, loading, _alone)) = drawn_village() else
     {
         return;
     };

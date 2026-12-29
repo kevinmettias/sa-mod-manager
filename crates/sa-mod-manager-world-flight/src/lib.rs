@@ -14,6 +14,7 @@ mod packed;
 mod plan;
 mod scene;
 mod shelf_of_pages;
+mod simpler;
 mod small_sizes;
 mod textures;
 mod water;

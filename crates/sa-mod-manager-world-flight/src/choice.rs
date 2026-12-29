@@ -3,6 +3,7 @@
 
 use crate::camera::{Seen, along, minus};
 use crate::plan::{COARSE, Kind, Plan, Thing};
+use crate::simpler::{LEVELS, level_of};
 
 /// What reaches less far than so many points on the picture is left out.
 const LEAST_POINTS: f32 = 1.3;
@@ -19,8 +20,19 @@ pub(crate) struct Chosen
 {
     /// The numbers of the things.
     pub(crate) things: Vec<u32>,
-    /// A body, with the first of its things and how many there are.
-    pub(crate) bodies: Vec<(u32, u32, u32)>,
+    pub(crate) bodies: Vec<ChosenBody>,
+}
+
+/// Things that look alike.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ChosenBody
+{
+    pub(crate) body: u32,
+    /// Which version of it is drawn: 0 is the body itself.
+    pub(crate) level: usize,
+    /// The first of its things, and how many there are.
+    pub(crate) first: u32,
+    pub(crate) count: u32,
 }
 
 /// How far away one has to be until nothing is missed from the simple version of a block.
@@ -54,7 +66,7 @@ impl Plan
                 return None;
             }
             let is_readable = |number: u32| return thing_at(number).is_some_and(|other| return is_there(other.body));
-            return match thing.kind
+            let added = match thing.kind
             {
                 Kind::Itself { simple } => (size >= ITSELF || !simple.is_some_and(is_readable)).then_some(0),
                 // Farther away there is nothing it has to give way to.
@@ -62,11 +74,13 @@ impl Plan
                 Kind::Block { simple } => (distance < missed_within || !is_readable(simple)).then_some(0),
                 Kind::SimpleBlock { block } => (distance >= missed_within || !is_readable(block)).then_some(0),
             };
+            return added.map(|added| return (added, level_of(size)));
         });
     }
 
-    /// What throws a shadow into a region: all whose ball `is_touched` lets through.
-    pub(crate) fn throwing(&self, is_touched: impl Fn([f32; 3], f32) -> bool, is_there: impl Fn(u32) -> bool) -> Chosen
+    /// What throws a shadow into a region: all for whose ball `size_in` has a size there. That
+    /// says how many points of the shadow it reaches.
+    pub(crate) fn throwing(&self, size_in: impl Fn([f32; 3], f32) -> Option<f32>, is_there: impl Fn(u32) -> bool) -> Chosen
     {
         return self.chosen(|thing| {
             let throws = match thing.kind
@@ -76,26 +90,37 @@ impl Plan
                 // What it lacks would hardly throw one.
                 Kind::SimpleBlock { .. } => true,
             };
-            return (throws && is_there(thing.body) && is_touched(thing.middle, thing.reach)).then_some(0);
+            // A shadow that lies elsewhere than its thing would fall onto that itself.
+            let size = size_in(thing.middle, thing.reach).filter(|_| return throws && is_there(thing.body))?;
+            return Some((0, level_of(size * 2.0)));
         });
     }
 
-    /// The things that `takes` lets through, with what it adds to their numbers.
-    fn chosen(&self, takes: impl Fn(&Thing) -> Option<u32>) -> Chosen
+    /// The things that `takes` lets through, with what it adds to their numbers and the version
+    /// in which they are drawn.
+    fn chosen(&self, takes: impl Fn(&Thing) -> Option<(u32, usize)>) -> Chosen
     {
         let mut chosen = Chosen::default();
-        for (number, thing) in &self.by_body
+        let mut levels: [Vec<u32>; LEVELS] = Default::default();
+        for alike in self.by_body.chunk_by(|(_, one), (_, other)| return one.body == other.body)
         {
-            let Some(added) = takes(thing) else
+            let Some((_, first)) = alike.first() else
             {
                 continue;
             };
-            match chosen.bodies.last_mut()
+            for (number, thing) in alike
             {
-                Some((last, _, count)) if *last == thing.body => *count = count.saturating_add(1),
-                _ => chosen.bodies.push((thing.body, u32::try_from(chosen.things.len()).unwrap_or(u32::MAX), 1)),
+                if let Some((things, added)) = takes(thing).and_then(|(added, level)| return Some((levels.get_mut(level)?, added)))
+                {
+                    things.push(added | number);
+                }
             }
-            chosen.things.push(added | number);
+            for (level, things) in levels.iter_mut().enumerate().filter(|(_, things)| return !things.is_empty())
+            {
+                let [first_thing, count] = [chosen.things.len(), things.len()].map(|count| return u32::try_from(count).unwrap_or(u32::MAX));
+                chosen.bodies.push(ChosenBody { body: first.body, level, first: first_thing, count });
+                chosen.things.append(things);
+            }
         }
         return chosen;
     }
@@ -130,38 +155,54 @@ mod tests
         return plan.seen(&seen, 1000.0, is_there);
     }
 
+    /// The bodies with their version, the first of their things and how many there are.
+    fn told(chosen: &Chosen) -> Vec<(u32, usize, u32, u32)>
+    {
+        return chosen.bodies.iter().map(|ChosenBody { body, level, first, count }| return (*body, *level, *first, *count)).collect();
+    }
+
     #[test]
     fn close_by_a_thing_is_seen_itself_and_from_afar_its_simple_version()
     {
-        let near = Chosen { things: vec![0, 3 | BEHIND, 1, 2], bodies: vec![(0, 0, 1), (1, 1, 1), (2, 2, 2)] };
-        assert_eq!(seen_from(&street(), 200.0, |_| return true), near);
-        let afar = Chosen { things: vec![3], bodies: vec![(1, 0, 1)] };
-        assert_eq!(seen_from(&street(), 3000.0, |_| return true), afar, "the lamps are too small there, and it gives way to nothing");
+        let near = seen_from(&street(), 200.0, |_| return true);
+        assert_eq!(near.things, [0, 3 | BEHIND, 1, 2]);
+        assert_eq!(told(&near), [(0, 0, 0, 1), (1, 0, 1, 1), (2, 2, 2, 2)], "the lamps are small, so they have fewer triangles");
+        let afar = seen_from(&street(), 3000.0, |_| return true);
+        assert_eq!((afar.things.as_slice(), told(&afar)), ([3].as_slice(), vec![(1, 2, 0, 1)]), "the lamps are too small there, and it gives way to nothing");
+    }
+
+    #[test]
+    fn what_looks_alike_is_drawn_together_and_what_is_farther_away_in_a_simpler_version()
+    {
+        let world = World { models: vec![model(2.0)], placed: vec![placed(0, 0.0), placed(0, 900.0), placed(0, 5.0)], far: vec![placed(0, -9000.0)], ..World::default() };
+        let chosen = seen_from(&Plan::of(&world), 60.0, |_| return true);
+        assert_eq!(chosen.things.first().zip(chosen.things.get(1)), Some((&0, &2)));
+        assert_eq!(told(&chosen).first(), Some(&(0, 1, 0, 2)));
     }
 
     #[test]
     fn what_is_not_read_yet_is_stood_in_for()
     {
-        assert_eq!(seen_from(&street(), 200.0, |body| return body == 1).bodies, [(1, 0, 1)]);
-        assert_eq!(seen_from(&street(), 3000.0, |body| return body != 1).bodies, [(0, 0, 1)], "without a simple version it is seen itself");
+        assert_eq!(told(&seen_from(&street(), 200.0, |body| return body == 1)), [(1, 0, 0, 1)]);
+        assert_eq!(told(&seen_from(&street(), 3000.0, |body| return body != 1)), [(0, 2, 0, 1)], "without a simple version it is seen itself");
     }
 
     #[test]
     fn of_a_block_only_one_version_is_drawn_at_a_time()
     {
         let plan = Plan::of(&World { models: vec![model(20.0)], placed: vec![placed(0, 10.0)], ..World::default() });
-        let bodies = |distance: f32, is_there: fn(u32) -> bool| return seen_from(&plan, distance, is_there).bodies;
-        assert_eq!(bodies(200.0, |_| return true), [(0, 0, 1)]);
-        assert_eq!(bodies(200.0, |body| return body == 1), [(1, 0, 1)], "it is not read yet");
-        assert_eq!(bodies(5000.0, |_| return true), [(1, 0, 1)]);
+        let bodies = |distance: f32, is_there: fn(u32) -> bool| return told(&seen_from(&plan, distance, is_there));
+        assert_eq!(bodies(200.0, |_| return true), [(0, 0, 0, 1)]);
+        assert_eq!(bodies(200.0, |body| return body == 1), [(1, 0, 0, 1)], "it is not read yet");
+        assert_eq!(bodies(5000.0, |_| return true), [(1, 3, 0, 1)]);
     }
 
     #[test]
     fn a_shadow_is_thrown_once()
     {
-        let chosen = street().throwing(|middle, _| return middle[0] < 40.0, |_| return true);
-        assert_eq!(chosen.bodies, [(0, 0, 1), (2, 1, 1)], "not by the simple version as well");
+        let chosen = street().throwing(|middle, _| return (middle[0] < 40.0).then_some(10.0), |_| return true);
+        assert_eq!(told(&chosen), [(0, 2, 0, 1), (2, 2, 1, 1)], "not by the simple version as well");
         let blocks = Plan::of(&World { models: vec![model(20.0)], placed: vec![placed(0, 10.0)], ..World::default() });
-        assert_eq!(blocks.throwing(|_, _| return true, |_| return true).bodies, [(1, 0, 1)]);
+        assert_eq!(told(&blocks.throwing(|_, _| return Some(100.0), |_| return true)), [(1, 0, 0, 1)]);
     }
 }

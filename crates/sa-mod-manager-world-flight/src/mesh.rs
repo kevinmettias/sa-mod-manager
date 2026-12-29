@@ -140,11 +140,6 @@ impl Mesh
         self.corners.push(0);
         self.corners.extend(layer.to_le_bytes());
     }
-
-    pub(crate) fn weight(&self) -> usize
-    {
-        return self.corners.len().saturating_add(self.numbers.len().saturating_mul(size_of::<u32>()));
-    }
 }
 
 /// The colour of a corner in the light that is painted on it.

@@ -85,11 +85,13 @@ impl SunView
         return columns([row(self.aside, aside, self.reach), row(self.ahead, ahead, self.reach), [x, y, z, back + 0.5], [0.0, 0.0, 0.0, 1.0]]);
     }
 
-    /// Whether a ball throws a shadow into it that can be made out.
-    pub(super) fn is_touched(&self, middle: [f32; 3], reach: f32) -> bool
+    /// How many points of it a ball reaches that throws a shadow into it, when that can be made
+    /// out.
+    pub(super) fn size_of(&self, middle: [f32; 3], reach: f32) -> Option<f32>
     {
         let away = |way: [f32; 3], own: f32| return (along(way, middle) - own).abs() <= self.reach + reach;
-        return reach > self.point() * 1.5 && away(self.aside, self.middle[0]) && away(self.ahead, self.middle[1]);
+        let size = reach / self.point();
+        return (size > 1.5 && away(self.aside, self.middle[0]) && away(self.ahead, self.middle[1])).then_some(size);
     }
 }
 
@@ -134,7 +136,7 @@ mod tests
             let above = [camera.target[0] + TOWARD_SUN[0] * 50.0, camera.target[1] + TOWARD_SUN[1] * 50.0, camera.target[2] + TOWARD_SUN[2] * 50.0];
             let [also_x, also_y, nearer] = put_through(view.matrix(), above);
             assert!((also_x - x).abs() < 0.001 && (also_y - y).abs() < 0.001 && nearer < depth);
-            assert!(view.is_touched(camera.target, 20.0) && !view.is_touched([9000.0, 0.0, 0.0], 20.0));
+            assert!(view.size_of(camera.target, 20.0).is_some() && view.size_of([9000.0, 0.0, 0.0], 20.0).is_none());
         }
     }
 

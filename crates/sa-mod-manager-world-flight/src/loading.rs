@@ -371,11 +371,11 @@ impl Work
                     })
                     .collect();
                 self.cover_ground(*number, &shape, &skins);
-                let mesh = Mesh::of(&shape, &skins);
-                bytes = bytes.saturating_add(mesh.weight());
-                meshes.push((*number, mesh));
+                meshes.push((*number, Mesh::of(&shape, &skins)));
             }
-            sender.send(Ready::Bodies(Packed::of(&meshes))).ok()?;
+            let packed = Packed::of(meshes);
+            bytes = bytes.saturating_add(packed.bytes.len());
+            sender.send(Ready::Bodies(packed)).ok()?;
             tell();
         }
         return Some(bytes);

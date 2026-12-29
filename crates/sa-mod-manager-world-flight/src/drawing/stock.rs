@@ -10,8 +10,9 @@ use super::halls::{Halls, Room};
 use super::orders::{KindOfPart, Kinds};
 use crate::loading::{Loading, Ready};
 use crate::mesh::{CORNER_BYTES, Part};
-use crate::packed::{Packed, PackedBody};
+use crate::packed::{Packed, PackedBody, Version};
 use crate::shelf_of_pages::{Page, Slot};
+use crate::simpler::LEVELS;
 use crate::textures::Prepared;
 
 /// Bodies that came together: first all their corners and then their triangles. It goes with
@@ -28,9 +29,8 @@ pub(super) struct Stored
     block: u64,
     /// The number of its first corner in the hall it lies in.
     pub(super) corner: i32,
-    pub(super) parts: Vec<KindOfPart>,
-    /// The same for a shadow, for which all that nothing is seen through is one part.
-    pub(super) in_shadow: Vec<KindOfPart>,
+    /// It itself, and then its simpler versions.
+    pub(super) versions: [Version<KindOfPart>; LEVELS],
 }
 
 struct StoredPage
@@ -215,11 +215,14 @@ impl Stock
         let block = self.next;
         self.next = self.next.saturating_add(1);
         self.blocks.insert(block, Block { room, bodies: packed.bodies.len() });
-        for PackedBody { number, corner, parts, in_shadow } in packed.bodies
+        for PackedBody { number, corner, versions } in packed.bodies
         {
-            let [parts, in_shadow] = [parts, in_shadow].map(|parts| {
-                let there = parts.into_iter().map(|part| return Part { first: part.first.saturating_add(first_number), ..part });
-                return there.map(|part| return self.kinds.part(&part, room.hall)).collect();
+            let versions = versions.map(|Version { parts, in_shadow }| {
+                let [parts, in_shadow] = [parts, in_shadow].map(|parts| {
+                    let there = parts.into_iter().map(|part| return Part { first: part.first.saturating_add(first_number), ..part });
+                    return there.map(|part| return self.kinds.part(&part, room.hall)).collect();
+                });
+                return Version { parts, in_shadow };
             });
             let corner = i32::try_from(corner.saturating_add(first_corner)).unwrap_or(i32::MAX);
             let Ok(at) = usize::try_from(number) else
@@ -232,7 +235,7 @@ impl Stock
             }
             if let Some(place) = self.bodies.get_mut(at)
             {
-                *place = Some(Stored { block, corner, parts, in_shadow });
+                *place = Some(Stored { block, corner, versions });
             }
         }
         return bytes;
@@ -298,7 +301,7 @@ mod tests
     #[test]
     fn a_card_without_room_gives_nothing_and_goes_on()
     {
-        let Some((device, _queue)) = card() else
+        let Some((device, _queue, _alone)) = card() else
         {
             eprintln!("skipped: this PC has no graphics card that can draw a world");
             return;

@@ -6156,3 +6156,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The map of San Andreas has 54 kinds of places now. A list of more than 16 begins with its headings: the first is open,
   and each other one says how many kinds and which of them it has. A click unfolds it, and a search shows everything.
 - A kind says how far its nearest place is: "230 m · 22 on the map". A click opens that one, as before.
+
+### 2026-12-29 — from afar a thing has fewer triangles
+
+- Every shape of a 3D world has three simpler versions, drawn where it is small in the picture: corners that would lie on
+  the same point become one, and nothing moves by more than about one and a half points. From above, Steelport was 71
+  million triangles in a picture and is 13 million, Liberty City 52 and is about 17 to 20. A dragged frame of The Third
+  Remastered takes 9 ms of drawing and no longer 23 (3000 by 1880, a build for development, on a PC with other work).
+- Crowns of trees and lamp posts stay: a version has to cover about as much as the shape itself, and what is long and
+  thin is not merged away.
+- The tests that need a graphics card take turns. A driver stopped for good when several opened it in the same moment.
