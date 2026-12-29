@@ -20,7 +20,7 @@ use super::super::icons::Icon;
 use super::super::state_marks::availability_color;
 use super::sections::When;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey, OpenVenue};
+use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey, OpenVenue, worth_a_visit};
 use super::super::page_parts::thousands;
 use crate::capabilities::progress::{Availability, Ending, ItemStanding, ShoppingList, StoryStanding, Urgency};
 use std::collections::BTreeSet;
@@ -44,8 +44,7 @@ const WHOLE_BUTTON: f32 = 330.0;
 /// Below a route there are still so many kinds.
 const LEAST_KINDS: usize = 3;
 
-/// The nearest one sells little at times, so with room for this many kinds a second shop
-/// stands below it.
+/// With room for this many kinds a second shop stands below the first.
 const ROOM_FOR_SHOPS: usize = 6;
 const MOST_SHOPS: usize = 2;
 
@@ -196,7 +195,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
     // A shop has no part in what the list is narrowed to.
     let is_whole = !narrowed.counted_only && narrowed.region.is_none() && narrowed.character.is_none();
     let shops = if is_whole { checklist.venues.open_now(&checklist.report) } else { Vec::new() };
-    let shops = shops.get(..shops.len().min(if most >= ROOM_FOR_SHOPS { MOST_SHOPS } else { 1 })).unwrap_or_default();
+    let shops = worth_a_visit(shops, if most >= ROOM_FOR_SHOPS { MOST_SHOPS } else { 1 });
     let most = if shops.is_empty() { most } else { most.saturating_sub(shops.len()).max(LEAST_KINDS) };
     let mut action = None;
     card(ui, |ui| {
@@ -272,7 +271,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
             ui.add_space(6.0);
             ui.label(theme::muted(ui, hints::story::NEXT_SHOP.name)).explained(&hints::story::NEXT_SHOP);
         }
-        for shop in shops
+        for shop in &shops
         {
             if shop_row(ui, checklist, shop).clicked()
             {
@@ -284,7 +283,7 @@ fn nearest_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>
     return action;
 }
 
-/// The nearest shop with something left to buy.
+/// A shop nearby with something left to buy.
 fn shop_row(ui: &mut egui::Ui, checklist: &Checklist, shop: &OpenVenue<'_>) -> egui::Response
 {
     let (colors, small) = (colors(ui), small_font());

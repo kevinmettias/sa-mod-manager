@@ -7,7 +7,7 @@ use super::panel_load::PanelLoad;
 use super::save_source::{SavePlace, SaveRequest};
 use crate::capabilities::progress::{ChangedItem, MovedItem, StoryItem, changed_items, moved_items};
 use crate::workspace::{
-    KeptSave, SaveReading, ShownSave, active_environment_root, play_history, save_before,
+    KeptSave, SaveReading, ShownSave, active_environment_root, play_history, save_before_a_change,
 };
 use std::sync::Arc;
 
@@ -129,7 +129,16 @@ impl SincePanelState
     }
 }
 
-/// Compare the shown save with the chosen one, or with the one before it.
+/// Whether the checklist or the figure of the game is another one in the two saves.
+fn differs(then: &SaveReading, now: &SaveReading) -> bool
+{
+    return then.game_percent_text() != now.game_percent_text()
+        || !changed_items(then.evaluated(), now.evaluated()).is_empty()
+        || !moved_items(then.evaluated(), now.evaluated()).is_empty();
+}
+
+/// Compare the shown save with the chosen one, or with the last one from which
+/// something changed.
 fn compare(
     request: &SaveRequest,
     save: &SavePlace,
@@ -164,7 +173,7 @@ fn compare(
             let is_later = history.comes_after(&kept.place, save);
             Some((kept.clone(), other, is_later))
         }
-        None => save_before(&history, ShownSave { place: Some(save), reading }, read)
+        None => save_before_a_change(&history, ShownSave { place: Some(save), reading }, read, |other| return differs(other, reading))
             .map(|(kept, reading)| return (kept, reading, false)),
     };
     return Ok(Comparison {
@@ -279,6 +288,7 @@ mod tests
         assert!(until.is_later && until.items.iter().all(|item| return item.is_done));
         assert_eq!(until.items.len(), 1);
         assert_eq!(until.game_percent.map(|(_, now)| return now).as_deref(), Some("99"));
+        assert!(differs(&shown, &other) && !differs(&shown, &shown));
         let since = against(&shown, &other, listed(), false);
         assert!(since.items.iter().all(|item| return !item.is_done), "the shown save lacks what the earlier one had");
         assert_eq!(since.game_percent.map(|(then, _)| return then).as_deref(), Some("99"));

@@ -254,6 +254,35 @@ pub fn save_before(
     return older.into_iter().nth(found).map(|save| return (save.kept, save.reading));
 }
 
+/// How many saves that tell nothing new are passed over.
+const PASSED_OVER: usize = 12;
+
+/// The last save before the shown one from which something `differs`: people save
+/// twice in a row. Where none of the latest does, it is the save before.
+pub fn save_before_a_change(
+    history: &SaveHistory,
+    shown: ShownSave<'_>,
+    read: impl Fn(&SavePlace) -> Result<Arc<SaveReading>, String>,
+    differs: impl Fn(&SaveReading) -> bool,
+) -> Option<(KeptSave, Arc<SaveReading>)>
+{
+    let before = save_before(history, shown, &read)?;
+    let mut nearest = Some(before.clone());
+    for _ in 0..PASSED_OVER
+    {
+        let Some((kept, reading)) = nearest else
+        {
+            break;
+        };
+        if differs(&reading)
+        {
+            return Some((kept, reading));
+        }
+        nearest = save_before(history, ShownSave { place: Some(&kept.place), reading: &reading }, &read);
+    }
+    return Some(before);
+}
+
 impl ReadSave
 {
     fn step<'a>(&'a self, history: &'a SaveHistory) -> Step<'a>

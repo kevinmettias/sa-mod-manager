@@ -25,6 +25,24 @@ struct NearVenue
     away: f64,
 }
 
+/// How much farther than the nearest shop one may be that has more to buy, in the
+/// units of the map.
+const SHORT_DETOUR: f64 = 300.0;
+
+/// So many of these shops, the first of which is worth a visit most: of those that are
+/// about equally near the one with the most to buy.
+pub(crate) fn worth_a_visit(mut open: Vec<OpenVenue<'_>>, most: usize) -> Vec<OpenVenue<'_>>
+{
+    let mut chosen = Vec::new();
+    while let Some(nearest) = open.first().map(|shop| return shop.away).filter(|_| return chosen.len() < most)
+    {
+        let near = open.iter().enumerate().take_while(|(_, shop)| return shop.away <= nearest + SHORT_DETOUR);
+        let best = near.max_by_key(|(at, shop)| return (shop.things, std::cmp::Reverse(*at))).map_or(0, |(at, _)| return at);
+        chosen.push(open.remove(best));
+    }
+    return chosen;
+}
+
 /// A place where something can be bought now.
 #[derive(Clone, Debug)]
 pub(crate) struct OpenVenue<'c>
@@ -177,5 +195,16 @@ pub(crate) mod tests
         assert_eq!((shops.nearest("Binco"), shops.nearest("Zip")), (Some("Ganton, 640 m"), None));
         shops.take_nearest(vec![("Zip".to_string(), None, 640.0)], false);
         assert_eq!(shops.nearest("Zip"), None, "neither a name nor a length that means anything");
+    }
+
+    #[test]
+    fn a_shop_with_more_to_buy_is_worth_a_short_detour()
+    {
+        let shop = |name, things, away| return OpenVenue { name, first: ("clothes", "cap"), things, costs: None, place: "", away };
+        let open = || return vec![shop("Snack", 1, 200.0), shop("Binco", 50, 250.0), shop("Zip", 50, 260.0), shop("Victim", 90, 900.0)];
+        let names = |most| return worth_a_visit(open(), most).iter().map(|shop| return shop.name).collect::<Vec<_>>();
+        assert_eq!(names(1), ["Binco"], "of two alike the nearer one");
+        assert_eq!(names(2), ["Binco", "Zip"]);
+        assert_eq!(names(9), ["Binco", "Zip", "Snack", "Victim"], "a long way is no detour");
     }
 }

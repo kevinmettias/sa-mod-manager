@@ -291,6 +291,23 @@ fn before(history: &SaveHistory, name: &str) -> Option<String>
 }
 
 #[test]
+fn a_save_that_tells_nothing_new_is_passed_over()
+{
+    let history = history_of(&[("a40", 10), ("a50", 20), ("a51", 30), ("a52", 40)], "");
+    let read = |place: &SavePlace| return Ok(Arc::new(played(&place.file_name())));
+    let shown = played("a52");
+    let found = |differs: &dyn Fn(usize) -> bool| {
+        let shown = ShownSave { place: Some(&place("a52")), reading: &shown };
+        let done = |save: &SaveReading| return save.report.categories.iter().map(|category| return category.completed).sum::<usize>();
+        let found = save_before_a_change(&history, shown, read, |save| return differs(done(save)));
+        return found.map(|(kept, _)| return kept.place.file_name());
+    };
+    assert_eq!(found(&|_| return true).as_deref(), Some("a51"), "the save before says enough");
+    assert_eq!(found(&|done| return done < 50).as_deref(), Some("a40"));
+    assert_eq!(found(&|_| return false).as_deref(), Some("a51"), "with nothing to tell it stays the save before");
+}
+
+#[test]
 fn an_edit_that_was_taken_back_is_no_step_on_the_way()
 {
     let saves = [("a40", 10), ("a50", 20), ("a42", 30)];

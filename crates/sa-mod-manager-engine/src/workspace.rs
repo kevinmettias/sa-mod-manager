@@ -429,7 +429,7 @@ pub use saves::{
     SavePolicyOverrides, observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
     DefaultSave, DefaultSaveOrigin, is_in_running_session, order_newest_first, resolve_default_save, scan_saves_for_rules, set_profile_save_policy,
     HistoryProgress, HistoryReadings, HistorySource, KeptSave, LeftOutSave, ProgressAtSave, SaveHistory, SavePlace, SaveReading, ShownSave,
-    PlayPace, PlayTime, SessionProgress, play_history, play_history_with, progress_by_session, save_before,
+    PlayPace, PlayTime, SessionProgress, play_history, play_history_with, progress_by_session, save_before, save_before_a_change,
     snapshot_saves,
 };
 pub use saves::{
