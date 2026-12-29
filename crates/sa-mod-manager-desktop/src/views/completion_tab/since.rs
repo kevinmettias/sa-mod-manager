@@ -16,6 +16,7 @@ use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::local_datetime;
 use super::super::moments::ago;
 use super::super::page_parts::{LongList, picker};
+use super::super::save_picker::dated;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, SinceBefore, SincePanelState};
 use crate::capabilities::progress::{ChangedItem, MovedItem, StoryItem};
@@ -418,7 +419,7 @@ fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SaveHis
         // A save that several revisions hold is one save.
         for save in history.saves().iter().rev().take(LISTED_SAVES)
         {
-            let text = format!("{}   {}", local_datetime(save.written_unix), save.place.file_name());
+            let text = dated(save.written_unix, &save.place.file_name());
             let entry = ui.selectable_label(state.chosen() == Some(&save.place), text.as_str());
             if entry.explained(hints::story::SINCE_SAVE.named(text)).clicked()
             {

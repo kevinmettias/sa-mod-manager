@@ -6,6 +6,7 @@ use eframe::egui::{self, CornerRadius, Margin, Stroke};
 use super::hint::Explained;
 use super::hints;
 use super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
+use super::save_picker::readable_name;
 use crate::theme::{self, colors};
 use super::super::window::{ManagerWindow, ReviewFrom, SaveLabel, SavePlace};
 use super::super::state::UiTab;
@@ -44,9 +45,10 @@ impl ManagerWindow
                 save.set
             ),
         };
-        let name = save.file_name();
+        let file = save.file_name();
+        let here = readable_name(&file).unwrap_or("this save");
         let refused = self.marks_refused(save);
-        let why_not = refused.map(|reason| return format!("These marks are for {name}: {reason}")).unwrap_or_default();
+        let why_not = refused.map(|reason| return format!("These marks are for the save \u{201c}{}\u{201d}: {reason}", self.told_of(&save.place))).unwrap_or_default();
         let note = self.completion.checklist.as_ref().and_then(|checklist| return checklist.data.progress.mark_note.as_ref());
         let (mut write, mut discard) = (false, false);
         let colors = colors(ui);
@@ -54,7 +56,7 @@ impl ManagerWindow
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 let sign = Icon::Edit.show(ui, ICON_SIDE, colors.accent);
-                let text = if count == 1 { format!("1 item to mark in {name}") } else { format!("{count} items to mark in {name}") };
+                let text = if count == 1 { format!("1 item to mark in {here}") } else { format!("{count} items to mark in {here}") };
                 let words = ui.label(theme::strong(ui, text.as_str(), theme::BODY_SIZE));
                 sign.union(words).explained(hints::saves::MARKS_WAITING.named(text));
                 let button = ui.add_enabled_ui(refused.is_none(), |ui| return labeled_button(ui, Icon::Saves, "Apply to save\u{2026}", Weight::Main));
@@ -67,7 +69,7 @@ impl ManagerWindow
             });
             if refused.is_some()
             {
-                ui.label(theme::muted(ui, format!("These marks are for {name}, which is not the save that is chosen now.")));
+                ui.label(theme::muted(ui, format!("These marks are for the save \u{201c}{}\u{201d}, which is not the one that is chosen now.", self.told_of(&save.place))));
             }
             else if let Some(note) = note
             {

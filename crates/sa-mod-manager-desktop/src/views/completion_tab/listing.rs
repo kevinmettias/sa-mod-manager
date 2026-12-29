@@ -747,12 +747,13 @@ fn part_of_category(index: usize, category: &CategoryProgress, request: &Listing
 /// `+5.2%` of the game's own percentage; nothing for what is too little to tell.
 pub(super) fn worth_in_figures(worth: f64) -> Option<String>
 {
-    return match worth
+    if worth < LEAST_WORTH
     {
-        worth if worth < LEAST_WORTH => None,
-        worth if worth < 1.0 => Some(format!("+{worth:.2}%")),
-        worth => Some(format!("+{worth:.1}%")),
-    };
+        return None;
+    }
+    let figure = if worth < 1.0 { format!("{worth:.2}") } else { format!("{worth:.1}") };
+    // As the lines of the items have it: no zeros at the end.
+    return Some(format!("+{}%", figure.trim_end_matches('0').trim_end_matches('.')));
 }
 
 /// The items by a name of the place they are at.

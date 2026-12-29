@@ -2,7 +2,7 @@
 //! what the user has to know before going on.
 
 use eframe::egui::{self, Align, Layout, Margin, Sense, Stroke, vec2};
-use super::super::super::window::{SaveEditorState, SaveEditorTab, SaveTitle};
+use super::super::super::window::{SaveEditorState, SaveEditorTab, SaveTitle, SaveTitles};
 use super::super::chips::choice;
 use super::super::hint::Explained;
 use super::super::hints;
@@ -40,6 +40,8 @@ pub(in crate::views) struct Beside<'a>
     pub(in crate::views) title: Option<&'a SaveTitle>,
     /// The saves of the game, to open one of them.
     pub(in crate::views) saves: &'a [SaveToOpen],
+    /// What the game calls each save, for those to compare with.
+    pub(in crate::views) titles: &'a SaveTitles,
 }
 
 pub(in crate::views) fn save_editor_draw_window(
@@ -88,7 +90,7 @@ pub(in crate::views) fn save_editor_draw_window(
         match editor.tab
         {
             SaveEditorTab::Raw => save_editor_raw_tab(&mut page, editor),
-            SaveEditorTab::Compare => save_editor_compare_tab(&mut page, editor, action),
+            SaveEditorTab::Compare => save_editor_compare_tab(&mut page, editor, beside.titles, action),
             SaveEditorTab::Named =>
             {
                 save_editor_preset(&mut page, editor, action);

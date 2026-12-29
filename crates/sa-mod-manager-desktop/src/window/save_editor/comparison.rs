@@ -86,6 +86,8 @@ pub(crate) struct SaveComparison
     candidates_load: PanelLoad<Vec<SaveCandidate>>,
     /// The save asked for, with the path that names it.
     chosen: Option<(SavePlace, PathBuf)>,
+    /// When the chosen file was written; zero for a save of a save set, which knows it.
+    chosen_unix: u64,
     other_load: PanelLoad<ComparedSave>,
     /// The chosen save was asked for, whatever came of it.
     is_asked: bool,
@@ -198,8 +200,14 @@ impl SaveComparison
         return self.candidates_load.is_running() || self.other_load.is_running();
     }
 
+    pub(crate) fn chosen_unix(&self) -> u64
+    {
+        return self.chosen_unix;
+    }
+
     pub(crate) fn choose(&mut self, place: SavePlace, shown: PathBuf)
     {
+        self.chosen_unix = place.file_written_unix().unwrap_or_default();
         self.chosen = Some((place, shown));
         self.forget_other();
     }

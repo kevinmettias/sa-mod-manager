@@ -11,6 +11,7 @@ use super::super::icons::{Icon, icon_button};
 use super::super::moments::{AxisDays, day_of};
 use super::super::super::window::{Checklist, HistoryPanelState, SavePlace, SincePanelState};
 use super::super::page_parts::thousands;
+use super::super::save_picker::{dated, readable_name};
 use crate::workspace::{HistoryProgress, ProgressAtSave, SaveHistory};
 
 const CHART_HEIGHT: f32 = 170.0;
@@ -497,7 +498,10 @@ fn draw_line(
 fn point_hint(ui: &mut egui::Ui, save: &ProgressAtSave, is_shown: Option<bool>)
 {
     ui.strong(local_datetime(save.kept.written_unix));
-    ui.weak(save.kept.place.file_name());
+    if let Some(name) = readable_name(&save.kept.place.file_name())
+    {
+        ui.weak(name);
+    }
     if let Some((_, percent)) = &save.game_percent
     {
         ui.label(format!("{}: {percent}%", Line::Game.name()));
@@ -577,7 +581,7 @@ fn left_out(ui: &mut egui::Ui, progress: &HistoryProgress)
             for save in progress.left_out.iter().filter(|save| return save.reason == *reason).take(NAMED_ITEMS)
             {
                 let kept = &save.kept;
-                ui.weak(format!("{}   {}", local_datetime(kept.written_unix), kept.place.file_name()));
+                ui.weak(dated(kept.written_unix, &kept.place.file_name()));
             }
             if *count > NAMED_ITEMS
             {

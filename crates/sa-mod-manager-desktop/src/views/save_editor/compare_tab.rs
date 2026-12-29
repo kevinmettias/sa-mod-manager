@@ -4,13 +4,13 @@
 use eframe::egui::{self, Align, Layout, Margin};
 use super::super::hint::{Explained, Hint};
 use super::super::hints;
-use super::super::local_datetime;
+use super::super::save_picker::told_of_save;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{counted, notice_with, picker, told, told_line};
 use super::super::search_field::search_field;
 use super::super::switch::switch_line;
 use super::super::super::window::{
-    FieldDifference, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorState, StagedEdits,
+    FieldDifference, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorState, SaveTitles, StagedEdits,
 };
 use super::edit_controls::group_choice;
 use super::field_rows::{save_editor_address, save_editor_cell, save_editor_line, save_editor_list};
@@ -50,14 +50,14 @@ fn why_not_all(open: usize, can_take_all: bool) -> String
     };
 }
 
-pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
+pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditorState, titles: &SaveTitles, action: &mut Option<SaveEditorAction>)
 {
     let Some(loaded) = &editor.loaded else
     {
         return;
     };
     let comparison = &mut editor.comparison;
-    other_save(ui, comparison, action);
+    other_save(ui, comparison, titles, action);
     if let Some(error) = &comparison.error
     {
         let color = colors(ui).danger;
@@ -144,7 +144,7 @@ fn take_all_label(count: usize) -> String
 }
 
 /// The save to compare with: one of the profile's, or a file.
-fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Option<SaveEditorAction>)
+fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, titles: &SaveTitles, action: &mut Option<SaveEditorAction>)
 {
     ui.horizontal(|ui| {
         ui.label(theme::muted(ui, "Compare with")).explained(&hints::save_editor::COMPARE_WITH);
@@ -152,8 +152,8 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
         let listed = comparison.candidates().iter().find(|candidate| return Some(&candidate.place) == chosen);
         let selected = match (listed, chosen)
         {
-            (Some(candidate), _) => candidate_label(candidate),
-            (None, Some(place)) => place.file_name(),
+            (Some(candidate), _) => candidate_label(candidate, titles),
+            (None, Some(place)) => told_of_save(titles, place, comparison.chosen_unix()),
             (None, None) => "another save".to_string(),
         };
         let picker = picker("save_editor_compare_with")
@@ -167,9 +167,9 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
                 }
                 for candidate in comparison.candidates()
                 {
-                    let label = ui.selectable_label(Some(&candidate.place) == chosen, candidate_label(candidate));
-                    let said = hints::save_editor::COMPARE_SAVE.named(candidate_name(candidate)).about(candidate.place.describe());
-                    if label.explained(said).clicked()
+                    let label = candidate_label(candidate, titles);
+                    let line = ui.selectable_label(Some(&candidate.place) == chosen, label.as_str());
+                    if line.explained(hints::save_editor::COMPARE_SAVE.named(label).about(candidate.place.describe())).clicked()
                     {
                         *action = Some(SaveEditorAction::CompareWith(candidate.place.clone(), candidate.shown.clone()));
                     }
@@ -191,16 +191,10 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
     });
 }
 
-fn candidate_name(candidate: &SaveCandidate) -> String
+fn candidate_label(candidate: &SaveCandidate, titles: &SaveTitles) -> String
 {
-    return candidate.shown.file_name().map(|name| return name.to_string_lossy().into_owned()).unwrap_or_default();
-}
-
-fn candidate_label(candidate: &SaveCandidate) -> String
-{
-    let name = candidate_name(candidate);
-    let written = if candidate.written_unix == 0 { "no date".to_string() } else { local_datetime(candidate.written_unix) };
-    return format!("{written}   {name}{}", if candidate.is_edited { "   (edited here)" } else { "" });
+    let told = told_of_save(titles, &candidate.place, candidate.written_unix);
+    return format!("{told}{}", if candidate.is_edited { "  (edited here)" } else { "" });
 }
 
 fn headings(ui: &mut egui::Ui, first: &Hint)

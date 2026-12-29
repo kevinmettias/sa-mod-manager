@@ -3,7 +3,7 @@
 //! saves by number is no help there, so such a save goes by its time.
 
 use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Sense, pos2, vec2};
-use super::super::window::{ManagerWindow, SaveLabel, SavePlace, SaveTitle};
+use super::super::window::{ManagerWindow, SaveLabel, SavePlace, SaveTitle, SaveTitles};
 use super::cards::overline;
 use super::chips::{Segment, badge, segments};
 use super::fact_table::warning_ink;
@@ -127,8 +127,41 @@ pub(super) fn readable_name(name: &str) -> Option<&str>
     return (name.chars().count() <= LONGEST_NAME).then_some(name);
 }
 
+/// A save in a list that goes by the time: when it was written, and the name of its file
+/// where that says something.
+pub(super) fn dated(unix: u64, file: &str) -> String
+{
+    return match (readable_name(file), unix)
+    {
+        (Some(name), 0) => name.to_string(),
+        (Some(name), _) => format!("{}   {name}", local_datetime(unix)),
+        (None, 0) => "A save without a date".to_string(),
+        (None, _) => local_datetime(unix),
+    };
+}
+
+/// A save in one line: what the game calls it and how far it is, or the name of its file,
+/// and when it was written.
+pub(super) fn told_of_save(titles: &SaveTitles, place: &SavePlace, unix: u64) -> String
+{
+    let name = place.file_name();
+    let title = titles.of(place, unix).and_then(SaveTitle::line);
+    if title.is_none() && unix == 0
+    {
+        return readable_name(&name).unwrap_or("The chosen file").to_string();
+    }
+    let line = OfferedSave { name, title, campaign: None, unix, place: place.clone() }.line();
+    return line.into_iter().filter(|part| return !part.is_empty()).collect::<Vec<_>>().join("  \u{b7}  ");
+}
+
 impl ManagerWindow
 {
+    /// A save in one line, for a sentence about it.
+    pub(super) fn told_of(&self, place: &SavePlace) -> String
+    {
+        return told_of_save(&self.save_titles, place, self.offered(place).map_or(0, |save| return save.unix));
+    }
+
     /// The save with what the game calls it. Only what is drawn asks for that:
     /// it takes reading the save.
     fn titled(&self, save: OfferedSave) -> OfferedSave
@@ -534,6 +567,18 @@ mod tests
         let place = SavePlace::File(PathBuf::from(&digits));
         let known = OfferedSave { name: digits, title: Some("50%".to_string()), campaign: None, unix: 1_800_000_000, place };
         assert_eq!(known.line(), ["50%".to_string(), time], "what the game calls it says more than the file");
+    }
+
+    #[test]
+    fn a_save_in_a_sentence_goes_by_its_time_and_not_by_thirty_digits()
+    {
+        let (digits, time) = ("0123456789".repeat(3), local_datetime(1_800_000_000));
+        assert_eq!([dated(1_800_000_000, &digits), dated(0, &digits)], [time.clone(), "A save without a date".to_string()]);
+        assert_eq!([dated(1_800_000_000, "GTASAsf1.b"), dated(0, "GTASAsf1.b")], [format!("{time}   GTASAsf1.b"), "GTASAsf1.b".to_string()]);
+        let told = |file: &str, unix: u64| return told_of_save(&SaveTitles::default(), &SavePlace::File(PathBuf::from(file)), unix);
+        assert_eq!([told("GTASAsf1.b", 0), told(&digits, 0)], ["GTASAsf1.b", "The chosen file"]);
+        assert_eq!(told("GTASAsf1.b", 1_800_000_000), format!("GTASAsf1.b  \u{b7}  {time}"));
+        assert!(told(&digits, 1_800_000_000).starts_with(&time) && !told(&digits, 1_800_000_000).contains(&digits));
     }
 
     #[test]

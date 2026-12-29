@@ -344,7 +344,7 @@ mod tests
         let words: Vec<String> = regions.iter().map(Region::in_words).collect();
         assert_eq!(words, [
             "Old Town, 3 districts, 2 of 12 done, 2 can be done now, what is left adds +4.5% to the game's own percentage",
-            "Harbour, 1 district, 5 of 8 done, 1 can be done now, what is left adds +3.0% to the game's own percentage",
+            "Harbour, 1 district, 5 of 8 done, 1 can be done now, what is left adds +3% to the game's own percentage",
             "Elsewhere, 0 of 4 done, 3 can be done now, what is left adds +1.5% to the game's own percentage",
         ]);
         assert_eq!(regions.iter().map(|region| return region.has_map).collect::<Vec<_>>(), [true, true, false], "the map has no place for what is nowhere");

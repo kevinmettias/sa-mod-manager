@@ -5811,3 +5811,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - The comparison of two saves, the list of changes, `saves values`, `saves diff` and the search write money as the
   checklist does, "$162,574.75" and not "162574.75 $", and set the thousands of other numbers apart.
+
+### 2026-12-29 — a save goes by its progress and time everywhere
+
+- The comparison names the other save as the Save menu does, "48% · 29 Dec 2026, 00:31". The bar of the marks that wait
+  says "3 items to mark in this save", and the chart of the history and "since which save" go by the time. The name of the
+  file stood there, which is thirty digits in Saints Row 2; one that says something stays.
+- What a part of the story adds is written like the rest, "+0.8%" and not "+0.80%".
