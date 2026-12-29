@@ -153,7 +153,7 @@ do without:
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
 | `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note; `no_bit` in a `when` and `written_along` in `save-editor.toml` |
-| `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter |
+| `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter; `percent` in [`save-editor.toml`](#save-editortoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -1849,6 +1849,7 @@ address given twice are errors.
 | `[[group.value]] note` | string | empty | One short sentence under the value. |
 | `[[group.value]] min`, `max` | numbers | none | The least and the most that make sense in the game: both or neither. They give a slider, and a value outside of them is noted before it is written; `edit` in `save-layout.toml` is what refuses one. |
 | `[[group.value]] none` | whole number | – | The number outside of `min` and `max` that says there is nothing to count, such as `-1` for the ammunition of a weapon nobody carries. It is shown as "None". |
+| `[[group.value]] percent` | true/false | false | The save has a share of one, and the user reads and types a percentage: `0.15` is "15%". Needs `min` and `max`, which are what the save has, and stands without `none` and `names`. |
 | `[[group.value]] names` | string, or a list of strings | none | The list of names of the values, or one for each column with `""` for none. `yes-no` needs no list: the field is yes or no, whether the save writes 0 and 1 or false and true. |
 | `[[group.value]] called_by` | table | none | `{ field = "weapons[0].kind", names = "weapons" }`: the value is called by what this field holds, for records in no fixed order. `name` stands where the list has no name for it. |
 | `[[group.value]] when` | list of tables | none | What has to hold for the value to be listed: `{ field = "people.met", bit = 3 }`, `no_bit` for one that is not set, or a field with `at_least`, `at_most` or both. For somebody who has a number in the save before he is met, or after he is gone. |

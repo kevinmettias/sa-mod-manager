@@ -5741,3 +5741,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   Wong, Jane Valderama and the notoriety that falls faster follow that mod as well.
 - For packages: `[[wording]]` in `progress.toml` and `story.toml` has other names and texts for some of the saves, and
   `only_for` in an `[[available]]` table other conditions. The contract is 1.9.
+
+### 2026-12-29 — shares are percentages in the save editor
+
+- Damage, sprint, notoriety and the discounts of Saints Row 2 are shown and typed as percentages: "15%" and not "0.15".
+  The save keeps its number. A package asks for it with `percent` in `save-editor.toml`, in contract 1.9.

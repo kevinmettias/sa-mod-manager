@@ -59,7 +59,7 @@ values = [
     [4022214458, "Tobias"],
     [3634797115, "Troy"],
     [543116118, "Jane Valderama"],
-    [2369174459, "Legal Lee, or Mr. Wong with Gentlemen of the Row"],
+    [2369174459, "Legal Lee or Mr. Wong"],
     [3180314276, "Zombie"],
     [921568580, "Vehicle delivery"],
 ]
@@ -231,37 +231,42 @@ names = ["", "yes-no"]
 
 [[group]]
 name = "Damage you take"
-note = "1 is all of the damage, 0.5 is half of it, 0 is none."
+note = "100% is all of the damage, 0% is none."
 
 [[group.value]]
 name = "From bullets"
 field = "player.damage_from_bullets"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "From explosions"
 field = "player.damage_from_explosions"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "From vehicles"
 field = "player.damage_from_vehicles"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "From fire"
 field = "player.damage_from_fire"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "From falls"
 field = "player.damage_from_falls"
 min = 0
 max = 1
+percent = true
 
 [[group]]
 name = "Abilities"
@@ -275,10 +280,11 @@ names = "yes-no"
 [[group.value]]
 name = "Longer sprint"
 also_called = ["stamina", "running"]
-note = "0 is normal, 1 is twice as long, 2 is three times as long."
+note = "0% is normal, 100% is twice as long, 200% is three times as long."
 field = "player.sprint_bonus"
 min = 0
 max = 2
+percent = true
 
 [[group.value]]
 name = "Health returns sooner"
@@ -290,17 +296,19 @@ max = 2000
 
 [[group.value]]
 name = "Melee damage"
-note = "1 is normal, 1.3 the most the game gives."
+note = "100% is normal, 130% the most the game gives."
 field = "player.melee_damage"
 min = 1
 max = 1.3
+percent = true
 
 [[group.value]]
 name = "Bullet spread"
-note = "1 is normal; at 0 every shot goes straight."
+note = "100% is normal; at 0% every shot goes straight."
 field = "player.firearm_spread"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Melee style in use"
@@ -325,31 +333,35 @@ names = "yes-no"
 
 [[group]]
 name = "How fast notoriety falls"
-note = "1 is normal, 1.15 is 15% faster, the most the game gives."
+note = "100% is normal, 115% the fastest the game gives."
 
 [[group.value]]
 name = "Police"
 field = "player.notoriety_falls.police"
 min = 1
 max = 1.15
+percent = true
 
 [[group.value]]
 name = "Brotherhood"
 field = "player.notoriety_falls.brotherhood"
 min = 1
 max = 1.15
+percent = true
 
 [[group.value]]
 name = "Ronin"
 field = "player.notoriety_falls.ronin"
 min = 1
 max = 1.15
+percent = true
 
 [[group.value]]
 name = "Sons of Samedi"
 field = "player.notoriety_falls.samedi"
 min = 1
 max = 1.15
+percent = true
 
 [[group]]
 name = "Time and place"
@@ -760,49 +772,56 @@ names = "yes-no"
 # has no store in the city and is left out.
 [[group]]
 name = "Discounts: clothes and jewellery"
-note = "0 is the full price, 0.15 is 15% off, 1 is free."
+note = "How much less you pay: 0% is the full price, 100% is free."
 
 [[group.value]]
 name = "Sloppy Seconds"
 field = "stores.discounts[0].sloppy_seconds"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "On the Rag"
 field = "stores.discounts[0].on_the_rag"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Branded"
 field = "stores.discounts[0].branded"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Impressions"
 field = "stores.discounts[0].impressions"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Leather & Lace"
 field = "stores.discounts[0].leather_lace"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Let's Pretend"
 field = "stores.discounts[0].lets_pretend"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Nobody Loves Me"
 field = "stores.discounts[0].nobody_loves_me"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "On Thin Ice"
@@ -810,6 +829,7 @@ note = "Jewellery."
 field = "stores.discounts[0].on_thin_ice"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Bling Bling"
@@ -817,6 +837,7 @@ note = "Jewellery."
 field = "stores.discounts[0].blingbling"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Buy Jove"
@@ -824,6 +845,7 @@ note = "The gift shop of the museum."
 field = "stores.discounts[0].buy_jove"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Spelunker's"
@@ -831,74 +853,85 @@ note = "The gift shop of the caverns."
 field = "stores.discounts[0].spelunkers"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Stilwater U. Gift Shoppe"
 field = "stores.discounts[0].stilwater_u_gifts"
 min = 0
 max = 1
+percent = true
 
 [[group]]
 name = "Discounts: food and drink"
-note = "0 is the full price, 0.15 is 15% off, 1 is free."
+note = "How much less you pay: 0% is the full price, 100% is free."
 
 [[group.value]]
 name = "Freckle Bitch's"
 field = "stores.discounts[0].freckle_bitchs"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Charred Hard Burgers"
 field = "stores.discounts[0].charred_hard_burgers"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Company of Gyros"
 field = "stores.discounts[0].company_gyros"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Phuc Mi Phuc Yue"
 field = "stores.discounts[0].phuc_mi_phuc_yu"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Apollo's"
 field = "stores.discounts[0].hot_coffee"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Brown Baggers"
 field = "stores.discounts[0].brown_baggers"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Gas stations"
 field = "stores.discounts[0].gas_station"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Night clubs"
 field = "stores.discounts[0].night_club"
 min = 0
 max = 1
+percent = true
 
 [[group]]
 name = "Discounts: vehicles, weapons and the rest"
-note = "0 is the full price, 0.15 is 15% off, 1 is free."
+note = "How much less you pay: 0% is the full price, 100% is free."
 
 [[group.value]]
 name = "Vehicle repairs"
 field = "player.repair_discount"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Rim Jobs"
@@ -906,6 +939,7 @@ note = "Mechanic."
 field = "stores.discounts[0].rim_jobs"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Semi Broken"
@@ -913,6 +947,7 @@ note = "Mechanic."
 field = "stores.discounts[0].semi_broken"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Foreign Power"
@@ -920,6 +955,7 @@ note = "Cars."
 field = "stores.discounts[0].foreign_power"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Cycles"
@@ -927,6 +963,7 @@ note = "Motorbikes."
 field = "stores.discounts[0].bike_dealer"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Ship It"
@@ -934,6 +971,7 @@ note = "Boats and jet skis."
 field = "stores.discounts[0].boat_dealer"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Friendly Fire"
@@ -941,6 +979,7 @@ note = "Weapons."
 field = "stores.discounts[0].friendly_fire"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Brass Knuckles"
@@ -948,6 +987,7 @@ note = "Weapons."
 field = "stores.discounts[0].brass_knuckles"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Image as Designed"
@@ -955,6 +995,7 @@ note = "Plastic surgeon."
 field = "stores.discounts[0].image_as_designed"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Rusty's Needle"
@@ -962,6 +1003,7 @@ note = "Tattoos."
 field = "stores.discounts[0].rustys_needle"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Scratch That"
@@ -969,6 +1011,7 @@ note = "Music."
 field = "stores.discounts[0].scratch_that"
 min = 0
 max = 1
+percent = true
 
 [[group.value]]
 name = "Cheaper crib customization"

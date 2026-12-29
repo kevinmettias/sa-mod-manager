@@ -16,7 +16,7 @@ pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 2);
 /// `progress.toml`, 1.7 `listed_under` and `named` to the `[[places]]` of
 /// `world-map.toml`, 1.8 places there without `items` or `position`, with `symbol`
 /// and `only_with`, and 1.9 `[[wording]]` to `progress.toml` and `story.toml` and
-/// `only_for` to the `[[available]]` of the latter.
+/// `only_for` to the `[[available]]` of the latter, and `percent` to `save-editor.toml`.
 pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 9);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

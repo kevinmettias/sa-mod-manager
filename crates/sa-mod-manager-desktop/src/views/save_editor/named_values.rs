@@ -13,7 +13,7 @@ use super::super::search_field::search_field;
 use super::super::scroll_fade::{end_exactly, fade_ends_on};
 use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, value_area};
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT};
-use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames, figure};
+use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames, figure, share_of};
 use crate::theme::{self, colors};
 
 /// A group with more fields beside each other takes the whole width.
@@ -488,12 +488,16 @@ fn limited_number(ui: &mut egui::Ui, (field, row): (&SheetField, &SaveEditorRow)
     ui.spacing_mut().slider_width = (ui.available_width() - NUMBER_WIDTH - ui.spacing().item_spacing.x).max(40.0);
     ui.spacing_mut().interact_size.x = NUMBER_WIDTH;
     let mut slider = egui::Slider::new(&mut number, least..=most).max_decimals(decimals).clamping(egui::SliderClamping::Edits);
-    if field.none.is_some()
+    if field.none.is_some() || field.is_percent
     {
         slider = slider.custom_formatter(|number, _| {
             let number = rounded(number, decimals);
             return field.called(&number).unwrap_or(number);
         });
+    }
+    if field.is_percent
+    {
+        slider = slider.custom_parser(share_of);
     }
     let response = ui.add(slider);
     let typed = response.changed().then(|| return rounded(number, decimals));
@@ -558,7 +562,7 @@ mod tests
     fn a_column_of_switches_leaves_its_room_to_the_names()
     {
         let field = |is_switch: bool| {
-            return Some(SheetField { address: "a".to_string(), also: Vec::new(), limits: None, none: None, names: None, is_switch });
+            return Some(SheetField { address: "a".to_string(), also: Vec::new(), limits: None, none: None, is_percent: false, names: None, is_switch });
         };
         let mut weapons = group("Weapons", 2, 3);
         for value in &mut weapons.values

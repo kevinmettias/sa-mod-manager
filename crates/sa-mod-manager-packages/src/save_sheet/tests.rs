@@ -82,6 +82,22 @@ fn a_number_that_is_yes_or_no_is_told_in_these_words()
 }
 
 #[test]
+fn a_share_of_one_is_told_and_typed_as_a_percentage()
+{
+    let text = "[[group]]\nname = \"G\"\n[[group.value]]\nname = \"V\"\nfield = \"a\"\nmin = 0\nmax = 2\npercent = true\n";
+    let sheet = parse_save_sheet(text).expect("the sheet");
+    let told = ["0.15", "0.15000000596046448", "1", "0", "0.075"].map(|value| return sheet.told(|_| return Some(value)).remove(0).told);
+    assert_eq!(told, ["15%", "15%", "100%", "0%", "7.5%"]);
+    assert_eq!(["15%", " 15 % ", "15", "115%"].map(share_of), [Some(0.15), Some(0.15), Some(0.15), Some(1.15)]);
+    assert_eq!(share_of("much"), None);
+    for wrong in ["none = -1\npercent = true", "names = \"yes-no\"\npercent = true"]
+    {
+        let error = parse_save_sheet(&text.replace("percent = true", wrong)).expect_err(wrong).to_string();
+        assert!(error.contains("is a `percent`"), "{error}");
+    }
+}
+
+#[test]
 fn the_number_that_stands_for_nothing_is_told_as_none()
 {
     let text = "[[group]]\nname = \"G\"\n[[group.value]]\nname = \"V\"\nfield = \"a\"\nmin = 0\nmax = 20\nnone = -1\n";

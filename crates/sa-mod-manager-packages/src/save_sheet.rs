@@ -75,6 +75,8 @@ pub struct SheetField
     pub limits: Option<[f64; 2]>,
     /// The number outside of them that says there is nothing to count.
     pub none: Option<String>,
+    /// The save has a share of one, which reads better as a percentage.
+    pub is_percent: bool,
     pub names: Option<Arc<ValueNames>>,
     /// Yes or no, whatever the save writes for them.
     pub is_switch: bool,
@@ -94,8 +96,21 @@ impl SheetField
         {
             return Some(NONE.to_string());
         }
+        if self.is_percent
+        {
+            let percent = value.parse::<f64>().ok()? * 100.0;
+            return Some(format!("{}%", self::figures::short(&format!("{percent:.4}"))));
+        }
         return self.names.as_ref()?.name_of(value).map(str::to_string);
     }
+}
+
+/// The share of one that a typed percentage stands for, with its sign or without.
+#[must_use]
+pub fn share_of(percent: &str) -> Option<f64>
+{
+    let number = percent.trim().trim_end_matches('%').trim_end();
+    return number.parse::<f64>().ok().map(|percent| return percent / 100.0);
 }
 
 /// The other way to write a place in a list: `stats.int.5` for `stats.int[5]`, and the

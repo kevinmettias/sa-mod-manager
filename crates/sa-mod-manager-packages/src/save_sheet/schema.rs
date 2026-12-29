@@ -70,6 +70,9 @@ struct ValueRowSchema
     max: Option<f64>,
     /// The number beside `min` and `max` that stands for nothing to count.
     none: Option<i64>,
+    /// The save has a share of one: 0.15 is shown and typed as 15%.
+    #[serde(default)]
+    percent: bool,
     names: Option<NamesOfFields>,
     called_by: Option<RecordNameSchema>,
     #[serde(default)]
@@ -212,6 +215,11 @@ fn read_value(row: ValueRowSchema, wanted: usize, lists: &BTreeMap<String, Arc<V
         (Some(none), Some([min, max])) if (min..=max).contains(&(none as f64)) => return Err("has a `none` between its `min` and its `max`".to_string()),
         (Some(none), Some(_)) => Some(none.to_string()),
     };
+    if row.percent && (limits.is_none() || none.is_some() || row.names.is_some())
+    {
+        return Err("is a `percent`, which goes with `min` and `max` and with neither `none` nor `names`".to_string());
+    }
+    let is_percent = row.percent;
     let ids = match row.names
     {
         None => vec![String::new(); addresses.len()],
@@ -231,7 +239,7 @@ fn read_value(row: ValueRowSchema, wanted: usize, lists: &BTreeMap<String, Arc<V
         let is_switch = id == YES_NO;
         let names = if is_switch || id.is_empty() { None } else { Some(list_of(&id)?) };
         fields.push((!address.is_empty()).then(|| {
-            return SheetField { address, also: row.also.clone(), limits, none: none.clone(), names, is_switch };
+            return SheetField { address, also: row.also.clone(), limits, none: none.clone(), is_percent, names, is_switch };
         }));
     }
     let called_by = match row.called_by
