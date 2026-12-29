@@ -22,6 +22,7 @@ macro_rules! hints
     };
 }
 
+pub(super) mod bytes;
 pub(super) mod completion;
 pub(super) mod content;
 pub(super) mod games;
@@ -32,6 +33,7 @@ pub(super) mod folder_loader;
 pub(super) mod map;
 pub(super) mod map_lists;
 pub(super) mod marker_card;
+pub(super) mod memory;
 pub(super) mod mods;
 pub(super) mod overview;
 pub(super) mod profiles;
@@ -48,6 +50,7 @@ type OfPage = &'static [(&'static str, Hint)];
 /// Every file of hints with the page that it is about. What stands on every page is
 /// told of with the first one.
 const PAGES: &[(UiTab, OfPage)] = &[
+    (UiTab::Bytes, bytes::ALL),
     (UiTab::Completion, completion::ALL),
     (UiTab::Content, content::ALL),
     (UiTab::Game, games::ALL),
@@ -58,6 +61,7 @@ const PAGES: &[(UiTab, OfPage)] = &[
     (UiTab::Map, map::ALL),
     (UiTab::Map, map_lists::ALL),
     (UiTab::Map, marker_card::ALL),
+    (UiTab::Memory, memory::ALL),
     (UiTab::Mods, mods::ALL),
     (UiTab::Home, overview::ALL),
     (UiTab::Mods, profiles::ALL),

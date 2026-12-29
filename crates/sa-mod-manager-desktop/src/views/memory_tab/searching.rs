@@ -2,6 +2,8 @@
 //! narrow the places down until few are left.
 
 use eframe::egui::{self, Label, RichText, Sense};
+use super::super::hint::Explained;
+use super::super::hints::memory as hints;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{text_field, thousands, titled_card, told};
 use super::super::super::window::{EntryDraft, MOST_LISTED, MemoryPanelState, ShownMemory};
@@ -13,12 +15,12 @@ const LINE_HEIGHT: f32 = 24.0;
 
 pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMemory, is_open: bool)
 {
-    titled_card(ui, Icon::Search, "Find a value", |ui| {
+    titled_card(ui, Icon::Search, &hints::FIND_VALUE, |ui| {
         if let Some(job) = &panel.searching
         {
             ui.horizontal(|ui| {
                 ui.add(egui::ProgressBar::new(job.part_done()).desired_width(ui.available_width() - 100.0));
-                if labeled_button(ui, Icon::Close, "Stop", Weight::Plain).clicked()
+                if labeled_button(ui, Icon::Close, "Stop", Weight::Plain).explained(&hints::STOP_SEARCH).clicked()
                 {
                     job.stop();
                 }
@@ -30,8 +32,8 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &Show
         let mut asked: Option<(String, bool)> = None;
         ui.add_enabled_ui(is_open, |ui| {
             ui.horizontal(|ui| {
-                ui.add_enabled_ui(!has_begun, |ui| kind_picker(ui, "memory_search_kind", &mut panel.search_kind));
-                let field = ui.add(text_field(&mut panel.search_text).hint_text("350, >5, 10..20").desired_width(ui.available_width()));
+                ui.add_enabled_ui(!has_begun, |ui| kind_picker(ui, "memory_search_kind", &mut panel.search_kind, &hints::KIND));
+                let field = ui.add(text_field(&mut panel.search_text).hint_text("350, >5, 10..20").desired_width(ui.available_width())).explained(&hints::SOUGHT);
                 if field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter)) && !panel.search_text.trim().is_empty()
                 {
                     asked = Some((panel.search_text.clone(), !has_begun));
@@ -40,18 +42,18 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &Show
             if has_begun
             {
                 ui.horizontal_wrapped(|ui| {
-                    if labeled_button(ui, Icon::Search, "Is this now", Weight::Main).clicked() && !panel.search_text.trim().is_empty()
+                    if labeled_button(ui, Icon::Search, "Is this now", Weight::Main).explained(&hints::IS_NOW).clicked() && !panel.search_text.trim().is_empty()
                     {
                         asked = Some((panel.search_text.clone(), false));
                     }
-                    for (words, condition) in [("Rose", "up"), ("Fell", "down"), ("Changed", "changed"), ("Is the same", "same")]
+                    for (hint, condition) in [(&hints::ROSE, "up"), (&hints::FELL, "down"), (&hints::CHANGED, "changed"), (&hints::IS_THE_SAME, "same")]
                     {
-                        if ui.button(words).clicked()
+                        if ui.button(hint.name).explained(hint).clicked()
                         {
                             asked = Some((condition.to_string(), false));
                         }
                     }
-                    if labeled_button(ui, Icon::Undo, "Begin anew", Weight::Plain).clicked()
+                    if labeled_button(ui, Icon::Undo, "Begin anew", Weight::Plain).explained(&hints::BEGIN_ANEW).clicked()
                     {
                         panel.search = None;
                     }
@@ -60,15 +62,15 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &Show
             else
             {
                 ui.horizontal_wrapped(|ui| {
-                    if labeled_button(ui, Icon::Search, "Find", Weight::Main).clicked() && !panel.search_text.trim().is_empty()
+                    if labeled_button(ui, Icon::Search, "Find", Weight::Main).explained(&hints::FIND).clicked() && !panel.search_text.trim().is_empty()
                     {
                         asked = Some((panel.search_text.clone(), true));
                     }
-                    if ui.button("I do not know it").on_hover_text("Begin with every place, and narrow them down by how the value changes").clicked()
+                    if ui.button("I do not know it").explained(&hints::UNKNOWN).clicked()
                     {
                         asked = Some(("unknown".to_string(), true));
                     }
-                    ui.checkbox(&mut panel.looks_at_code, "Also what the game cannot change");
+                    ui.checkbox(&mut panel.looks_at_code, "Also what the game cannot change").explained(&hints::ALSO_FIXED);
                 });
                 told(ui, "Type what the game shows, change it in the game, and search again until few places are left");
             }
@@ -106,13 +108,13 @@ fn found_places(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMe
                 continue;
             };
             ui.horizontal(|ui| {
-                if icon_button(ui, Icon::Plus, "Add it to the table").clicked()
+                if icon_button(ui, Icon::Plus, &hints::ADD_FOUND).clicked()
                 {
                     draft = Some(EntryDraft { at: found.place.clone(), kind: search.kind.clone(), ..EntryDraft::default() });
                 }
                 let value = shown.looked_at.get(index).cloned().flatten().unwrap_or_else(|| return "\u{2013}".to_string());
                 let line = RichText::new(format!("{}  =  {value}", found.place)).monospace().size(theme::SMALL_SIZE);
-                if ui.add(Label::new(line).truncate().sense(Sense::click())).on_hover_text(format!("{:X}", found.at)).clicked()
+                if ui.add(Label::new(line).truncate().sense(Sense::click())).explained(hints::A_PLACE.now(format!("Its address is {:X}.", found.at))).clicked()
                 {
                     goes_to = Some(found.place.clone());
                 }

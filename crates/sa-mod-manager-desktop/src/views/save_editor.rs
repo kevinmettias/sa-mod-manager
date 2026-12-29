@@ -59,6 +59,8 @@ pub(super) enum SaveEditorAction
     OpenWaiting,
     Apply,
     SaveAs(PathBuf),
+    /// Open the file on the Bytes page.
+    ShowBytes(PathBuf),
     /// Make the save what it was before the last edit that was written.
     TakeBack,
     /// Say whether the open save may be changed.
@@ -182,6 +184,12 @@ impl ManagerWindow
             }
             Some(SaveEditorAction::Apply) => self.review_staged(ReviewFrom::Editor, None),
             Some(SaveEditorAction::SaveAs(path)) => self.review_staged(ReviewFrom::Editor, Some(path)),
+            Some(SaveEditorAction::ShowBytes(path)) =>
+            {
+                // It would lie over the page.
+                self.close_editor();
+                self.show_bytes_of(&path);
+            }
             Some(SaveEditorAction::TurnProtection) =>
             {
                 let shown = self.save_editor.loaded.as_ref().map(|loaded| return (loaded.place.clone(), loaded.path.clone()));

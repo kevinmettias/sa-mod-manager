@@ -90,6 +90,11 @@ hints! {
         when: "When you changed the wrong value. For a save that is already written there is Put the save back.",
         keys: "Ctrl+Z",
     }
+    OPEN_BYTES = "Open it on the Bytes page" {
+        what: "Opens this save on the Bytes page, as it is on the disk, with the names of all places that are known. Changes you have not written yet are not in it.",
+        why: "You see where a value is stored, and reach what the editor has no field for.",
+        when: "When you want to find a value that is missing here, or to compare two saves byte by byte.",
+    }
     UNFIT = "Values that do not fit" {
         what: "The save has no room for these values, or they are not the kind that belongs there, such as letters where a number stands. As long as one of them is left, nothing can be written.",
         why: "A value of the wrong kind or size would make the save unreadable.",

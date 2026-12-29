@@ -4,6 +4,8 @@
 use eframe::egui;
 use std::path::{Path, PathBuf};
 use super::cards::card_frame;
+use super::hint::Explained;
+use super::hints::{bytes as hints, window};
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{nothing_here, notice, page_head, text_field};
 use super::search_field::search_field;
@@ -56,7 +58,7 @@ impl ManagerWindow
         {
             ui.add_space(40.0);
             nothing_here(ui, "No file is open", "Open any file: a save, a program, a mod's data. Nothing is changed before you write it");
-            if ui.vertical_centered(|ui| return labeled_button(ui, Icon::Folder, "Open a file…", Weight::Main).clicked()).inner
+            if ui.vertical_centered(|ui| return labeled_button(ui, Icon::Folder, "Open a file…", Weight::Main).explained(hints::OPEN.named("Open a file…")).clicked()).inner
             {
                 wish = Some(Wish::Open);
             }
@@ -107,12 +109,12 @@ impl ManagerWindow
         let has_unwritten = self.bytes.has_unwritten();
         let root = self.game_root();
         let is_of_game = open.is_some_and(|open| return open.file.path().starts_with(&root));
-        page_head(ui, "Bytes", &told, |ui| {
-            if is_open && labeled_button(ui, Icon::Close, "Close", Weight::Plain).clicked()
+        page_head(ui, &window::PAGE_BYTES, &told, |ui| {
+            if is_open && labeled_button(ui, Icon::Close, "Close", Weight::Plain).explained(&hints::CLOSE).clicked()
             {
                 *wish = Some(Wish::Close);
             }
-            if labeled_button(ui, Icon::Folder, "Open…", Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Folder, "Open…", Weight::Plain).explained(&hints::OPEN).clicked()
             {
                 *wish = Some(Wish::Open);
             }
@@ -120,18 +122,18 @@ impl ManagerWindow
             {
                 return;
             }
-            ui.menu_button("More", |ui| {
-                if ui.button("Write to a new file…").clicked()
+            let more = ui.menu_button("More", |ui| {
+                if ui.button("Write to a new file…").explained(&hints::WRITE_COPY).clicked()
                 {
                     *wish = Some(Wish::WriteCopy);
                     ui.close_menu();
                 }
-                if ui.button("Compare with another file…").clicked()
+                if ui.button("Compare with another file…").explained(&hints::COMPARE).clicked()
                 {
                     *wish = Some(Wish::Compare);
                     ui.close_menu();
                 }
-                if ui.button("Take the last written edit back").on_hover_text("Puts the file back to what it was before it was last written from here").clicked()
+                if ui.button("Take the last written edit back").explained(&hints::TAKE_BACK).clicked()
                 {
                     *wish = Some(Wish::TakeBack);
                     ui.close_menu();
@@ -139,22 +141,28 @@ impl ManagerWindow
                 ui.separator();
                 for found in found_tools().unwrap_or_default().into_iter().filter(|found| return found.program.is_some() && !found.tool.file.is_empty())
                 {
-                    if ui.button(format!("Open in {}", found.tool.name)).clicked()
+                    if ui.button(format!("Open in {}", found.tool.name)).explained(&hints::OPEN_ELSEWHERE).clicked()
                     {
                         *wish = Some(Wish::InTool(found.tool.id));
                         ui.close_menu();
                     }
                 }
             });
+            more.response.explained(&hints::MORE);
             ui.add_enabled_ui(has_unwritten && is_of_game, |ui| {
-                let hint = "Leaves the file as it is and keeps the changes in the active profile: they are there whenever you play it, and gone with another profile";
-                if labeled_button(ui, Icon::Pin, "Keep in the profile", Weight::Plain).on_hover_text(hint).on_disabled_hover_text(hint).clicked()
+                let why_not = match (is_of_game, has_unwritten)
+                {
+                    (false, _) => "This file is not in the folder of the game.",
+                    (true, false) => "Nothing is changed that could be kept.",
+                    (true, true) => "",
+                };
+                if labeled_button(ui, Icon::Pin, "Keep in the profile", Weight::Plain).explained(hints::KEEP_IN_PROFILE.refused(why_not)).clicked()
                 {
                     *wish = Some(Wish::KeepInProfile);
                 }
             });
             ui.add_enabled_ui(has_unwritten, |ui| {
-                if labeled_button(ui, Icon::Check, "Write", Weight::Main).on_hover_text("Write the changes into the file. The file from before is kept").clicked()
+                if labeled_button(ui, Icon::Check, "Write", Weight::Main).explained(hints::WRITE.refused(if has_unwritten { "" } else { "Nothing is changed that could be written." })).clicked()
                 {
                     *wish = Some(Wish::Write);
                 }
@@ -172,40 +180,45 @@ impl ManagerWindow
                 let document = &open.file.document;
                 return (document.undo_labels().next().map(str::to_string), document.redo_labels().next().map(str::to_string));
             });
-            for (icon, name, step, act) in [
-                (Icon::Undo, "Undo", undo, BytesPanelState::undo as fn(&mut BytesPanelState)),
-                (Icon::Redo, "Redo", redo, BytesPanelState::redo),
+            for (icon, hint, step, act) in [
+                (Icon::Undo, &hints::UNDO, undo, BytesPanelState::undo as fn(&mut BytesPanelState)),
+                (Icon::Redo, &hints::REDO, redo, BytesPanelState::redo),
             ]
             {
-                let hint = step.as_ref().map(|step| return format!("{name}: {step}")).unwrap_or_else(|| return name.to_string());
-                let button = ui.add_enabled_ui(step.is_some(), |ui| return labeled_button(ui, icon, name, Weight::Plain).on_hover_text(hint)).inner;
+                let said = match &step
+                {
+                    Some(step) => hint.now(format!("The step is: {step}.")),
+                    None => hint.refused("There is no such step."),
+                };
+                let button = ui.add_enabled_ui(step.is_some(), |ui| return labeled_button(ui, icon, hint.name, Weight::Plain).explained(said)).inner;
                 if button.clicked()
                 {
                     act(bytes);
                 }
             }
-            ui.checkbox(&mut bytes.is_inserting, "Put in between").on_hover_text("Typing puts bytes in between and Delete takes them out. Without this, typing writes over what is there and the file keeps its size");
+            ui.checkbox(&mut bytes.is_inserting, "Put in between").explained(&hints::PUT_IN_BETWEEN);
             ui.separator();
-            let place = ui.add(text_field(&mut bytes.goto).desired_width(PLACE_WIDTH).hint_text("Go to, in hex")).on_hover_text("1F0, or +20 and -20 from here. 0n100 is a decimal place");
+            let place = ui.add(text_field(&mut bytes.goto).desired_width(PLACE_WIDTH).hint_text("Go to, in hex")).explained(&hints::GO_TO);
             if place.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter))
             {
                 problem = bytes.go_where_asked().err();
             }
             ui.separator();
             let kind = SEARCHED.iter().find(|(id, _)| return *id == bytes.search_kind).map_or("Bytes", |(_, words)| return *words);
-            egui::ComboBox::from_id_salt("bytes_search_kind").selected_text(kind).show_ui(ui, |ui| {
+            let kinds = egui::ComboBox::from_id_salt("bytes_search_kind").selected_text(kind).show_ui(ui, |ui| {
                 for (id, words) in SEARCHED
                 {
                     ui.selectable_value(&mut bytes.search_kind, id.to_string(), words);
                 }
             });
-            let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, super::hint::Said::from("Find in the file").about("Bytes in hex with ?? for any, a text, a number, or two numbers with .. between them"));
+            kinds.response.explained(&hints::SEARCH_KIND);
+            let field = search_field(ui, &mut bytes.search, SEARCH_WIDTH, &hints::SEARCH);
             if std::mem::take(&mut bytes.wants_search)
             {
                 field.request_focus();
             }
             let is_asked = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
-            if (is_asked || labeled_button(ui, Icon::Search, "Find", Weight::Plain).clicked()) && !bytes.search.is_empty()
+            if (is_asked || labeled_button(ui, Icon::Search, "Find", Weight::Plain).explained(&hints::FIND).clicked()) && !bytes.search.is_empty()
             {
                 problem = bytes.find().err();
             }
@@ -226,15 +239,15 @@ impl ManagerWindow
         notice(ui, Icon::Warning, colors(ui).warning, "The changes to this file are not written");
         ui.horizontal(|ui| {
             let mut is_settled = false;
-            if labeled_button(ui, Icon::Check, "Write them", Weight::Main).clicked()
+            if labeled_button(ui, Icon::Check, "Write them", Weight::Main).explained(&hints::WRITE_THEM).clicked()
             {
                 is_settled = self.write_bytes();
             }
-            if labeled_button(ui, Icon::Remove, "Let them go", Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Remove, "Let them go", Weight::Plain).explained(&hints::LET_THEM_GO).clicked()
             {
                 is_settled = true;
             }
-            if labeled_button(ui, Icon::Close, "Stay here", Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Close, "Stay here", Weight::Plain).explained(&hints::STAY).clicked()
             {
                 self.bytes.waits_with = None;
             }

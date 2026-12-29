@@ -4,6 +4,8 @@
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use super::super::super::window::{BytesPanelState, BytesSide, COLUMNS, TypedInto, place_of};
 use super::super::cards::card_frame;
+use super::super::hint::Explained;
+use super::super::hints::bytes as hints;
 use super::ink_of;
 use super::typing::take_keys;
 use crate::byte_editing::source::ByteSource;
@@ -90,6 +92,9 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     let (whole, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Other, true, "The bytes of the file"));
     let bar = Rect::from_min_max(pos2(whole.right() - BAR_WIDTH, whole.top()), whole.max);
+    // On the line above the bytes: over the bytes themselves it would be in the way.
+    let head = Rect::from_min_size(whole.min, vec2(whole.width() - BAR_WIDTH, HEAD_HEIGHT));
+    ui.interact(head, response.id.with("head"), Sense::hover()).explained(&hints::THE_BYTES);
     let area = Rect::from_min_max(whole.min, pos2(bar.left() - BAR_GAP, whole.max.y));
     let places = Places { area, letter, digits: digits_of(end) };
     // cast: allow a window has a few dozen lines

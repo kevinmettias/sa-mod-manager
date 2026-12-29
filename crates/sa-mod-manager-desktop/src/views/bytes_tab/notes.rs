@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use super::super::super::window::BytesPanelState;
+use super::super::hint::{Explained, Hint};
+use super::super::hints::bytes as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::kinds::kind_picker;
 use super::super::page_parts::{nothing_here, text_field, thousands, told};
@@ -12,10 +14,10 @@ use crate::prelude::AppError;
 use crate::theme;
 
 /// How the notes can be written out: the ending, what the menu says, and what it is for.
-const WAYS_OUT: [(&str, &str, &str); 3] = [
-    ("hexpat", "As a pattern of ImHex\u{2026}", "Reads other files like this one, here with Template and in ImHex"),
-    ("bt", "As a template of 010 Editor\u{2026}", "Reads other files like this one, here with Template and in 010 Editor"),
-    ("layout", "As fields of a save layout\u{2026}", "For the package of a game: the manager then shows these values of every save"),
+const WAYS_OUT: [(&str, &str, &Hint); 3] = [
+    ("hexpat", "As a pattern of ImHex\u{2026}", &hints::AS_PATTERN),
+    ("bt", "As a template of 010 Editor\u{2026}", &hints::AS_TEMPLATE),
+    ("layout", "As fields of a save layout\u{2026}", &hints::AS_FIELDS),
 ];
 
 pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
@@ -24,13 +26,14 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
     let mut done = Ok(());
     ui.horizontal(|ui| {
         ui.label(theme::strong(ui, format!("{:X}", marked.start), theme::BODY_SIZE));
-        ui.add(text_field(&mut panel.note.name).hint_text("A name for this place").desired_width(170.0));
-        kind_picker(ui, "bytes_note_kind", &mut panel.note.kind);
+        ui.add(text_field(&mut panel.note.name).hint_text("A name for this place").desired_width(170.0)).explained(&hints::NOTE_NAME);
+        kind_picker(ui, "bytes_note_kind", &mut panel.note.kind, &hints::NOTE_KIND);
     });
     ui.horizontal(|ui| {
-        ui.add(text_field(&mut panel.note.words).hint_text("How you know, or what it does").desired_width(ui.available_width() - 110.0));
-        ui.add_enabled_ui(!panel.note.name.trim().is_empty(), |ui| {
-            if labeled_button(ui, Icon::Plus, "Note", Weight::Main).clicked()
+        ui.add(text_field(&mut panel.note.words).hint_text("How you know, or what it does").desired_width(ui.available_width() - 110.0)).explained(&hints::NOTE_WORDS);
+        let why_not = if panel.note.name.trim().is_empty() { "It has no name yet." } else { "" };
+        ui.add_enabled_ui(why_not.is_empty(), |ui| {
+            if labeled_button(ui, Icon::Plus, "Note", Weight::Main).explained(hints::NOTE_DOWN.refused(why_not)).clicked()
             {
                 done = panel.note_down();
             }
@@ -54,10 +57,10 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
     let mut written = Ok(());
     ui.horizontal(|ui| {
         ui.label(theme::muted(ui, format!("{} notes", thousands(open.notes.len()))));
-        ui.menu_button("Write out", |ui| {
+        let menu = ui.menu_button("Write out", |ui| {
             for (format, words, hint) in WAYS_OUT
             {
-                if ui.button(words).on_hover_text(hint).clicked()
+                if ui.button(words).explained(hint).clicked()
                 {
                     ui.close_menu();
                     let ending = if format == "layout" { "toml" } else { format };
@@ -68,18 +71,19 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
                 }
             }
         });
+        menu.response.explained(&hints::WRITE_NOTES_OUT);
     });
     egui::ScrollArea::vertical().id_salt("bytes_notes").auto_shrink([false, false]).show_rows(ui, ICON_BUTTON_SIDE, open.notes.len(), |ui, shown| {
         for note in open.notes.get(shown).unwrap_or_default()
         {
             ui.horizontal(|ui| {
-                if icon_button(ui, Icon::Close, "Forget this note").clicked()
+                if icon_button(ui, Icon::Close, &hints::FORGET_NOTE).clicked()
                 {
                     goes = Some(note.name.clone());
                 }
                 let value = note.value(&open.file.document).unwrap_or_else(|| return "not in the file any more".to_string());
-                let hint = format!("{}, {} bytes at {:X}\n{}", note.kind, note.length, note.at, note.words);
-                if leading_line(ui, mono(format!("{:08X}  {} = {value}", note.at, note.name)), hint.trim_end())
+                let now = format!("{}, {} bytes at {:X}", note.kind, note.length, note.at);
+                if leading_line(ui, mono(format!("{:08X}  {} = {value}", note.at, note.name)), hints::A_NOTE.named(&note.name).about(&note.words).now(now))
                 {
                     goes_to = Some((note.at, note.length));
                 }
@@ -100,7 +104,7 @@ pub(super) fn notes(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
 pub(super) fn texts(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(), AppError>
 {
     panel.follow_texts(ui.ctx())?;
-    search_field(ui, &mut panel.texts.search, ui.available_width(), "Search the texts");
+    search_field(ui, &mut panel.texts.search, ui.available_width(), &hints::SEARCH_TEXTS);
     let Some(found) = &panel.texts.found else
     {
         ui.horizontal(|ui| {
@@ -114,13 +118,13 @@ pub(super) fn texts(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<()
     let mut is_read_again = false;
     ui.horizontal(|ui| {
         ui.label(theme::muted(ui, format!("{} texts", thousands(wanted.len()))));
-        is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain).on_hover_text("After you changed something").clicked();
+        is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain).explained(&hints::READ_AGAIN).clicked();
     });
     let mut goes_to = None;
     egui::ScrollArea::vertical().id_salt("bytes_texts").auto_shrink([false, false]).show_rows(ui, LINE_HEIGHT, wanted.len(), |ui, shown| {
         for text in wanted.get(shown).unwrap_or_default()
         {
-            if leading_line(ui, mono(format!("{:08X}  {}", text.at, text.text)), "")
+            if leading_line(ui, mono(format!("{:08X}  {}", text.at, text.text)), &hints::A_TEXT)
             {
                 let bytes = ValueKind::Text(text.kind).encode(&text.text).map_or(1, |bytes| return bytes.len());
                 goes_to = Some((text.at, u64::try_from(bytes).unwrap_or(1)));

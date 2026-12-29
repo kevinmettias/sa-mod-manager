@@ -57,6 +57,11 @@ A command that writes shows each place with what was there and what is there now
 set to what its bytes need, on the Bytes page as well; `--exact` leaves it, and so does changing it by hand. Of a file above 128 MiB only the changed bytes are kept and written. A save that a
 running game plays from is not written, as with the save editor.
 
+**Notes and other files.** A note is about one place, counted from the beginning of the file. In some formats the
+same value is somewhere else in the next file: a save of GTA San Andreas has parts of different length before it. The
+places that `hex fields` lists follow such parts; for a template or a package, begin at a mark in the file, as `at`
+with an `anchor` does in a save layout.
+
 **Edits that belong to a profile.** `hex patch keep`, and **Keep in the profile** on the Bytes page, leave the
 game's file as it is. The changed bytes go into the profile (the active one, or `--profile <name>`) as
 `replace-bytes` patches: a run puts them in after the mods are copied, and takes them out when it ends. Each

@@ -1262,9 +1262,6 @@ fn the_window_explains_itself_with_one_card()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let card = "crates/sa-mod-manager-desktop/src/views/hint.rs";
-    // Pages whose explanations are still to be written. One that has them comes off this list.
-    let unexplained = ["views/bytes_tab", "views/memory_tab"];
-    let mut waiting = std::collections::BTreeSet::new();
     let others = [" on hover text ", " on hover ui ", " on disabled hover text ", " on disabled hover ui ", " show tooltip "];
     let mut found = Vec::new();
     for (name, file) in program_files(root).iter().filter(|(name, _)| return name.contains("sa-mod-manager-desktop") && name.as_str() != card)
@@ -1274,15 +1271,9 @@ fn the_window_explains_itself_with_one_card()
         {
             if others.iter().any(|other| return words_of_code(words).contains(other))
             {
-                if let Some(page) = unexplained.iter().find(|page| return name.contains(**page))
-                {
-                    waiting.insert(*page);
-                    continue;
-                }
                 found.push(format!("{name}:{line}: {}", words.trim()));
             }
         }
     }
-    assert_eq!(waiting.into_iter().collect::<Vec<_>>(), unexplained, "a page that explains itself now comes off the list");
     assert!(found.is_empty(), "say it with `.explained(&hints::...)` or `.explained_by(...)`:\n{}", found.join("\n"));
 }

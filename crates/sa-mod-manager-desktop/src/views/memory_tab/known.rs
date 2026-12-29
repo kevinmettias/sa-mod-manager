@@ -5,6 +5,8 @@ use eframe::egui::{self, Label, RichText, vec2};
 use super::super::cards::card;
 use super::super::chips::badge;
 use super::super::kinds::kind_picker;
+use super::super::hint::{Explained, Hint};
+use super::super::hints::memory as hints;
 use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::page_parts::{card_group, nothing_here, text_field, titled_card, told};
 use super::super::search_field::search_field;
@@ -36,7 +38,7 @@ pub(super) fn table_cards(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown
         card(ui, |ui| nothing_here(ui, words, told));
         return;
     }
-    search_field(ui, &mut panel.table_search, ui.available_width().min(320.0), "Search the table");
+    search_field(ui, &mut panel.table_search, ui.available_width().min(320.0), &hints::TABLE_SEARCH);
     let sought = panel.table_search.to_lowercase();
     let is_sought = |row: &&ShownEntry| {
         return sought.is_empty() || row.entry.name.to_lowercase().contains(&sought) || row.entry.id.contains(&sought) || row.entry.group.to_lowercase().contains(&sought);
@@ -54,7 +56,7 @@ pub(super) fn table_cards(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown
     let mut goes_to = None;
     for (group, rows) in groups
     {
-        card_group(ui, if group.is_empty() { "Values" } else { group }, |ui| {
+        card_group(ui, hints::GROUP.named(if group.is_empty() { "Values" } else { group }), |ui| {
             card(ui, |ui| {
                 for row in rows
                 {
@@ -85,7 +87,7 @@ fn entry_row(ui: &mut egui::Ui, row: &ShownEntry, can_change: bool, asks: &mut V
             {
                 ui.add_enabled_ui(can_change, |ui| {
                     let (area, _) = ui.allocate_exact_size(vec2(44.0, ROW_HEIGHT), egui::Sense::hover());
-                    if switch(ui, area, ui.id().with(("script", &id)), row.is_on, &entry.name).clicked()
+                    if switch(ui, area, ui.id().with(("script", &id)), row.is_on, &entry.name).explained(hints::SCRIPT.now(if row.is_on { "It is on." } else { "It is off." })).clicked()
                     {
                         asks.push(KeeperAsk::Switch { id: id.clone(), is_on: !row.is_on });
                     }
@@ -97,7 +99,7 @@ fn entry_row(ui: &mut egui::Ui, row: &ShownEntry, can_change: bool, asks: &mut V
                 ui.add_enabled_ui(can_change && is_there, |ui| {
                     let is_held = row.hold.is_some();
                     let icon = if is_held { Icon::Lock } else { Icon::LockOpen };
-                    if icon_toggle(ui, icon, if is_held { "Let the game change it again" } else { "Hold it as it is" }, is_held).clicked()
+                    if icon_toggle(ui, icon, if is_held { &hints::LET_GO } else { &hints::HOLD }, is_held).clicked()
                     {
                         asks.push(if is_held { KeeperAsk::Release(id.clone()) } else { KeeperAsk::Hold { id: id.clone(), hold: Hold::Still } });
                     }
@@ -107,19 +109,16 @@ fn entry_row(ui: &mut egui::Ui, row: &ShownEntry, can_change: bool, asks: &mut V
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 let hint = entry.note.clone().unwrap_or_else(|| return entry.at.clone().unwrap_or_default());
                 let name = ui.add(Label::new(RichText::new(&entry.name).size(theme::BODY_SIZE)).truncate());
-                if !hint.is_empty()
-                {
-                    name.on_hover_text(hint);
-                }
+                name.explained(hints::AN_ENTRY.named(&entry.name).about(hint));
                 match row.hold
                 {
-                    Some(Hold::MayRise) => drop(badge(ui, "may rise", colors(ui).accent)),
-                    Some(Hold::MayFall) => drop(badge(ui, "may fall", colors(ui).accent)),
+                    Some(Hold::MayRise) => drop(badge(ui, "may rise", colors(ui).accent).explained(&hints::MAY_RISE)),
+                    Some(Hold::MayFall) => drop(badge(ui, "may fall", colors(ui).accent).explained(&hints::MAY_FALL)),
                     _ => {}
                 }
                 if let Some(key) = &row.key
                 {
-                    badge(ui, key, colors(ui).muted);
+                    badge(ui, key, colors(ui).muted).explained(hints::ITS_KEY.named(key));
                 }
             });
         });
@@ -134,7 +133,7 @@ fn value_field(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>)
     if !row.entry.choices.is_empty()
     {
         let words = row.reading.choice.clone().unwrap_or_else(|| return now.clone());
-        egui::ComboBox::from_id_salt(id).selected_text(words).width(VALUE_WIDTH).show_ui(ui, |ui| {
+        let picker = egui::ComboBox::from_id_salt(id).selected_text(words).width(VALUE_WIDTH).show_ui(ui, |ui| {
             for choice in &row.entry.choices
             {
                 if ui.selectable_label(choice.value == now, &choice.name).clicked()
@@ -143,10 +142,11 @@ fn value_field(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>)
                 }
             }
         });
+        picker.response.explained(&hints::VALUE);
         return;
     }
     let mut typed = ui.data(|data| return data.get_temp::<String>(id)).unwrap_or_else(|| return now.clone());
-    let field = ui.add(text_field(&mut typed).id(id.with("field")).desired_width(VALUE_WIDTH).horizontal_align(egui::Align::RIGHT));
+    let field = ui.add(text_field(&mut typed).id(id.with("field")).desired_width(VALUE_WIDTH).horizontal_align(egui::Align::RIGHT)).explained(&hints::VALUE);
     if field.has_focus()
     {
         // What is typed is not replaced by what the game has meanwhile.
@@ -165,7 +165,7 @@ fn value_field(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>)
 
 fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes_to: &mut Option<String>)
 {
-    let button = icon_button(ui, Icon::More, "More about this value");
+    let button = icon_button(ui, Icon::More, &hints::ROW_MORE);
     let popup = ui.make_persistent_id(("memory_row", &row.entry.id));
     if button.clicked()
     {
@@ -175,15 +175,15 @@ fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes
         ui.set_min_width(220.0);
         if row.entry.script.is_none()
         {
-            for (hold, words) in [(Hold::MayRise, "Hold it, but let it rise"), (Hold::MayFall, "Hold it, but let it fall")]
+            for (hold, hint) in [(Hold::MayRise, &hints::MAY_RISE), (Hold::MayFall, &hints::MAY_FALL)]
             {
-                if ui.button(words).clicked()
+                if ui.button(hint.name).explained(hint).clicked()
                 {
                     asks.push(KeeperAsk::Hold { id: row.entry.id.clone(), hold });
                 }
             }
             if let Some(at) = &row.entry.at
-                && ui.button("Look at this place").clicked()
+                && ui.button("Look at this place").explained(&hints::LOOK_AT_PLACE).clicked()
             {
                 *goes_to = Some(at.clone());
             }
@@ -194,14 +194,14 @@ fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes
             for key in KEYS
             {
                 let is_own = row.key.as_deref() == Some(key);
-                if ui.selectable_label(is_own, key).clicked()
+                if ui.selectable_label(is_own, key).explained(hints::KEY.named(key)).clicked()
                 {
                     asks.push(KeeperAsk::Key { id: row.entry.id.clone(), key: Some(key.to_string()).filter(|_| return !is_own) });
                 }
             }
         });
         ui.separator();
-        if row.is_own && ui.button("Remove from the table").clicked()
+        if row.is_own && ui.button("Remove from the table").explained(&hints::REMOVE).clicked()
         {
             asks.push(KeeperAsk::Remove(row.entry.id.clone()));
         }
@@ -216,39 +216,39 @@ pub(super) fn draft_card(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
         return;
     };
     let mut is_open = true;
-    titled_card(ui, Icon::Plus, "A new entry", |ui| {
-        let line = |ui: &mut egui::Ui, name: &str, hint: &str, text: &mut String| {
+    titled_card(ui, Icon::Plus, &hints::NEW_ENTRY, |ui| {
+        let line = |ui: &mut egui::Ui, hint: &Hint, sample: &str, text: &mut String| {
             ui.horizontal(|ui| {
-                ui.add_sized([70.0, 24.0], Label::new(theme::muted(ui, name)));
-                ui.add(text_field(text).hint_text(hint).desired_width(f32::INFINITY));
+                ui.add_sized([70.0, 24.0], Label::new(theme::muted(ui, hint.name)));
+                ui.add(text_field(text).hint_text(sample).desired_width(f32::INFINITY)).explained(hint);
             });
         };
-        line(ui, "Name", "Money", &mut draft.name);
-        line(ui, "Group", "Player", &mut draft.group);
+        line(ui, &hints::ENTRY_NAME, "Money", &mut draft.name);
+        line(ui, &hints::ENTRY_GROUP, "Player", &mut draft.group);
         let mut is_script = draft.script.is_some();
-        ui.checkbox(&mut is_script, "It is a script");
+        ui.checkbox(&mut is_script, "It is a script").explained(&hints::IS_SCRIPT);
         if is_script
         {
             told(ui, "Lines under [ENABLE] run when it is switched on, those under [DISABLE] when it is switched off");
             let script = draft.script.get_or_insert_with(|| return "[ENABLE]\n\n[DISABLE]\n".to_string());
-            ui.add(egui::TextEdit::multiline(script).code_editor().desired_rows(8).desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::multiline(script).code_editor().desired_rows(8).desired_width(f32::INFINITY)).explained(&hints::SCRIPT_TEXT);
         }
         else
         {
             draft.script = None;
-            line(ui, "Place", "game.exe+7CE50, or [[game.exe+1234]+10]+8", &mut draft.at);
-            kind_picker(ui, "memory_draft_kind", &mut draft.kind);
+            line(ui, &hints::ENTRY_PLACE, "game.exe+7CE50, or [[game.exe+1234]+10]+8", &mut draft.at);
+            kind_picker(ui, "memory_draft_kind", &mut draft.kind, &hints::ENTRY_KIND);
         }
         ui.horizontal(|ui| {
             let is_whole = !draft.name.trim().is_empty() && (draft.script.is_some() || !draft.at.trim().is_empty());
             ui.add_enabled_ui(is_whole, |ui| {
-                if labeled_button(ui, Icon::Check, "Add", Weight::Main).clicked()
+                if labeled_button(ui, Icon::Check, "Add", Weight::Main).explained(hints::ADD_IT.refused(if is_whole { "" } else { "The name, or the place, is still missing." })).clicked()
                 {
                     panel.ask(KeeperAsk::Put(entry_of(&draft)));
                     is_open = false;
                 }
             });
-            if labeled_button(ui, Icon::Close, "Cancel", Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Close, "Cancel", Weight::Plain).explained(&hints::CANCEL).clicked()
             {
                 is_open = false;
             }

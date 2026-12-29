@@ -2,6 +2,8 @@
 //! what the game does with a place.
 
 use eframe::egui;
+use super::hint::Explained;
+use super::hints::{memory as hints, window};
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_columns::{PageColumn, columns_from};
 use super::page_parts::{notice, page_head};
@@ -41,25 +43,25 @@ impl ManagerWindow
             Connection::Refused(_) | Connection::Unknown => "The values of the running game".to_string(),
         };
         let mut done = Ok(None);
-        page_head(ui, "Memory", &told, |ui| {
-            if labeled_button(ui, Icon::Plus, "Add…", Weight::Plain).on_hover_text("Add a value or a script to the table by hand").clicked()
+        page_head(ui, &window::PAGE_MEMORY, &told, |ui| {
+            if labeled_button(ui, Icon::Plus, "Add…", Weight::Plain).explained(&hints::ADD).clicked()
             {
                 self.memory.draft = Some(EntryDraft { kind: "i32".to_string(), ..EntryDraft::default() });
             }
-            ui.menu_button("More", |ui| {
-                if ui.button("Take a table in…").on_hover_text("The entries of a .CT table that this program understands").clicked()
+            let more = ui.menu_button("More", |ui| {
+                if ui.button("Take a table in…").explained(&hints::TAKE_IN).clicked()
                 {
                     done = self.take_table_in();
                     ui.close_menu();
                 }
-                if ui.button("Write the table out…").on_hover_text("As a .CT table, for other programs").clicked()
+                if ui.button("Write the table out…").explained(&hints::WRITE_OUT).clicked()
                 {
                     done = self.write_table_out();
                     ui.close_menu();
                 }
                 for found in found_tools().unwrap_or_default().into_iter().filter(|found| return found.program.is_some() && !found.tool.table.is_empty())
                 {
-                    if ui.button(format!("Open in {}", found.tool.name)).clicked()
+                    if ui.button(format!("Open in {}", found.tool.name)).explained(&hints::OPEN_TABLE_IN).clicked()
                     {
                         let request = ToolRequest { tool: Some(&found.tool.id), table: Some(&root), ..ToolRequest::default() };
                         done = open_in_tool(&request).map(|started| return Some(started.left_to_do.unwrap_or_else(|| return format!("opened in {}", started.name))));
@@ -67,6 +69,7 @@ impl ManagerWindow
                     }
                 }
             });
+            more.response.explained(&hints::MORE_TABLES);
         });
         match done
         {

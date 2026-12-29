@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use super::super::chips::choice;
+use super::super::hint::Explained;
+use super::super::hints::memory as hints;
 use super::super::icons::Icon;
 use super::super::page_parts::{titled_card, told};
 use super::super::super::window::{KeeperAsk, MemoryPanelState};
@@ -10,14 +12,14 @@ const SPEEDS: [(f64, &str); 7] = [(0.25, "¼×"), (0.5, "½×"), (1.0, "1×"), (
 
 pub(super) fn card(ui: &mut egui::Ui, panel: &MemoryPanelState, speed: f64)
 {
-    titled_card(ui, Icon::Clock, "Speed", |ui| {
+    titled_card(ui, Icon::Clock, &hints::SPEED, |ui| {
         ui.horizontal_wrapped(|ui| {
             // Close enough to be the one that was chosen: the game keeps it in small steps.
             let now = SPEEDS.iter().position(|(factor, _)| return (speed - factor).abs() < 0.001);
             let mut chosen = now;
             for (index, (_, words)) in SPEEDS.iter().enumerate()
             {
-                choice(ui, &mut chosen, Some(index), words, None);
+                choice(ui, &mut chosen, Some(index), words, None).explained(hints::SPEED_STEP.named(*words));
             }
             if chosen != now && let Some((factor, _)) = chosen.and_then(|index| return SPEEDS.get(index))
             {

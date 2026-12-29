@@ -3,6 +3,8 @@
 
 use eframe::egui::{self, Label, RichText, Sense};
 use super::super::chips::choice;
+use super::super::hint::Explained;
+use super::super::hints::memory as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{text_field, thousands, titled_card, told};
 use super::super::super::window::{EntryDraft, MemoryPanelState, PlaceAnswer, PlaceSide};
@@ -13,16 +15,16 @@ const LINE_HEIGHT: f32 = 22.0;
 
 pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: bool, can_change: bool)
 {
-    titled_card(ui, Icon::Locate, "One place", |ui| {
-        ui.add(text_field(&mut panel.place).hint_text("game.exe+7CE50, or an address").desired_width(f32::INFINITY));
+    titled_card(ui, Icon::Locate, &hints::ONE_PLACE, |ui| {
+        ui.add(text_field(&mut panel.place).hint_text("game.exe+7CE50, or an address").desired_width(f32::INFINITY)).explained(&hints::PLACE);
         let before = panel.place_side;
         ui.horizontal_wrapped(|ui| {
-            for (side, words) in [
-                (PlaceSide::Writers, "What writes it"), (PlaceSide::Readers, "What uses it"), (PlaceSide::Around, "What is around it"),
-                (PlaceSide::Code, "Code"), (PlaceSide::Ways, "Ways to it"),
+            for (side, hint) in [
+                (PlaceSide::Writers, &hints::WHAT_WRITES), (PlaceSide::Readers, &hints::WHAT_USES), (PlaceSide::Around, &hints::AROUND),
+                (PlaceSide::Code, &hints::CODE_THERE), (PlaceSide::Ways, &hints::WAYS),
             ]
             {
-                choice(ui, &mut panel.place_side, side, words, None);
+                choice(ui, &mut panel.place_side, side, hint.name, None).explained(hint);
             }
         });
         if panel.place_side != before
@@ -43,20 +45,27 @@ pub(super) fn card(ui: &mut egui::Ui, panel: &mut MemoryPanelState, is_open: boo
                 ui.spinner();
                 ui.label(theme::muted(ui, if is_watch { "Watching the game" } else { "Looking" }));
             });
-            if labeled_button(ui, Icon::Close, "Stop", Weight::Plain).clicked()
+            if labeled_button(ui, Icon::Close, "Stop", Weight::Plain).explained(hints::STOP_LOOKING.named("Stop")).clicked()
             {
                 job.stop();
             }
             return;
         }
-        let is_possible = if is_watch { can_change } else { is_open } && !panel.place.trim().is_empty();
-        ui.add_enabled_ui(is_possible, |ui| {
+        let why_not = match (is_open, is_watch && !can_change, panel.place.trim().is_empty())
+        {
+            (false, _, _) => "The game does not run.",
+            (true, true, _) => "The game may only be looked at now, and a watch does more than that.",
+            (true, false, true) => "There is no place to ask about yet.",
+            (true, false, false) => "",
+        };
+        let hint = if is_watch { &hints::WATCH } else { &hints::LOOK };
+        ui.add_enabled_ui(why_not.is_empty(), |ui| {
             ui.horizontal(|ui| {
-                if labeled_button(ui, Icon::Eye, if is_watch { "Watch" } else { "Look" }, Weight::Plain).clicked()
+                if labeled_button(ui, Icon::Eye, hint.name, Weight::Plain).explained(hint.refused(why_not)).clicked()
                 {
                     panel.ask_about_place(ui.ctx(), false);
                 }
-                if panel.place_side == PlaceSide::Ways && labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).clicked()
+                if panel.place_side == PlaceSide::Ways && labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).explained(hints::LOOK_AGAIN.refused(why_not)).clicked()
                 {
                     panel.ask_about_place(ui.ctx(), true);
                 }
@@ -86,7 +95,7 @@ fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
                 {
                     let registers: Vec<String> = hit.registers.iter().map(|(name, value)| return format!("{name} = {value:X}")).collect();
                     let line = mono(format!("{:>6}×  {}  {}", hit.count, hit.place, hit.text));
-                    if ui.add(Label::new(line).truncate().sense(Sense::click())).on_hover_text(registers.join("\n")).clicked()
+                    if ui.add(Label::new(line).truncate().sense(Sense::click())).explained(hints::A_USE.now(registers.join("\n"))).clicked()
                     {
                         goes_to = Some(hit.place.clone());
                     }
@@ -99,7 +108,7 @@ fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
                 {
                     let text = mono(line.text.clone());
                     let text = if line.leads_to.is_some() { text.color(colors(ui).accent) } else { text };
-                    let shown = ui.add(Label::new(text).truncate().sense(Sense::click())).on_hover_text(&line.hint);
+                    let shown = ui.add(Label::new(text).truncate().sense(Sense::click())).explained(hints::A_LINE.now(&line.hint));
                     if let Some(to) = line.leads_to.filter(|_| return shown.clicked())
                     {
                         goes_to = Some(format!("{to:X}"));
@@ -112,7 +121,7 @@ fn answer(ui: &mut egui::Ui, panel: &mut MemoryPanelState)
             area.show_rows(ui, LINE_HEIGHT, ways.len(), |ui, rows| {
                 for way in ways.get(rows).unwrap_or_default()
                 {
-                    if ui.add(Label::new(mono(way.clone())).truncate().sense(Sense::click())).on_hover_text("Add it to the table").clicked()
+                    if ui.add(Label::new(mono(way.clone())).truncate().sense(Sense::click())).explained(&hints::A_WAY).clicked()
                     {
                         draft = Some(EntryDraft { at: way.clone(), kind: panel.search_kind.clone(), ..EntryDraft::default() });
                     }

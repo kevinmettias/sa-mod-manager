@@ -1,0 +1,299 @@
+//! What the things on the Memory page are, and when somebody wants them.
+
+hints! {
+    ADD = "Add…" {
+        what: "Opens a card in which you write a new entry for the table by hand: a value at a place you know, or a script.",
+        why: "What a guide tells you is in your table after a minute.",
+        when: "When you know the place of a value already and do not need to search for it.",
+    }
+    MORE_TABLES = "Tables of other programs" {
+        what: "Takes entries in from a table file, writes yours out as one, or hands your table to a memory tool on this computer.",
+        why: "Tables that others made for this game can be used here, and yours by them.",
+        when: "When you found a table for exactly this version of the game.",
+    }
+    TAKE_IN = "Take a table in…" {
+        what: "Reads a .CT file and adds the entries that are understood to your table. What is left out is told. Scripts are only added, and nothing is switched on.",
+        why: "You need not find values again that somebody else found long ago.",
+        when: "After you downloaded a table. Look at its scripts before you switch one on.",
+    }
+    WRITE_OUT = "Write the table out…" {
+        what: "Writes all entries of the table to a .CT file. Your own table stays as it is.",
+        why: "Others can use what you found, and you have a copy.",
+        when: "When you want to share your table or go on in another memory tool.",
+    }
+    TABLE_SEARCH = "Search the table" {
+        what: "Shows only the entries whose name, id or group has these letters in it.",
+        why: "A long table is down to one line after a few letters.",
+        when: "When there are more values than fit on the page.",
+    }
+    VALUE = "The value now" {
+        what: "What the running game has at this place, read four times a second. Type another value and press Enter to put it into the game.",
+        why: "You see a value change while you play, and change it without leaving the game.",
+        when: "When you want more money, or to see what a value does. Save the game before you try something new.",
+    }
+    HOLD = "Hold it as it is" {
+        what: "Writes the value back again and again, so that the game cannot change it. Click it again to let it go. It ends with the game or this window.",
+        why: "Health that is held does not run out.",
+        when: "When a value should stay as it is for a while, such as in a hard fight.",
+    }
+    SCRIPT = "Switch the script" {
+        what: "Changes a piece of the running program as the script says, and puts it back when you switch it off. The files of the game are not changed.",
+        why: "It changes what the game does, and not only one number.",
+        when: "When holding a value is not enough. When the game acts oddly afterwards, switch it off or start the game anew.",
+    }
+    ROW_MORE = "More about this value" {
+        what: "Holding a value so that it can still rise or fall, a key for it, looking at its place, and removing it.",
+        why: "The row itself keeps to what is needed often.",
+        when: "When you want to reach an entry while playing, or to find out more about it.",
+    }
+    MAY_RISE = "Hold it, but let it rise" {
+        what: "Puts the value back only when the game made it smaller.",
+        why: "You keep what you win and lose nothing.",
+        when: "For money or ammunition that should only become more.",
+    }
+    MAY_FALL = "Hold it, but let it fall" {
+        what: "Puts the value back only when the game made it larger.",
+        why: "It never gets worse, and can still get better.",
+        when: "For a wanted level or a timer that should not rise.",
+    }
+    LOOK_AT_PLACE = "Look at this place" {
+        what: "Puts the place of this entry into the card One place, where you can ask what uses it and what is around it.",
+        why: "Values that belong together are often stored side by side.",
+        when: "When you know one value and look for others of the same kind.",
+    }
+    KEY = "A key in the game" {
+        what: "Pressing this key while the game is in front switches the entry. A high sound says on, a low one off. Click the key that is chosen to take it away.",
+        why: "You need not leave the game to switch something.",
+        when: "For the things you switch in the middle of playing. Choose a key that the game does not use.",
+    }
+    REMOVE = "Remove from the table" {
+        what: "Takes this entry out of your table, together with its key. The game keeps the value it has now. There is no way back.",
+        why: "The table keeps to what you use.",
+        when: "When an entry does not work with your version of the game any more.",
+    }
+    SPEED = "Speed" {
+        what: "How fast time passes for the running game, where 1 is as usual. It asks the clock through the manager from the first change on, until it ends.",
+        why: "Long ways take less time, and hard moments give you more of it.",
+        when: "Slow for a jump you keep missing, fast for a long drive or a wait.",
+    }
+    FIND_VALUE = "Find a value" {
+        what: "Looks for a value in everything the running game holds in memory, and narrows the places down with each search until few are left.",
+        why: "Every number you see in the game can be found, also when nobody wrote down where it is.",
+        when: "When the value you want to see or change is not in the table.",
+    }
+    KIND = "What kind of value" {
+        what: "How the value is stored: as a whole number, a real number, a text or bytes. It is chosen before the first search and stays for the ones after it.",
+        why: "A search for the wrong kind finds nothing that helps.",
+        when: "Begin with a whole number for what the game shows as a number, and with a real one for bars, speeds and places.",
+    }
+    SOUGHT = "What it is now" {
+        what: "The value as the game shows it now. More than, less than and from one to another work too: >5, <100, 10..20.",
+        why: "The closer you know it, the fewer places are left.",
+        when: "Before each search, after the value changed in the game.",
+    }
+    FIND = "Find" {
+        what: "The first search looks everywhere, each one after it only at the places that are left.",
+        why: "Three or four searches with different values are mostly enough.",
+        when: "Each time the value has changed in the game.",
+    }
+    UNKNOWN = "I do not know it" {
+        what: "Remembers everything the game has now. After it you search for what rose, fell, changed or stayed the same.",
+        why: "Values that are only shown as a bar can be found too.",
+        when: "For health, fuel or anything the game does not show as a number.",
+    }
+    ALSO_FIXED = "Also what the game cannot change" {
+        what: "Looks at the code and the fixed data of the program too. There is more to go through, and more is found that does not matter.",
+        why: "Texts and constants of the game are in those parts.",
+        when: "When you look for something that never changes, such as a price or a name.",
+    }
+    ONE_PLACE = "One place" {
+        what: "Everything the manager can tell about one place in the memory of the game: what writes it, what reads it, what is around it, its code and the ways to it.",
+        why: "It leads from a number to the part of the game that decides about it.",
+        when: "When you found a value and want more than to change it once.",
+    }
+    PLACE = "The place" {
+        what: "An address in hex, a place counted from the start of the program, or the name of an entry of the table.",
+        why: "You can paste what a guide or another tool says.",
+        when: "When a guide names an address, or after Look at this place in the menu of a row filled it in.",
+    }
+    WHAT_WRITES = "What writes it" {
+        what: "Watches the running game for up to a minute and lists each instruction that changes this place, with how often it did.",
+        why: "Change that instruction, and the game stops taking your health or your money.",
+        when: "When you want a script instead of holding a value. Press Watch, go back to the game and let the value change.",
+    }
+    WHAT_USES = "What uses it" {
+        what: "The same for every instruction that reads the place or changes it. It lists more, since games look at a value far more often than they change it.",
+        why: "You find where a value is shown or checked.",
+        when: "When nothing that writes the place explains what happens.",
+    }
+    AROUND = "What is around it" {
+        what: "The bytes from this place on, each read as what it most likely is: a number, a real number, a text or the address of something else.",
+        why: "Health, armour and position of one person mostly stand close together.",
+        when: "When you know one value of a thing and want the others.",
+    }
+    CODE_THERE = "Code" {
+        what: "The instructions at this place and just before it, as the processor reads them.",
+        why: "You see what an instruction does before you change it.",
+        when: "After What writes it gave you the address of an instruction.",
+    }
+    WAYS = "Ways to it" {
+        what: "Chains of addresses that begin at a fixed place of the program and end here. Looked for again after a new start, only those stay that still lead to the value.",
+        why: "Most values are somewhere else after each start, and a way finds them again.",
+        when: "When an entry shows nonsense after you started the game anew.",
+    }
+    OPEN_TABLE_IN = "Open the table in a memory tool" {
+        what: "Writes your table to a file of its own and opens it in that program. What you change there does not come back by itself.",
+        why: "You can go on there with values you found here.",
+        when: "When you need something that only the other program does.",
+    }
+    GROUP = "A group of values" {
+        what: "Entries that belong together. The group is a word you give an entry when you add it, or comes with the package of the game.",
+        why: "What you need in one situation stands together.",
+        when: "When the table gets long, and you want to keep it in order.",
+    }
+    AN_ENTRY = "An entry of the table" {
+        what: "The name of a value or a script. Its row shows what the game has now and what you can do with it.",
+        why: "A name is easier to remember than an address.",
+        when: "When you want to know what an entry is about, before you change it.",
+    }
+    LET_GO = "Let the game change it again" {
+        what: "Stops writing the value back. It stays as it is until the game changes it.",
+        why: "The game is back to normal without a new start.",
+        when: "When the hard part is over, or the game acts oddly while a value is held.",
+    }
+    ITS_KEY = "The key of this entry" {
+        what: "Switches this entry while the game is in front and this window is open, on any page.",
+        why: "The badge reminds you which key does what.",
+        when: "Before you go into the game, to have the keys in mind.",
+    }
+    SPEED_STEP = "A speed" {
+        what: "Lets time in the game pass at this speed from now on. The game goes on running while it changes.",
+        why: "One click is enough, and 1 brings back the usual speed.",
+        when: "Step by step: not every game stays steady at ten times its speed.",
+    }
+    STOP_SEARCH = "Stop" {
+        what: "Ends this search. What the last finished search found stays.",
+        why: "You need not wait for a search that you typed wrong.",
+        when: "When it takes too long, or you want to search for something else.",
+    }
+    IS_NOW = "Is this now" {
+        what: "Keeps only the places that have the value you typed.",
+        why: "It is the quickest way down to few places when the game shows the number.",
+        when: "After the value changed in the game and you typed the new one.",
+    }
+    ROSE = "Rose" {
+        what: "Keeps only the places whose value is larger than at the search before.",
+        why: "It works for bars and for everything without a number.",
+        when: "After you healed, earned something or drove faster.",
+    }
+    FELL = "Fell" {
+        what: "Keeps only the places whose value is smaller than at the search before.",
+        why: "Losing a little health on purpose narrows the places down quickly.",
+        when: "After you were hurt, paid for something or used something up.",
+    }
+    CHANGED = "Changed" {
+        what: "Keeps only the places with another value than at the search before, whichever way it went.",
+        why: "It helps where you do not know which way a value counts.",
+        when: "After you did something, such as changing a weapon, that must change the value.",
+    }
+    IS_THE_SAME = "Is the same" {
+        what: "Keeps only the places whose value did not change since the search before.",
+        why: "It sorts out clocks, positions and everything else that never stands still.",
+        when: "After you waited or walked around without touching the value you look for.",
+    }
+    BEGIN_ANEW = "Begin anew" {
+        what: "Forgets the places that are left and goes back to a first search. The table is not touched.",
+        why: "A search that lost the right place cannot find it again.",
+        when: "When no place is left, or you want to look for another value.",
+    }
+    ADD_FOUND = "Add it to the table" {
+        what: "Opens the card for a new entry with this place and kind filled in. You only give it a name.",
+        why: "The place is kept for the next time you play.",
+        when: "When changing or holding the value did what you expected.",
+    }
+    A_PLACE = "A place that is left" {
+        what: "A place that fits all searches so far, with the value there now. Click it to look at it in the card One place.",
+        why: "Of several places, the one that follows the game is the right one.",
+        when: "When few places are left and you want to tell them apart.",
+    }
+    WATCH = "Watch" {
+        what: "Has the game stop for a moment at each use of this place, for up to a minute, and lists what used it. The game can be a little slower meanwhile.",
+        why: "It shows the exact instruction that takes your health or pays your money.",
+        when: "Press it, go back to the game, and do what changes the value.",
+    }
+    LOOK = "Look" {
+        what: "Reads the place once and shows what was asked for. Nothing in the game is changed.",
+        why: "It is safe to press at any time while the game runs.",
+        when: "After you typed a place and chose what you want to know about it.",
+    }
+    LOOK_AGAIN = "Look again" {
+        what: "Tries the ways that were found before and keeps those that still lead to the place you typed now.",
+        why: "Chance ways are gone after one or two new starts of the game, and the real one stays.",
+        when: "After you started the game anew and found the value again by searching.",
+    }
+    STOP_LOOKING = "Stop looking" {
+        what: "Ends the watch or the look now, and shows what was found up to here.",
+        why: "You do not have to wait for the full minute.",
+        when: "As soon as the value has changed in the game.",
+    }
+    A_USE = "An instruction that uses it" {
+        what: "How often it ran, where it is and what it does. Below are the registers at that moment. Click it to look at the place of the instruction.",
+        why: "The one that runs just when the value changes is the one you look for.",
+        when: "After a watch. Choose Code next to see what stands around it.",
+    }
+    A_LINE = "What stands there" {
+        what: "A value or an instruction with its place. A coloured line leads to another place, and a click takes you there.",
+        why: "You can walk from one structure of the game to the next.",
+        when: "When you look for something that belongs to a value you know.",
+    }
+    A_WAY = "A way to the place" {
+        what: "Begins at a fixed place of the program and follows the addresses in the brackets. Click it to add it to the table.",
+        why: "An entry with a way still works after the game was started anew.",
+        when: "When the way is still there after you looked again. Short ways last the longest.",
+    }
+    NEW_ENTRY = "A new entry" {
+        what: "A value or a script for your own table of this game. It is kept with the game and not in it.",
+        why: "Your table is there again the next time you play.",
+        when: "When you want to keep what you found, or type in what a guide says.",
+    }
+    ENTRY_NAME = "Name" {
+        what: "What the entry is called in the table. Commands name it by a short form of this.",
+        why: "You will know in a month what it was.",
+        when: "Always. An entry without a name cannot be added.",
+    }
+    ENTRY_GROUP = "Group" {
+        what: "The heading it stands under in the table. It may stay empty, and a new word makes a new group.",
+        why: "It keeps a long table readable.",
+        when: "When you have more than a handful of entries.",
+    }
+    ENTRY_PLACE = "Place" {
+        what: "Where the value is: an address in hex, a place counted from the start of the program, or a way with addresses in brackets.",
+        why: "A place counted from the program, or a way, still holds after a new start.",
+        when: "Take it from a search, from Ways to it, or from a guide for this version of the game.",
+    }
+    ENTRY_KIND = "How it is stored" {
+        what: "Whether the value is a whole number, a real one, a text or bytes, and how many bytes it takes.",
+        why: "With the wrong kind the value shown makes no sense.",
+        when: "When the value in the table is not what the game shows, try another kind.",
+    }
+    IS_SCRIPT = "It is a script" {
+        what: "Makes the entry a piece of code that is switched on and off, in place of a value.",
+        why: "Scripts can take away a check or a cost, which no value can.",
+        when: "When you have a script for exactly this version of the game.",
+    }
+    SCRIPT_TEXT = "The script" {
+        what: "Lines in the language that memory tools share for this. What it changes is checked before anything is written, and put back when it is switched off.",
+        why: "Scripts from tables of other people can be pasted here as they are, when they need nothing but such lines.",
+        when: "When you write one yourself or found one in a guide.",
+    }
+    ADD_IT = "Add" {
+        what: "Puts the entry into your table. Nothing in the game changes yet.",
+        why: "It is kept from now on, also after the game ends.",
+        when: "When it has a name and a place, or a script.",
+    }
+    CANCEL = "Cancel" {
+        what: "Closes the card and forgets what you typed in it.",
+        why: "The table stays as it was.",
+        when: "When you opened the card by mistake.",
+    }
+}

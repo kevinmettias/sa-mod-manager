@@ -3,6 +3,8 @@
 
 use eframe::egui::{self, Align2, CornerRadius, FontId, Rect, Sense, Shape, Stroke, pos2, vec2};
 use super::super::super::window::{BytesPanelState, SurveyedFile};
+use super::super::hint::Explained;
+use super::super::hints::bytes as hints;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{thousands, told};
 use super::beside::mono;
@@ -32,14 +34,14 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     let mut goes_to = None;
     let mut is_read_again = false;
     egui::ScrollArea::vertical().id_salt("bytes_overview").auto_shrink([false, false]).show(ui, |ui| {
-        ui.label(theme::strong(ui, "How full it is", theme::BODY_SIZE));
+        ui.label(theme::strong(ui, hints::HOW_FULL.name, theme::BODY_SIZE)).explained(&hints::HOW_FULL);
         told(ui, &format!("{:.1} of 8 bits in each byte. {}", survey.counts.entropy(), in_words(survey)));
         goes_to = fullness(ui, survey);
         ui.add_space(12.0);
-        ui.label(theme::strong(ui, "The bytes it has most of", theme::BODY_SIZE));
+        ui.label(theme::strong(ui, hints::MOST_BYTES.name, theme::BODY_SIZE)).explained(&hints::MOST_BYTES);
         most_common(ui, survey);
         ui.add_space(12.0);
-        is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain).on_hover_text("After you changed something").clicked();
+        is_read_again = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain).explained(&hints::READ_AGAIN).clicked();
     });
     if is_read_again
     {
@@ -104,7 +106,8 @@ fn fullness(ui: &mut egui::Ui, survey: &SurveyedFile) -> Option<u64>
     }
     let place = block.at;
     let is_clicked = response.clicked();
-    response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text_at_pointer(told_of(block, end_of(survey, index)));
+    let told = told_of(block, end_of(survey, index));
+    response.on_hover_cursor(egui::CursorIcon::PointingHand).explained_by(|ui| drop(ui.label(&told)));
     return is_clicked.then_some(place);
 }
 
@@ -143,7 +146,7 @@ fn most_common(ui: &mut egui::Ui, survey: &SurveyedFile)
             let width = (area.width() * share_of(count, most) as f32).max(2.0);
             let bar = Rect::from_min_size(pos2(area.left(), area.center().y - BAR_HEIGHT / 2.0), vec2(width, BAR_HEIGHT));
             ui.painter().rect_filled(bar, CornerRadius { nw: 0, sw: 0, ne: 4, se: 4 }, colors.accent);
-            response.on_hover_text(format!("{} times", thousands(usize::try_from(count).unwrap_or(usize::MAX))));
+            response.explained(hints::A_COMMON_BYTE.now(format!("It is there {} times.", thousands(usize::try_from(count).unwrap_or(usize::MAX)))));
             ui.label(theme::muted(ui, format!("{:.1} %", 100.0 * share_of(count, survey.counts.total))));
         });
     }

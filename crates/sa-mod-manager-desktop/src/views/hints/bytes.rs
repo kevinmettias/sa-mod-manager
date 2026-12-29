@@ -1,0 +1,318 @@
+//! What the things on the Bytes page are, and when somebody wants them.
+
+hints! {
+    OPEN = "Open…" {
+        what: "Opens any file and shows it byte by byte. Nothing in the file changes until you press Write.",
+        why: "You see what is really in a file, whatever program it belongs to.",
+        when: "When a save, a mod or a game file does something you cannot explain from the outside.",
+    }
+    CLOSE = "Close" {
+        what: "Closes the open file. When there are changes that are not written, you are asked what to do with them.",
+        why: "It lets the file go and frees the memory it took here.",
+        when: "When you are done with this file and do not want to open another one.",
+    }
+    MORE = "More" {
+        what: "The things that are needed less often: a copy under another name, a comparison, going back, and other hex editors that are on this computer.",
+        why: "They stay out of the way and are still two clicks away.",
+        when: "When you want to keep the file as it is, or go on in another program.",
+    }
+    WRITE_COPY = "Write to a new file…" {
+        what: "Saves the bytes with your changes under a new name. The file you opened stays as it is on the disk.",
+        why: "You can try a change without any risk for the first file.",
+        when: "Before a change you are not sure about, or to give the changed file to somebody.",
+    }
+    COMPARE = "Compare with another file…" {
+        what: "Opens a second file beside this one and marks every byte that differs. The places are listed under Differences.",
+        why: "Two saves from just before and just after one deed show where the game keeps it.",
+        when: "When you look for the place of a value, or want to know what a mod changed in a file.",
+    }
+    TAKE_BACK = "Take the last written edit back" {
+        what: "Puts the file on the disk back to what it was before it was last written from here, and opens it again.",
+        why: "A change that broke something is undone even after it was written.",
+        when: "When the game does not take the changed file, or does something you did not want.",
+    }
+    WRITE = "Write" {
+        what: "Writes your changes into the file. The file from before is kept, and a save gets the checksum that its new bytes need.",
+        why: "The change counts for good, for every profile.",
+        when: "When the bytes are as you want them and the game does not have the file open.",
+    }
+    KEEP_IN_PROFILE = "Keep in the profile" {
+        what: "Leaves the file on the disk alone and keeps your changes in the active profile. They are put in when you play with that profile, and taken out again afterwards.",
+        why: "The file of the game stays whole, and another profile knows nothing of the change.",
+        when: "When you change a program or a data file of the game and want to be able to play without that too.",
+    }
+    UNDO = "Undo" {
+        what: "Takes back the last change you typed here. It goes back step by step, as far as to the file as it was opened.",
+        why: "You can try things without counting what you did.",
+        when: "When a value turned out wrong, or you typed at the wrong place.",
+        keys: "Ctrl+Z",
+    }
+    REDO = "Redo" {
+        what: "Does again what Undo took back last.",
+        why: "You can look at the bytes with and without a change.",
+        when: "When you went back one step too far.",
+        keys: "Ctrl+Y",
+    }
+    PUT_IN_BETWEEN = "Put in between" {
+        what: "While this is on, typing puts new bytes in between and Delete takes bytes out, so the file gets longer or shorter. While it is off, typing writes over what is there.",
+        why: "Texts and lists can grow, where the format allows it.",
+        when: "Rarely: most game files count on every byte being at its place, so leave it off for saves and programs.",
+        keys: "Insert",
+    }
+    GO_TO = "Go to a place" {
+        what: "Jumps to the byte with this number, written in hex. A plus or minus sign before it counts from where you are, and 0n before it makes it a decimal number.",
+        why: "Guides and other programs name places by their number, and this is how you get there.",
+        when: "When somebody tells you that a value is at a certain place in the file.",
+    }
+    SEARCH_KIND = "What to search for" {
+        what: "How the search reads what you type: as bytes, as text, as a number of a certain size, or as an expression.",
+        why: "The same words or digits look different in a file for each kind.",
+        when: "Before you search. Most amounts in games are whole numbers of 4 bytes, and speeds or health are real numbers.",
+    }
+    SEARCH = "Find in the file" {
+        what: "What to look for. Bytes are written in hex with ?? for any byte, and for numbers two dots between them mean from one to the other.",
+        why: "A value you can see in the game leads you to its place in the file.",
+        when: "When you know a value, a name or a row of bytes and want to know where it is.",
+        keys: "Ctrl+F",
+    }
+    FIND = "Find" {
+        what: "Looks through the whole file and lists every place under Found. They are marked in the bytes too.",
+        why: "You see at once whether something is there once or a hundred times.",
+        when: "After you typed what to look for. F3 then goes from one place to the next.",
+    }
+    THE_BYTES = "The bytes of the file" {
+        what: "Each line has the place, sixteen bytes in hex, and the same bytes as letters. Click one and type to change it, drag to mark several. A line under bytes shows that their meaning is known.",
+        why: "It is the file as it is, with nothing left out and nothing explained away.",
+        when: "Whenever the lists at the right bring you to a place and you want to see what is around it.",
+    }
+    VALUES = "Values" {
+        what: "What the bytes at the cursor would be as numbers of every size, as a time or a colour. Type over one of them to change the bytes.",
+        why: "You do not have to work out by hand what a few bytes mean.",
+        when: "When you stand on a byte and wonder what it could be, or want to change a number.",
+    }
+    NAMED_PLACES = "Named places" {
+        what: "The values of this save that the manager knows by name, with where each is and what it is now.",
+        why: "You go to the money or the health without knowing its number.",
+        when: "When you want to see how a known value is stored, or look for something next to it.",
+    }
+    FOUND = "Found" {
+        what: "Every place that the last search found. Click one to go there.",
+        why: "You can look at one after the other and see which is the right one.",
+        when: "After a search with more than one place.",
+    }
+    CODE = "Code" {
+        what: "The bytes from the cursor on, read as instructions for the processor, with the address each has when the program runs.",
+        why: "You see what a program does at a place, and find the bytes that decide something.",
+        when: "In a program or library, when a guide or a crash names an address.",
+    }
+    DIFFERENCES = "Differences" {
+        what: "The places at which the other file has other bytes. Click one to go there.",
+        why: "Of a large file only the few places are left that matter.",
+        when: "After you compared this file with another one.",
+    }
+    TEMPLATE = "Template" {
+        what: "Reads the whole file with a description of its format, and shows every field it finds as a tree. Descriptions of other hex editors work here as they are.",
+        why: "A file that looks like noise becomes a list of names and values.",
+        when: "When there is a template for this kind of file, or you wrote one yourself.",
+    }
+    NOTES = "Notes" {
+        what: "Names that you give to places of this file. They are kept by the manager, not in the file, and are there again whenever you open it.",
+        why: "What you found out once is not lost, and can be written out for other files like this one.",
+        when: "As soon as you know what a place is, so that you do not have to find it a second time.",
+    }
+    TEXTS = "Texts" {
+        what: "Every run of at least five readable letters in the file, with its place. Search them, and click one to go there.",
+        why: "Names of files, error messages and hidden options show what a file has to do with.",
+        when: "As a first look at a file you know nothing about.",
+    }
+    OVERVIEW = "Overview" {
+        what: "How much each part of the file says, as a graph, and which bytes it has most of.",
+        why: "Packed or encrypted parts, tables and empty room are told apart at one glance.",
+        when: "Before you search in a file: in a packed part nothing can be found or changed directly.",
+    }
+    CHECKSUMS = "Checksums" {
+        what: "Short numbers that are computed from what is marked, or from the whole file. The same bytes always give the same number.",
+        why: "Two files with the same checksum are the same, wherever they came from.",
+        when: "When you want to check a download, or find out which checksum a save has at its end.",
+    }
+    HIGHEST_FIRST = "Highest byte first" {
+        what: "Reads numbers with their highest byte in front, as older consoles store them. Computers have the lowest one first.",
+        why: "Files that came from a console show the right numbers.",
+        when: "When every number looks far too large, or a file was made for a console.",
+    }
+    NOTE_NAME = "A name for this place" {
+        what: "How the note will be called. Another note with the same name in this file is replaced.",
+        why: "The name also becomes the name of the field when you write the notes out.",
+        when: "When the place you want to note is marked in the bytes.",
+    }
+    NOTE_KIND = "What it is" {
+        what: "How the bytes are read: as a number of a certain size, as text, or as they are. Numbers have a length of their own, a text is as long as what you marked.",
+        why: "The list then shows the value and not the bytes.",
+        when: "Before you press Note. When you are not sure, look at Values first.",
+    }
+    NOTE_WORDS = "How you know" {
+        what: "Any words you want to remember with the note. They are shown when you point at it, and go along when the notes are written out.",
+        why: "In a month you will not know any more why you were so sure.",
+        when: "When you tried something and saw what it does.",
+    }
+    NOTE_DOWN = "Note" {
+        what: "Keeps the note for the place that is marked now. The file itself is not changed.",
+        why: "The place is in the list from now on, with its value.",
+        when: "When place, name and kind are right.",
+    }
+    WRITE_NOTES_OUT = "Write out" {
+        what: "Writes all notes of this file to a new file: as a template for this and other hex editors, or as fields for the package of a game.",
+        why: "What you found out in one save works for every other save of that game.",
+        when: "When you have a few notes that would be of use for more than this one file.",
+    }
+    FORGET_NOTE = "Forget this note" {
+        what: "Takes the note out of the list at once. The bytes stay as they are.",
+        why: "The list keeps to what is true.",
+        when: "When a place turned out to be something else.",
+    }
+    READ_AGAIN = "Read again" {
+        what: "Goes through the file once more, with the changes you made since.",
+        why: "The list and the graph show the file as it is now.",
+        when: "After you changed something in the bytes.",
+    }
+    HOW_FULL = "How full it is" {
+        what: "From left to right the whole file, and upwards how many of its 8 bits each byte really uses. Click the graph to go to that part.",
+        why: "Near 8 a part is packed or encrypted, around 5 or 6 it is code or data, and near 0 it is empty.",
+        when: "When you want to know where in the file the interesting parts are.",
+    }
+    MOST_BYTES = "The bytes it has most of" {
+        what: "The eight most common bytes, with the share of the file that each takes. The longest bar is the most common one.",
+        why: "Many zeros mean empty room or small numbers, and equal bars mean packed data.",
+        when: "When you compare the formats of files, or wonder whether a file is encrypted.",
+    }
+    COMPUTE = "Compute" {
+        what: "Computes all checksums of what is marked, or of the whole file while nothing is marked.",
+        why: "You get every usual kind at once and need not know which one you were given.",
+        when: "After you marked the part you want to check.",
+    }
+    OPEN_ELSEWHERE = "Open in another editor" {
+        what: "Hands the file to another hex editor on this computer, at the place where you are when that editor can be told one. Changes that are not written stay here and do not go along.",
+        why: "You can use what the other editor does best and come back afterwards.",
+        when: "When you know your way around in that editor, or need something that is missing here.",
+    }
+    WRITE_THEM = "Write them" {
+        what: "Writes your changes into the file first, as Write does, and then goes on with what you asked for.",
+        why: "Nothing you typed is lost.",
+        when: "When the changes are right and you only forgot to write them.",
+    }
+    LET_THEM_GO = "Let them go" {
+        what: "Forgets the changes that are not written, and goes on. The file on the disk stays as it was. This cannot be undone.",
+        why: "You are back at a file that is whole.",
+        when: "When you only tried something and do not want to keep it.",
+    }
+    STAY = "Stay here" {
+        what: "Keeps the file open with its changes, and nothing else happens.",
+        why: "You can look at your changes once more.",
+        when: "When you are not sure whether you want to keep them.",
+    }
+    VALUE_HERE = "A value at the cursor" {
+        what: "The bytes here, read as this kind of value. Type another one and press Enter, and the bytes are changed to match. Write then puts them into the file.",
+        why: "You change a number as a number, and the bytes follow.",
+        when: "When the value in this line is the one that makes sense at this place.",
+    }
+    SEARCH_NAMED = "Search the named places" {
+        what: "Shows only the places whose name or description has these letters in it.",
+        why: "A save has thousands of named places, and this leaves a handful.",
+        when: "When you know what a value is about, such as money or time.",
+    }
+    A_NAMED_PLACE = "A named place" {
+        what: "The place, the name and the value now. Click it to mark its bytes at the left.",
+        why: "You see how the value is stored and what stands next to it.",
+        when: "When you want to change this value byte by byte, or look around it.",
+    }
+    A_FOUND_PLACE = "A place that was found" {
+        what: "The place and the bytes from there on. Click it to go there.",
+        why: "The bytes behind a match often show at once whether it is the right one.",
+        when: "When a search found several places.",
+    }
+    AN_INSTRUCTION = "An instruction" {
+        what: "Its address and what it does. Click it to go to its bytes. A coloured one leads somewhere else, and a click follows it there.",
+        why: "You can follow the program from one part to the next.",
+        when: "When you want to know what happens at this place, or where it goes on.",
+    }
+    COPY_PATTERN = "Copy a pattern" {
+        what: "Puts the bytes of the first instructions into the clipboard, with ?? for the parts that change from one version of the program to the next.",
+        why: "The pattern finds the same place in another version, where the address is a different one.",
+        when: "When you write a script or a patch that should not break with the next update.",
+    }
+    OTHER_FILE = "The other file" {
+        what: "The name of the file that this one is compared with, and how many places differ.",
+        why: "You always know what the marks in the bytes are measured against.",
+        when: "When you compared more than one file and are not sure which one it is now.",
+    }
+    A_DIFFERENCE = "A difference" {
+        what: "Where the two files differ, for how many bytes, and the name of that place when it is known. Click it to go there.",
+        why: "Named differences tell you what happened between two saves.",
+        when: "When you look for the one change that matters among many.",
+    }
+    KNOWN_TEMPLATE = "A template that fits" {
+        what: "This template says that it is for files that begin like this one. Click it to read the file with it. The file is not changed.",
+        why: "You need not know which template belongs to which format.",
+        when: "As the first thing to try with a file of an unknown kind.",
+    }
+    CHOOSE_TEMPLATE = "Template…" {
+        what: "Chooses a template from a file. Those that end in .hexpat, .pat and .bt can be read.",
+        why: "There are hundreds of them on the internet for all kinds of formats.",
+        when: "When you downloaded a template or wrote one yourself.",
+    }
+    TEMPLATE_AGAIN = "Read the file with it again" {
+        what: "Reads the template and the bytes once more and shows the fields anew.",
+        why: "You see what a change to the bytes or to the template does.",
+        when: "While you write a template of your own, after each change to it.",
+    }
+    FOLD = "Fold or unfold" {
+        what: "Shows or hides the fields that lie within this one.",
+        why: "A long file stays easy to read when only the part you need is open.",
+        when: "When you want to look into a group of fields, or are done with it.",
+    }
+    A_FIELD = "A field of the file" {
+        what: "The name and the value that the template gives to these bytes. Click it to mark them at the left.",
+        why: "You see which bytes belong to which value.",
+        when: "When you want to change the value, or check whether the template is right.",
+    }
+    SEARCH_TEXTS = "Search the texts" {
+        what: "Shows only the texts that have these letters in them. Large and small letters are the same.",
+        why: "Of thousands of texts the few remain that you care about.",
+        when: "When you look for the name of a file, a mission or a message.",
+    }
+    A_TEXT = "A text in the file" {
+        what: "Where it begins and what it says. Click it to mark its bytes at the left.",
+        why: "What stands around a text often belongs to the same thing.",
+        when: "When a text tells you that you are close to what you look for.",
+    }
+    A_NOTE = "A note" {
+        what: "The place, the name you gave it, and the value there now. Click it to go there.",
+        why: "You are back at a place you know with one click.",
+        when: "When you opened a file again that you worked on before.",
+    }
+    A_CHECKSUM = "A checksum" {
+        what: "The result of this way to compute a checksum. The name says which way it is, and the longer ones are safer against chance.",
+        why: "A download is whole when this number and the one on its page are the same.",
+        when: "When somebody gives you a checksum. Compare it with the line that has the same name.",
+    }
+    A_COMMON_BYTE = "One of the most common bytes" {
+        what: "How often this byte is in the file, against the most common one, and its share of the whole file.",
+        why: "The byte 00 at the top means empty room, FF often means nothing chosen, and 20 is the space in texts.",
+        when: "When you want to tell a table of numbers from a text or from packed data.",
+    }
+    AS_PATTERN = "Notes as a pattern" {
+        what: "Writes a new file in the pattern language, with a field for each note. The side Template can read other files with it at once.",
+        why: "It reads every file of the same kind, and can grow into a full description.",
+        when: "When you want to go on with the format here or in an editor that takes patterns.",
+    }
+    AS_TEMPLATE = "Notes as a binary template" {
+        what: "Writes a new file in the template language with the ending .bt, with a field for each note.",
+        why: "Editors that take such templates can use what you found.",
+        when: "When you, or somebody you share it with, works with such an editor.",
+    }
+    AS_FIELDS = "Notes as fields of a save" {
+        what: "Writes the notes as fields of a save layout, the file in which a package describes the saves of its game.",
+        why: "Added to the package, the values have names in every save, here and in the save editor.",
+        when: "When you found something in a save that the manager does not know yet.",
+    }
+}

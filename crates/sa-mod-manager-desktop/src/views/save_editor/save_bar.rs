@@ -80,6 +80,12 @@ pub(super) fn save_editor_save_bar(ui: &mut egui::Ui, editor: &mut SaveEditorSta
     {
         *action = Some(SaveEditorAction::SaveAs(path));
     }
+    // A save of a set is one of several that belong together, and is changed only as a save.
+    if let SavePlace::File(path) = &loaded.place
+        && icon_button(ui, Icon::Bytes, &hints::save_editor::OPEN_BYTES).clicked()
+    {
+        *action = Some(SaveEditorAction::ShowBytes(path.clone()));
+    }
     ui.add_space(6.0);
     let discard = (count > 0).then(|| return changes(count));
     if history_button(ui, Icon::Remove, &hints::save_editor::DISCARD, (discard.as_deref(), "Nothing is changed"))

@@ -2,6 +2,8 @@
 
 use eframe::egui::{self, Label};
 use super::super::super::window::{BytesPanelState, TemplateRow};
+use super::super::hint::Explained;
+use super::super::hints::bytes as hints;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{nothing_here, thousands, told};
 use super::beside::{LINE_HEIGHT, leading_line, mono};
@@ -21,12 +23,12 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     ui.horizontal_wrapped(|ui| {
         for known in panel.templates.fitting.iter().flatten()
         {
-            if ui.button(&known.name).on_hover_text(known.path.display().to_string()).clicked()
+            if ui.button(&known.name).explained(hints::KNOWN_TEMPLATE.named(&known.name).now(known.path.display().to_string())).clicked()
             {
                 asked = Some(known.path.clone());
             }
         }
-        if labeled_button(ui, Icon::Folder, "Template…", Weight::Plain).on_hover_text("A pattern of ImHex or a binary template of 010 Editor").clicked()
+        if labeled_button(ui, Icon::Folder, "Template…", Weight::Plain).explained(&hints::CHOOSE_TEMPLATE).clicked()
         {
             let mut dialog = rfd::FileDialog::new().set_title("Read the file with a template").add_filter("Templates", &["hexpat", "pat", "bt"]);
             if let Some(folder) = own_template_folder().filter(|folder| return folder.is_dir())
@@ -36,7 +38,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             asked = dialog.pick_file();
         }
         if let Some(last) = panel.templates.last.clone().filter(|_| return !panel.templates.is_busy())
-            && icon_button(ui, Icon::Reload, "Read the file with it again").clicked()
+            && icon_button(ui, Icon::Reload, &hints::TEMPLATE_AGAIN).clicked()
         {
             asked = Some(last);
         }
@@ -90,7 +92,7 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
                 if row.has_children
                 {
                     let (icon, name) = if run.is_unfolded(*index) { (Icon::ChevronDown, "Fold") } else { (Icon::ChevronRight, "Unfold") };
-                    if icon_button(ui, icon, name).clicked()
+                    if icon_button(ui, icon, hints::FOLD.named(name)).clicked()
                     {
                         turned = Some(*index);
                     }
@@ -99,7 +101,7 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
                 {
                     ui.add_sized([FOLD_WIDTH, LINE_HEIGHT], Label::new(""));
                 }
-                if leading_line(ui, line(ui, row), &hint(row))
+                if leading_line(ui, line(ui, row), hints::A_FIELD.named(&row.name).now(hint(row)))
                 {
                     goes_to = Some((row.at, row.length));
                 }
