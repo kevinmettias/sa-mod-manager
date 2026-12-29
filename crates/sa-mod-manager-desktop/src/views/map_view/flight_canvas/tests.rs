@@ -1,0 +1,154 @@
+use super::*;
+use crate::capabilities::world_map::satellite::SatelliteSource;
+use super::super::super::super::window::{Flight, Pose, sample_map};
+
+const SCREEN: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
+/// The sample's picture is a square, and its second marker lies at three quarters across, one
+/// quarter down.
+const PICTURE: Vec2 = vec2(200.0, 200.0);
+const SECOND_MARKER: Pos2 = pos2(0.75, 0.25);
+
+fn map_with_a_world() -> ShownMap
+{
+    let mut map = sample_map();
+    let source = SatelliteSource { codec: "sample.world".to_string(), transform: map.model.layout.transform.clone() };
+    map.model.layout.satellite = Some(source);
+    return map;
+}
+
+fn panel_in_flight(pose: Pose) -> MapPanelState
+{
+    let mut panel = MapPanelState::default();
+    panel.flight = Flight::over_a_plain(2000.0);
+    panel.flight.wanted = pose;
+    panel.flight.arrive();
+    return panel;
+}
+
+fn frame(context: &egui::Context, panel: &mut MapPanelState, map: &ShownMap, events: Vec<egui::Event>) -> Option<MapAction>
+{
+    let input = egui::RawInput { screen_rect: Some(SCREEN), events, ..Default::default() };
+    let mut action = None;
+    let _ = context.run(input, |context| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| {
+            action = flight_canvas(ui, panel, map);
+        });
+    });
+    return action;
+}
+
+fn press(pos: Pos2, button: egui::PointerButton, pressed: bool) -> egui::Event
+{
+    return egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::default() };
+}
+
+fn click(context: &egui::Context, panel: &mut MapPanelState, map: &ShownMap, at: Pos2) -> Option<MapAction>
+{
+    frame(context, panel, map, vec![egui::Event::PointerMoved(at)]);
+    frame(context, panel, map, vec![press(at, egui::PointerButton::Primary, true)]);
+    return frame(context, panel, map, vec![press(at, egui::PointerButton::Primary, false)]);
+}
+
+fn drag(context: &egui::Context, panel: &mut MapPanelState, map: &ShownMap, button: egui::PointerButton, [from, to]: [Pos2; 2])
+{
+    frame(context, panel, map, vec![egui::Event::PointerMoved(from)]);
+    frame(context, panel, map, vec![press(from, button, true)]);
+    frame(context, panel, map, vec![egui::Event::PointerMoved(to)]);
+    frame(context, panel, map, vec![press(to, button, false)]);
+}
+
+/// Where a point of the map is on the screen when it is seen from straight above.
+fn from_above(panel: &MapPanelState, point: Pos2) -> Pos2
+{
+    return panel.camera.placed(SCREEN, PICTURE).lerp_inside(point.to_vec2());
+}
+
+#[test]
+fn from_straight_above_a_marker_is_where_the_map_has_it_and_a_click_selects_it()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    let mut panel = panel_in_flight(Pose::default());
+    frame(&context, &mut panel, &map, Vec::new());
+    let marker = from_above(&panel, SECOND_MARKER);
+    assert!(matches!(click(&context, &mut panel, &map, marker), Some(MapAction::Select(1))));
+    assert!(matches!(click(&context, &mut panel, &map, pos2(200.0, 60.0)), Some(MapAction::Deselect)));
+}
+
+#[test]
+fn turned_around_it_is_on_the_other_side()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    let mut panel = panel_in_flight(Pose { heading: std::f32::consts::PI, tilt: 0.0 });
+    frame(&context, &mut panel, &map, Vec::new());
+    let marker = from_above(&panel, SECOND_MARKER);
+    let across = SCREEN.center() + (SCREEN.center() - marker);
+    assert!(matches!(click(&context, &mut panel, &map, across), Some(MapAction::Select(1))));
+}
+
+#[test]
+fn a_drag_takes_the_ground_along_whichever_way_it_is_seen()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    let (from, to) = (pos2(200.0, 200.0), pos2(200.0, 240.0));
+    for (heading, is_north) in [(0.0, true), (std::f32::consts::PI, false)]
+    {
+        let mut panel = panel_in_flight(Pose { heading, tilt: 0.5 });
+        panel.camera.zoom = 4.0;
+        frame(&context, &mut panel, &map, Vec::new());
+        let before = panel.camera.center;
+        drag(&context, &mut panel, &map, egui::PointerButton::Primary, [from, to]);
+        let went = panel.camera.center - before;
+        assert!(went.x.abs() < 0.005 && went.y.abs() > 0.01, "{went:?}");
+        assert_eq!(went.y < 0.0, is_north, "the ground was pulled down, so the camera goes ahead: {went:?}");
+        assert_eq!(panel.flight.wanted, Pose { heading, tilt: 0.5 }, "it does not turn");
+    }
+}
+
+#[test]
+fn the_other_button_turns_and_leans_and_leaves_the_place()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    let mut panel = panel_in_flight(Pose { heading: 0.0, tilt: 0.5 });
+    frame(&context, &mut panel, &map, Vec::new());
+    let before = panel.camera.center;
+    drag(&context, &mut panel, &map, egui::PointerButton::Secondary, [pos2(200.0, 200.0), pos2(260.0, 170.0)]);
+    assert!(panel.flight.wanted.heading > 0.1 && panel.flight.wanted.tilt > 0.55, "{:?}", panel.flight.wanted);
+    assert_eq!(panel.camera.center, before);
+    // The compass turns north up again, and leaves it leaning.
+    let compass = SCREEN.right_bottom() - COMPASS_PLACE;
+    click(&context, &mut panel, &map, compass);
+    assert!(panel.flight.wanted.heading.abs() < 1e-6 && panel.flight.wanted.tilt > 0.55);
+}
+
+#[test]
+fn a_key_brings_the_world_and_the_map_back()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    let mut panel = panel_in_flight(Pose::default());
+    panel.map = Some(std::sync::Arc::new(map_with_a_world()));
+    let key = egui::Event::Key { key: egui::Key::T, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::default() };
+    frame(&context, &mut panel, &map, vec![key]);
+    assert!(!panel.flight.is_wanted);
+}
+
+#[test]
+fn a_route_asks_for_its_start_here_too()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    let mut panel = panel_in_flight(Pose::default());
+    panel.start_asked = true;
+    frame(&context, &mut panel, &map, Vec::new());
+    let at = from_above(&panel, pos2(0.4, 0.6));
+    let Some(MapAction::StartRouteAt(place)) = click(&context, &mut panel, &map, at) else
+    {
+        panic!("it starts there");
+    };
+    let point = map.place_of(place).expect("it is on the map");
+    assert!(point.distance(pos2(0.4, 0.6)) < 0.01, "{point:?}");
+}

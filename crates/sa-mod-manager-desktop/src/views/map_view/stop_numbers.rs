@@ -80,10 +80,16 @@ pub(super) struct StopNumbers
 impl StopNumbers
 {
     /// The numbers of the next `most` stops. `radius` is that of the markers.
-    pub(super) fn lay_out(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, (radius, most): (f32, usize)) -> Self
+    pub(super) fn lay_out(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, sizes: (f32, usize)) -> Self
+    {
+        return Self::lay_out_where(painter, route, sizes, |world| return map.place_of(world).map(|point| return placed.lerp_inside(point.to_vec2())));
+    }
+
+    /// The same where `on_screen` says at which point of the screen a place of the world is.
+    pub(super) fn lay_out_where(painter: &egui::Painter, route: &MapRoute, (radius, most): (f32, usize), on_screen: impl Fn([f64; 2]) -> Option<Pos2>) -> Self
     {
         let canvas = painter.clip_rect();
-        let on_screen = |stop: &RouteStop| return map.place_of(stop.world).map(|point| return placed.lerp_inside(point.to_vec2()));
+        let on_screen = |stop: &RouteStop| return on_screen(stop.world);
         let ahead: Vec<(usize, usize, Pos2)> = route
             .way_ahead()
             .take(most)

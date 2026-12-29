@@ -227,6 +227,7 @@ impl eframe::App for ManagerWindow
         }
         give_focus_back(context);
         self.follow_game_icons(context);
+        self.map_panel.flight.let_go_unseen(context);
         if self.capture.is_none()
         {
             let root = self.game_root();

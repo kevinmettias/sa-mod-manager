@@ -50,6 +50,7 @@ mod map_route;
 mod ground_thumbnails;
 mod land_area;
 mod map_satellite;
+mod flight;
 mod remembered_views;
 mod map_textures;
 mod packed_picture;
@@ -140,6 +141,9 @@ pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
 pub(super) use self::land_area::LandArea;
 pub(super) use self::map_satellite::{SatelliteView, painted_world};
+pub(super) use self::flight::Flown;
+#[cfg(test)]
+pub(super) use self::flight::{Flight, Pose};
 pub use self::map_satellite::WorldAsked;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE, WholeRows};
 pub(super) use self::map_textures::MapTextures;

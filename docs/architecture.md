@@ -36,7 +36,10 @@ speak of the same drawing, so it depends on nothing.
 `sa-mod-manager-world-scene` is the same for the world of a game: what stands where, and
 the shapes and textures of it, as bytes that a module hands over. `sa-mod-manager-world-view`
 paints any part of such a world from above, with the light of the sun, shadows and water.
-Only the packages crate uses it, which keeps what is painted. Neither knows a game.
+Only the packages crate uses it, which keeps what is painted. `sa-mod-manager-world-flight`
+draws the same world in three dimensions on the graphics card, for a camera that can go
+anywhere: it reads the shapes and textures through a trait that the window fills in, those
+around the camera first, and keeps nothing on the disk. None of the three knows a game.
 
 Four crates read and change bytes, whatever they belong to, and none of them knows a
 game, a package or a window. The engine hands them to the command line and the window

@@ -1,0 +1,13 @@
+[package]
+name = "sa-mod-manager-world-flight"
+version = "0.1.0"
+edition = "2024"
+description = "The world of a game in three dimensions, drawn by the graphics card: a camera over it, its shapes and textures as they come, sunlight, shadows and water"
+
+[lints]
+workspace = true
+
+[dependencies]
+wgpu = { version = "24", default-features = false, features = ["wgsl"] }
+sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
+sa-mod-manager-world-scene = { path = "../sa-mod-manager-world-scene" }

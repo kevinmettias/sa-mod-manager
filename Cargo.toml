@@ -23,6 +23,7 @@ members = [
     "crates/sa-mod-manager-map-drawing",
     "crates/sa-mod-manager-world-scene",
     "crates/sa-mod-manager-world-view",
+    "crates/sa-mod-manager-world-flight",
     "crates/sa-mod-manager-road-network",
     "crates/sa-mod-manager-plugin-contract",
     "crates/sa-mod-manager-plugin-host",
@@ -131,6 +132,19 @@ opt-level = 2
 
 [profile.dev.package.sa-mod-manager-world-view]
 opt-level = 3
+
+[profile.dev.package.sa-mod-manager-world-flight]
+opt-level = 3
+
+# The world in three dimensions takes some ten thousand calls to it for a picture.
+[profile.dev.package.wgpu]
+opt-level = 2
+
+[profile.dev.package.wgpu-core]
+opt-level = 2
+
+[profile.dev.package.wgpu-hal]
+opt-level = 2
 
 # Whole archives of a game are hashed, close to a gigabyte.
 [profile.dev.package.sha2]

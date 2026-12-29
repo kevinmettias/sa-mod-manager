@@ -54,7 +54,8 @@ const LAYERS: [Layer; 6] = [
     },
     Layer {
         manifest: "crates/sa-mod-manager-desktop/Cargo.toml",
-        may_use: &["sa-mod-manager-engine", "sa-mod-manager-logo"],
+        // The last one draws any world on the graphics card and knows no game.
+        may_use: &["sa-mod-manager-engine", "sa-mod-manager-logo", "sa-mod-manager-world-flight"],
     },
     Layer {
         manifest: "Cargo.toml",

@@ -5,8 +5,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use eframe::{App, AppCreator, CreationContext, NativeOptions};
-use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
-use eframe::wgpu::{Backends, DeviceDescriptor, MemoryHints};
+use eframe::egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
+use eframe::wgpu::{Backends, DeviceDescriptor, MemoryHints, TextureFormat};
+use sa_mod_manager_world_flight::wanted_features;
 use crate::prelude::log_warn;
 
 /// The ways to draw, in the order in which they are tried. Vulkan comes alone: when it is
@@ -26,9 +27,23 @@ pub(crate) fn sparing_graphics(backends: Backends) -> WgpuConfiguration
     setup.instance_descriptor.backends = backends;
     let usual = Arc::clone(&setup.device_descriptor);
     setup.device_descriptor = Arc::new(move |adapter| {
-        return DeviceDescriptor { memory_hints: MemoryHints::MemoryUsage, ..usual(adapter) };
+        let usual = usual(adapter);
+        // What a card cannot do is not asked for: only the world in three dimensions needs it.
+        let required_features = usual.required_features | (adapter.features() & wanted_features());
+        return DeviceDescriptor { memory_hints: MemoryHints::MemoryUsage, required_features, ..usual };
     });
     return WgpuConfiguration { wgpu_setup: WgpuSetup::CreateNew(setup), ..WgpuConfiguration::default() };
+}
+
+/// The form of the pictures that a window shows, for what is drawn into them besides the
+/// window itself.
+#[derive(Clone, Copy)]
+pub(crate) struct ShownAs(pub(crate) TextureFormat);
+
+/// Tell whoever draws on the graphics card what form the shown pictures have.
+pub(crate) fn tell_form(state: &RenderState)
+{
+    state.renderer.write().callback_resources.insert(ShownAs(state.target_format));
 }
 
 /// Open a window, and come back when it was closed. `make` is asked once for what it
@@ -46,6 +61,10 @@ pub(crate) fn run_window<'app>(
         let asked = Rc::clone(&make);
         let creator: AppCreator<'app> = Box::new(move |creation| {
             let make = asked.borrow_mut().take().ok_or("the window was made before")?;
+            if let Some(state) = &creation.wgpu_render_state
+            {
+                tell_form(state);
+            }
             return Ok(make(creation));
         });
         let options = NativeOptions {

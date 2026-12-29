@@ -7,7 +7,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Color32, ColorImage, FullOutput, ViewportCommand, ViewportId, ViewportInfo};
 use eframe::egui_wgpu::{RenderState, ScreenDescriptor};
 use eframe::{App, wgpu};
-use crate::graphics::{sparing_graphics, ways_to_draw};
+use crate::graphics::{sparing_graphics, tell_form, ways_to_draw};
 use crate::views::hint::log;
 use super::{Duration, Instant, PathBuf};
 
@@ -75,6 +75,7 @@ pub(super) fn run_without_window(application: &mut dyn App, sheet: Sheet) -> Res
         let mut root = output.viewport_output.get(&ViewportId::ROOT).cloned();
         let commands = root.as_mut().map(|root| return std::mem::take(&mut root.commands)).unwrap_or_default();
         graphics.load_textures(&output);
+        graphics.prepare(&context, &output);
         for command in &commands
         {
             if let ViewportCommand::Screenshot(user_data) = command
@@ -128,6 +129,7 @@ impl Graphics
             }
         }
         let state = started.unwrap_or_else(|| return Err("there is no way to draw the picture".to_string()))?;
+        tell_form(&state);
         let (pixels, longest) = (sheet.pixels(), state.device.limits().max_texture_dimension_2d);
         if pixels.iter().any(|side| return *side > longest)
         {
@@ -151,6 +153,25 @@ impl Graphics
         }
         // What was loaded lies in memory twice until something is handed over.
         self.state.queue.submit(std::iter::empty());
+    }
+
+    /// Let what draws on the graphics card by itself get ready, also for a frame that nobody
+    /// takes a picture of: it takes what it draws bit by bit.
+    fn prepare(&self, context: &egui::Context, output: &FullOutput)
+    {
+        let own: Vec<_> = output.shapes.iter().filter(|shape| return matches!(shape.shape, egui::Shape::Callback(_))).cloned().collect();
+        if own.is_empty()
+        {
+            return;
+        }
+        let (device, queue) = (&self.state.device, &self.state.queue);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let shapes = context.tessellate(own, self.screen.pixels_per_point);
+        let mut commands = self.state.renderer.write().update_buffers(device, queue, &mut encoder, &shapes, &self.screen);
+        commands.push(encoder.finish());
+        queue.submit(commands);
+        // What was used up is given back only when somebody asks.
+        let _ = device.poll(wgpu::Maintain::Poll);
     }
 
     fn free_textures(&self, output: &FullOutput)

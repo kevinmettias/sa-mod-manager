@@ -16,7 +16,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use sa_mod_manager_world_scene::World;
+use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
 use sa_mod_manager_world_view::{Area, paint};
 
 pub use self::pyramid::{Pyramid, TilePlace};
@@ -255,6 +255,45 @@ impl Satellite
     pub fn threads() -> usize
     {
         return std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(MOST_THREADS);
+    }
+
+    /// The world itself, for whoever draws it in another way than from above.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be read.
+    pub fn world(&self) -> Result<&World, AppError>
+    {
+        return self.worlds().map(|worlds| return &worlds.near.world);
+    }
+
+    /// Where the upper left corner of the map's picture lies in the world, and how far the
+    /// picture reaches from there to the right and down.
+    #[must_use]
+    pub fn ground(&self) -> ([f32; 2], [f32; 2])
+    {
+        return (self.corner, self.sides);
+    }
+
+    /// The shapes of some models, by the names the world has for them, and as many of the first
+    /// ones as are read at once. Triangles that are smaller than `least` can be left out.
+    ///
+    /// # Errors
+    ///
+    /// When they cannot be read.
+    pub fn shapes(&self, names: &[&str], least: f32) -> Result<Vec<Shape>, AppError>
+    {
+        return self.files.shapes(names, least).map(Option::unwrap_or_default);
+    }
+
+    /// The textures of some places, by the names the world has for these.
+    ///
+    /// # Errors
+    ///
+    /// When they cannot be read.
+    pub fn textures(&self, places: &[&str]) -> Result<Vec<Vec<PackedTexture>>, AppError>
+    {
+        return self.files.textures(places).map(Option::unwrap_or_default);
     }
 
     /// What stands where; read once.

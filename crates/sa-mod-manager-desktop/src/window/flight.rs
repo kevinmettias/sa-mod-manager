@@ -1,0 +1,426 @@
+//! The world of a game in three dimensions, in the place of the map. The camera of the map
+//! says which place is seen from how far away; what is added here is the way it looks and how
+//! far it leans, so that all that moves the map moves this view as well.
+
+mod picture;
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, Pos2, Vec2, pos2};
+use sa_mod_manager_world_flight::{Camera, Drawing, Heights, LEAST_TILT, Loading, MOST_TILT, PackedTexture, Progress, Scene, Shape, WorldParts};
+
+use super::map_panel::ShownMap;
+use super::map_satellite::WorldAsked;
+use crate::capabilities::world_map::satellite::Satellite;
+
+/// How far the camera leans when the view is opened.
+const FIRST_TILT: f32 = 0.92;
+/// So long after somebody looked at it the last time the graphics card gets its memory back.
+const KEPT: Duration = Duration::from_secs(90);
+/// The camera comes to where it was sent this much of the way in a second, over and over.
+const HASTE: f32 = 7.0;
+/// The ground below the camera is the lowest one within so many metres: a street, and not
+/// the roofs beside it.
+const STREET: f32 = 24.0;
+
+/// The way the camera looks: 0 to the north and growing clockwise, and how far it leans.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Pose
+{
+    pub(crate) heading: f32,
+    pub(crate) tilt: f32,
+}
+
+#[derive(Default)]
+pub(crate) struct Flight
+{
+    pub(crate) is_wanted: bool,
+    /// What is shown, on its way to what is wanted.
+    shown: Pose,
+    pub(crate) wanted: Pose,
+    /// The height of the ground that is looked at, eased.
+    level: Option<f32>,
+    of: Option<WorldAsked>,
+    state: State,
+    /// It was drawn since the last time somebody asked, and when that was.
+    is_drawn: bool,
+    seen: Option<Instant>,
+}
+
+#[derive(Default)]
+enum State
+{
+    #[default]
+    None,
+    Opening(Receiver<Result<Flown, String>>),
+    There(Arc<Flown>),
+    Failed(String),
+}
+
+/// A world that is read and drawn.
+pub(crate) struct Flown
+{
+    scene: Scene,
+    heights: Arc<Heights>,
+    loading: Mutex<Loading>,
+    drawing: Mutex<Option<Drawing>>,
+    /// Where the upper left corner of the map lies in the world, and how far that reaches.
+    corner: [f32; 2],
+    sides: [f32; 2],
+    /// Why the graphics card cannot draw it.
+    refusal: OnceLock<&'static str>,
+}
+
+/// Reads the world out of the game's files.
+struct Parts(Satellite);
+
+impl WorldParts for Parts
+{
+    fn shapes(&self, names: &[&str], least: f32) -> Result<Vec<Shape>, String>
+    {
+        return self.0.shapes(names, least).map_err(|reason| return reason.to_string());
+    }
+
+    fn textures(&self, places: &[&str]) -> Result<Vec<Vec<PackedTexture>>, String>
+    {
+        return self.0.textures(places).map_err(|reason| return reason.to_string());
+    }
+}
+
+fn locked<T>(what: &Mutex<T>) -> MutexGuard<'_, T>
+{
+    return what.lock().unwrap_or_else(PoisonError::into_inner);
+}
+
+impl Flight
+{
+    /// Show the world or the map again.
+    pub(crate) fn turn(&mut self)
+    {
+        self.is_wanted = !self.is_wanted;
+        if self.is_wanted
+        {
+            // It begins as the map is seen, and leans over from there.
+            (self.shown, self.wanted) = (Pose::default(), Pose { heading: 0.0, tilt: FIRST_TILT });
+            if matches!(self.state, State::Failed(_))
+            {
+                (self.state, self.of) = (State::None, None);
+            }
+        }
+    }
+
+    /// Let the world go once nobody has looked at it for a while: a game may want the memory
+    /// of the graphics card. This is asked in every frame, on whatever page the window is.
+    pub(crate) fn let_go_unseen(&mut self, context: &egui::Context)
+    {
+        if !matches!(self.state, State::There(_))
+        {
+            return;
+        }
+        if std::mem::take(&mut self.is_drawn) || self.seen.is_none()
+        {
+            self.seen = Some(Instant::now());
+        }
+        match self.seen.and_then(|seen| return KEPT.checked_sub(seen.elapsed()))
+        {
+            Some(left) => context.request_repaint_after(left.saturating_add(Duration::from_secs(1))),
+            None => self.forget(),
+        }
+    }
+
+    /// Open the world when it is wanted.
+    pub(super) fn follow(&mut self, context: &egui::Context, map: Option<&ShownMap>, game_root: &Path, focus: Pos2)
+    {
+        if !self.is_wanted
+        {
+            return;
+        }
+        let asked = map.and_then(ShownMap::world_asked);
+        if let Some(asked) = asked && self.of.as_ref() != Some(&asked)
+        {
+            self.state = State::Opening(opened(context, asked.clone(), game_root.to_path_buf(), focus));
+            (self.of, self.level) = (Some(asked), None);
+        }
+        let State::Opening(receiver) = &self.state else
+        {
+            return;
+        };
+        self.state = match receiver.try_recv()
+        {
+            Ok(Ok(flown)) => State::There(Arc::new(flown)),
+            Ok(Err(reason)) => State::Failed(reason),
+            Err(TryRecvError::Disconnected) => State::Failed("opening it ended with an error; the log of the manager has it".to_string()),
+            Err(TryRecvError::Empty) => return,
+        };
+    }
+
+    /// Let the world go, because another game is opened. The way it is looked at stays.
+    pub(super) fn forget(&mut self)
+    {
+        (self.state, self.of, self.level, self.seen) = (State::None, None, None, None);
+    }
+
+    /// The world, once there is something of it to draw.
+    pub(crate) fn world(&self) -> Option<&Arc<Flown>>
+    {
+        return match &self.state
+        {
+            State::There(flown) if self.is_wanted => Some(flown),
+            _ => None,
+        };
+    }
+
+    /// Why there is none, when it was asked for.
+    pub(crate) fn failure(&self) -> Option<&str>
+    {
+        return match &self.state
+        {
+            State::Failed(reason) => Some(reason),
+            State::There(flown) => flown.refusal.get().copied(),
+            _ => None,
+        };
+    }
+
+    /// Whether something of it is still read.
+    pub(crate) fn is_coming(&self) -> bool
+    {
+        return self.progress().is_some_and(|progress| return progress != Progress::Done);
+    }
+
+    /// How far the reading of the world is, while it is wanted.
+    pub(crate) fn progress(&self) -> Option<Progress>
+    {
+        return match &self.state
+        {
+            State::There(flown) => Some(locked(&flown.loading).progress()),
+            State::Opening(_) => Some(Progress::FromAfar(0.0)),
+            State::None | State::Failed(_) => None,
+        };
+    }
+
+    /// Turn and lean by so much, by hand.
+    pub(crate) fn lean(&mut self, heading: f32, tilt: f32)
+    {
+        self.wanted.heading += heading;
+        self.wanted.tilt = (self.wanted.tilt + tilt).clamp(LEAST_TILT, MOST_TILT);
+    }
+
+    pub(crate) fn pose(&self) -> Pose
+    {
+        return self.shown;
+    }
+
+    /// Go some of the way to what is wanted. Returns whether there is some left.
+    pub(crate) fn step(&mut self, seconds: f32) -> bool
+    {
+        let part = 1.0 - (-HASTE * seconds).exp();
+        self.shown.heading += (self.wanted.heading - self.shown.heading) * part;
+        self.shown.tilt += (self.wanted.tilt - self.shown.tilt) * part;
+        let is_near = (self.wanted.heading - self.shown.heading).abs() < 1e-3 && (self.wanted.tilt - self.shown.tilt).abs() < 1e-3;
+        if is_near
+        {
+            self.shown = self.wanted;
+        }
+        return !is_near;
+    }
+
+    /// Be there at once.
+    pub(crate) fn arrive(&mut self)
+    {
+        self.shown = self.wanted;
+        self.level = None;
+    }
+
+    /// The camera over this place of the map that shows so many metres from its lower to its
+    /// upper edge. The flag says whether it still moves by itself.
+    pub(crate) fn camera(&mut self, middle: Pos2, high: f32, seconds: f32) -> Option<(Camera, bool)>
+    {
+        let flown = Arc::clone(self.world()?);
+        self.is_drawn = true;
+        let place = flown.in_world(middle);
+        let street = flown.street(place);
+        let level = self.level.map_or(street, |level| return level + (street - level) * (1.0 - (-HASTE * 0.5 * seconds).exp()));
+        let is_moving = (street - level).abs() > high * 1e-3;
+        self.level = Some(if is_moving { level } else { street });
+        let above = Camera::above([place[0], place[1], self.level.unwrap_or(street)], high);
+        return Some((Camera { heading: self.shown.heading, tilt: self.shown.tilt, ..above }, is_moving));
+    }
+}
+
+fn opened(context: &egui::Context, asked: WorldAsked, game_root: PathBuf, focus: Pos2) -> Receiver<Result<Flown, String>>
+{
+    let (sender, receiver) = channel();
+    let context = context.clone();
+    std::thread::spawn(move || {
+        // error: allow nobody waits for it any more
+        let _ = sender.send(Flown::open(&context, &asked, &game_root, focus));
+        context.request_repaint();
+    });
+    return receiver;
+}
+
+impl Flown
+{
+    fn open(context: &egui::Context, asked: &WorldAsked, game_root: &Path, focus: Pos2) -> Result<Self, String>
+    {
+        let satellite = Satellite::open(&asked.package, &asked.source, game_root, &asked.files_root, asked.size).map_err(|reason| return reason.to_string())?;
+        let scene = Scene::of(satellite.world().map_err(|reason| return reason.to_string())?.clone());
+        let (corner, sides) = satellite.ground();
+        let heights = Arc::new(Heights::over([corner[0], corner[1] - sides[1]], [corner[0] + sides[0], corner[1]]));
+        let middle = [corner[0] + focus.x * sides[0], corner[1] - focus.y * sides[1]];
+        let tell = {
+            let context = context.clone();
+            move || context.request_repaint()
+        };
+        let loading = scene.read(Arc::new(Parts(satellite)), &heights, (middle, Satellite::threads()), tell);
+        return Ok(Self { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner, sides, refusal: OnceLock::new() });
+    }
+
+    /// Where a point of the map lies in the world.
+    pub(crate) fn in_world(&self, point: Pos2) -> [f32; 2]
+    {
+        return [self.corner[0] + point.x * self.sides[0], self.corner[1] - point.y * self.sides[1]];
+    }
+
+    /// The other way round.
+    pub(crate) fn on_map(&self, [x, y]: [f32; 2]) -> Pos2
+    {
+        return pos2((x - self.corner[0]) / self.sides[0], (self.corner[1] - y) / self.sides[1]);
+    }
+
+    /// How many metres of the world the map is wide and high.
+    pub(crate) fn sides(&self) -> Vec2
+    {
+        return self.sides.into();
+    }
+
+    /// The top of what stands at a point of the map.
+    pub(crate) fn on_top(&self, point: Pos2) -> [f32; 3]
+    {
+        let [x, y] = self.in_world(point);
+        return [x, y, self.heights.at([x, y]).unwrap_or(0.0).max(0.0)];
+    }
+
+    /// The street at a point of the map, and not the roofs beside it.
+    pub(crate) fn on_street(&self, point: Pos2) -> [f32; 3]
+    {
+        let place = self.in_world(point);
+        return [place[0], place[1], self.street(place)];
+    }
+
+    pub(crate) fn heights(&self) -> &Heights
+    {
+        return &self.heights;
+    }
+
+    fn street(&self, [x, y]: [f32; 2]) -> f32
+    {
+        let around = [[0.0, 0.0], [STREET, 0.0], [-STREET, 0.0], [0.0, STREET], [0.0, -STREET]];
+        let heights = around.iter().filter_map(|[aside, ahead]| return self.heights.at([x + aside, y + ahead]));
+        let lowest = heights.fold(f32::MAX, f32::min);
+        return if lowest < f32::MAX { lowest.max(0.0) } else { 0.0 };
+    }
+}
+
+/// Files with nothing in them.
+#[cfg(test)]
+struct Nothing;
+
+#[cfg(test)]
+impl WorldParts for Nothing
+{
+    fn shapes(&self, _: &[&str], _: f32) -> Result<Vec<Shape>, String>
+    {
+        return Ok(Vec::new());
+    }
+
+    fn textures(&self, _: &[&str]) -> Result<Vec<Vec<PackedTexture>>, String>
+    {
+        return Ok(Vec::new());
+    }
+}
+
+#[cfg(test)]
+impl Flight
+{
+    /// Flat ground under the whole map, so many metres wide and high, seen from straight above.
+    pub(crate) fn over_a_plain(side: f32) -> Self
+    {
+        let heights = Arc::new(Heights::over([0.0, 0.0], [side, side]));
+        let corner = |x: f32, y: f32| return [x, y, 10.0];
+        heights.cover([corner(0.0, 0.0), corner(side, 0.0), corner(side, side)]);
+        heights.cover([corner(0.0, 0.0), corner(side, side), corner(0.0, side)]);
+        let scene = Scene::of(sa_mod_manager_world_flight::World::default());
+        let loading = scene.read(Arc::new(Nothing), &heights, ([0.0; 2], 1), || {});
+        let flown = Flown { scene, heights, loading: Mutex::new(loading), drawing: Mutex::default(), corner: [0.0, side], sides: [side; 2], refusal: OnceLock::new() };
+        return Self { is_wanted: true, state: State::There(Arc::new(flown)), ..Self::default() };
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn the_ground_is_told_by_the_places_of_the_map()
+    {
+        let flight = Flight::over_a_plain(1000.0);
+        let flown = flight.world().expect("it is there");
+        assert_eq!(flown.in_world(pos2(0.25, 0.25)), [250.0, 750.0], "north is up");
+        assert!(flown.on_map([250.0, 750.0]).distance(pos2(0.25, 0.25)) < 1e-5);
+        assert!((flown.on_top(pos2(0.5, 0.5))[2] - 10.0).abs() < 0.1 && (flown.on_street(pos2(0.5, 0.5))[2] - 10.0).abs() < 0.1);
+        assert!(!matches!(flight.progress(), Some(Progress::FromAfar(_))), "there is nothing to read");
+    }
+
+    #[test]
+    fn it_begins_as_the_map_is_seen_and_leans_over()
+    {
+        let mut flight = Flight::default();
+        flight.turn();
+        assert!(flight.is_wanted && flight.pose() == Pose::default());
+        assert!(flight.step(0.1), "it is on its way");
+        assert!(flight.pose().tilt > 0.0 && flight.pose().tilt < FIRST_TILT);
+        flight.arrive();
+        assert!(!flight.step(0.1));
+        assert_eq!(flight.pose(), Pose { heading: 0.0, tilt: FIRST_TILT });
+    }
+
+    #[test]
+    fn it_goes_when_nobody_has_looked_at_it_for_a_while_and_stays_as_long_as_it_is_drawn()
+    {
+        let context = egui::Context::default();
+        let mut flight = Flight::over_a_plain(1000.0);
+        let long_ago = Instant::now().checked_sub(KEPT.saturating_mul(2)).expect("the PC runs long enough");
+        flight.seen = Some(long_ago);
+        assert!(flight.camera(pos2(0.5, 0.5), 500.0, 0.1).is_some());
+        flight.let_go_unseen(&context);
+        assert!(flight.world().is_some(), "it was drawn just now");
+        flight.seen = Some(long_ago);
+        flight.let_go_unseen(&context);
+        assert!(flight.world().is_none() && flight.is_wanted, "it is opened again when somebody comes back");
+    }
+
+    #[test]
+    fn it_never_looks_up_from_below_the_ground()
+    {
+        let mut flight = Flight::default();
+        flight.lean(0.4, 9.0);
+        assert_eq!(flight.wanted, Pose { heading: 0.4, tilt: MOST_TILT });
+        flight.lean(0.0, -9.0);
+        assert_eq!(flight.wanted.tilt.to_bits(), LEAST_TILT.to_bits());
+    }
+
+    #[test]
+    fn a_world_that_failed_is_tried_again_when_it_is_wanted_again()
+    {
+        let mut flight = Flight { is_wanted: true, state: State::Failed("torn".to_string()), ..Flight::default() };
+        assert_eq!(flight.failure(), Some("torn"));
+        flight.turn();
+        flight.turn();
+        assert!(flight.failure().is_none() && flight.is_wanted);
+    }
+}

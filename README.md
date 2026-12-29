@@ -214,7 +214,13 @@ would want it. The search finds these explanations as well, under "What things d
   tree of your own game files, down to about 10 cm a point, with shadows and water, and your markers, routes and areas
   where they were. The first time it is painted, which takes a little while and shows how far it is; after that it is there at
   once, until the game's files change. "Save as a picture" under the eye writes what you see, the drawn map or the
-  world from above, to a PNG or JPEG file in 4K, 8K or 16K. Close up, a small map in the
+  world from above, to a PNG or JPEG file in 4K, 8K or 16K.
+  The button with the block, or `T`, shows the same world in three dimensions, with your markers, the names, a planned route
+  and the edges of picked districts in it. Drag to go somewhere, drag with the right button or with Shift held to turn and
+  lean, scroll to come closer to what the pointer is on, and turn with `Q` and `E`; the needle turns north up again. The world
+  is read from the game's files each time it is opened, what is near first. It needs a graphics card that knows packed
+  textures, as those of the last fifteen years do.
+  Close up, a small map in the
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters
   still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.
   "Land area", the button with the arrow or `A`, measures how much land the map has and each of its cities and counties, in

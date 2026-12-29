@@ -57,7 +57,7 @@ const WHEEL_ZOOM: f32 = 0.0025;
 const LONGEST_STEP: f32 = 0.05;
 
 /// What is under the pointer.
-enum Under
+pub(super) enum Under
 {
     Pin(u32, String),
     Mark(Hit),
@@ -426,7 +426,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     else
     {
-        hover_text(&response, panel, map, (&marks, ring.as_ref(), &venues), under.filter(|_| return is_told));
+        hover_text(&response, panel, map, (&marks, ring.as_ref(), Some(&venues)), under.filter(|_| return is_told));
     }
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)], &controls)
     {
@@ -489,7 +489,7 @@ const BUBBLE_ZOOM: f32 = 3.5;
 const BUBBLE_CLOSEST: f32 = 8.0;
 
 /// What to show on the way to where the camera was sent.
-fn glided_camera(ui: &egui::Ui, panel: &mut MapPanelState) -> MapCamera
+pub(super) fn glided_camera(ui: &egui::Ui, panel: &mut MapPanelState) -> MapCamera
 {
     if ui.style().animation_time <= 0.0
     {
@@ -512,7 +512,7 @@ fn ground_at(map: &ShownMap, point: Pos2, is_whole: bool) -> Option<String>
     return name.map(str::to_string);
 }
 
-fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, (marks, ring, venues): (&Marks, Option<&ItemRing>, &VenueMarks<'_>), under: Option<Under>)
+pub(super) fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, (marks, ring, venues): (&Marks, Option<&ItemRing>, Option<&VenueMarks<'_>>), under: Option<Under>)
 {
     let response = response.clone();
     if panel.takes_a_place()
@@ -557,7 +557,7 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         }
         Under::Venue(venue) =>
         {
-            if let Some((spot, room)) = venues.spots.get(venue).zip(venues.room_of(venue))
+            if let Some((spot, room)) = venues.and_then(|venues| return venues.spots.get(venue).zip(venues.room_of(venue)))
             {
                 hint_at_mark(&response, egui::Id::new(("venue", spot.key().category, spot.key().item)), room, |ui| venue_hint(ui, map, spot));
             }

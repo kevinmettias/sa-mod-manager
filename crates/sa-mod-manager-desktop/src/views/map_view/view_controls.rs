@@ -84,7 +84,7 @@ impl ControlPlates
         let right = canvas.right() - OVERLAY_MARGIN - PLATE_SIDE;
         let zoom_height = 2.0 * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
         let zoom = Rect::from_min_size(pos2(right, canvas.bottom() - OVERLAY_MARGIN - zoom_height), vec2(PLATE_SIDE, zoom_height));
-        let count: f32 = if map.model.players.is_empty() { 2.0 } else { 3.0 };
+        let count: f32 = if map.model.players.is_empty() { 2.0 } else { 3.0 } + if map.has_world() { 1.0 } else { 0.0 };
         let height = count * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
         let places = Rect::from_min_size(pos2(right, zoom.top() - PLATE_GAP - height), vec2(PLATE_SIDE, height));
         let ground = Rect::from_min_size(pos2(places.right() - ground_switch::SIDE, places.top() - PLATE_GAP - ground_switch::SIDE), Vec2::splat(ground_switch::SIDE));
@@ -181,6 +181,10 @@ pub(super) fn corner_buttons(
         else
         {
             action = go_to_player(ui, panel, map);
+        }
+        if map.has_world() && icon_toggle(ui, Icon::Block, &hints::map::FLIGHT, panel.flight.is_wanted).clicked()
+        {
+            panel.flight.turn();
         }
         if icon_button(ui, Icon::WholeMap, &hints::map::WHOLE_MAP).clicked()
         {

@@ -21,12 +21,12 @@ use crate::capabilities::world_map::route::{OrderFigures, StopOrder, Travel};
 use crate::capabilities::world_map::schema::RoadsSpec;
 
 pub(in super::super) const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
-const LINE_WIDTH: f32 = 2.5;
-const NEXT_WIDTH: f32 = 5.0;
+pub(super) const LINE_WIDTH: f32 = 2.5;
+pub(super) const NEXT_WIDTH: f32 = 5.0;
 
 /// What lies around the line, so that it is found on a light road as on a dark
 /// one. It does not fade with the later legs.
-const SHADE: Color32 = Color32::from_black_alpha(170);
+pub(super) const SHADE: Color32 = Color32::from_black_alpha(170);
 
 /// The way that lies behind: its shade, and how much is left of its colours.
 const BEHIND_SHADE: Color32 = Color32::from_black_alpha(130);
@@ -151,7 +151,7 @@ pub(super) fn is_in_sight(canvas: Rect, map: &ShownMap, leg: &Leg, placed: Rect)
 }
 
 /// How much of the colour a leg has that is so many legs after the next one.
-fn strength_of(after: usize) -> f32
+pub(super) fn strength_of(after: usize) -> f32
 {
     // cast: allow both are small counts
     let share = after.min(FADING_LEGS) as f32 / FADING_LEGS as f32;
@@ -215,7 +215,7 @@ fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, [color, shade]:
 }
 
 /// Small arrows that say which way to go.
-fn draw_arrows(painter: &egui::Painter, points: &[Pos2], strength: f32)
+pub(super) fn draw_arrows(painter: &egui::Painter, points: &[Pos2], strength: f32)
 {
     let stroke = Stroke::new(2.0_f32, NUMBER_COLOR.gamma_multiply(strength));
     let mut walked = ARROW_EVERY / 2.0;

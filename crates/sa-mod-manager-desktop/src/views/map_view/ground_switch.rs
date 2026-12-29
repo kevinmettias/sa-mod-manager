@@ -47,7 +47,15 @@ pub(super) fn ground_switch(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &
     });
     if response.clicked()
     {
-        panel.satellite.turn();
+        // From the world in three dimensions either of the two is a step back to a map.
+        if panel.flight.is_wanted
+        {
+            panel.flight.turn();
+        }
+        else
+        {
+            panel.satellite.turn();
+        }
     }
 
     let presence = ui.ctx().animate_bool(response.id.with("near"), response.hovered() || response.has_focus());

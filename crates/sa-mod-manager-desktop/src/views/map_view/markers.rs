@@ -88,7 +88,7 @@ pub(super) struct Spot
     /// The user hid everything here, and it still shows through.
     pub(super) is_faded: bool,
     /// Nothing is left to do here.
-    is_done: bool,
+    pub(super) is_done: bool,
     /// Something is, and none of it now.
     is_waiting: bool,
 }
@@ -269,6 +269,11 @@ pub(super) enum Hit
     Bubble(usize),
 }
 
+/// What a camera sees so many times as far away as the place it looks at is far off.
+const IN_THE_DISTANCE: f32 = 1.5;
+/// Marks there are at least so many times their radius apart.
+const APART_IN_THE_DISTANCE: f32 = 1.9;
+
 impl Marks
 {
     /// `placed` is where the picture lies on the screen at `zoom`.
@@ -315,6 +320,56 @@ impl Marks
         self.travel = Travel::follow(context, picture, homes);
         self.asides = self.asides.eased(context, (egui::Id::new("map_marks_aside"), picture));
         self.radius = context.animate_value_with_time(egui::Id::new("map_marker_radius"), self.radius, RESIZE_SECONDS);
+        return self;
+    }
+
+    /// The same marks as a camera sees them that stands somewhere in the world: `seen` says
+    /// where on the `canvas` a place of the map is, 0 to 1 on both axes, and how many times as
+    /// far away as what is looked at. What it does not see is left out, and so is what lies in
+    /// the distance behind something else: all of it would stand on each other there.
+    pub(super) fn seen_through(mut self, canvas: Rect, seen: impl Fn(Pos2) -> Option<(Pos2, f32)>) -> Self
+    {
+        let on_canvas = |at: Pos2| return seen(at).map(|(at, _)| return at);
+        (self.chosen, self.next) = (self.chosen.and_then(on_canvas), self.next.and_then(|(item, at)| return Some((item, on_canvas(at)?))));
+        (self.placed, self.asides) = (canvas, Asides::default());
+        let kept_anyway: Vec<Pos2> = self.chosen.into_iter().chain(self.next.map(|(_, at)| return at)).collect();
+        let apart = self.radius * APART_IN_THE_DISTANCE;
+        let mut taken: Vec<Pos2> = Vec::new();
+        let mut has_room = |at: Pos2, away: f32, is_done: bool| {
+            let point = canvas.lerp_inside(at.to_vec2());
+            let is_far = away > IN_THE_DISTANCE;
+            if !kept_anyway.contains(&at) && is_far && (is_done || taken.iter().any(|other| return other.distance_sq(point) < apart * apart))
+            {
+                return false;
+            }
+            taken.push(point);
+            return true;
+        };
+        let mut bubbles: Vec<(f32, Bubble)> = Vec::new();
+        for mut bubble in std::mem::take(&mut self.bubbles)
+        {
+            if let Some((at, away)) = seen(bubble.middle)
+            {
+                bubble.middle = at;
+                bubbles.push((away, bubble));
+            }
+        }
+        bubbles.sort_by(|(one, _), (other, _)| return one.total_cmp(other));
+        self.bubbles = bubbles.into_iter().filter(|(away, bubble)| return has_room(bubble.middle, *away, false)).map(|(_, bubble)| return bubble).collect();
+        let mut spots: Vec<(f32, Spot)> = Vec::new();
+        for mut spot in std::mem::take(&mut self.spots)
+        {
+            if let Some((at, away)) = seen(spot.at)
+            {
+                spot.at = at;
+                spots.push((away, spot));
+            }
+        }
+        spots.sort_by(|(one, _), (other, _)| return one.total_cmp(other));
+        self.spots = spots.into_iter().filter(|(away, spot)| return has_room(spot.at, *away, spot.is_done)).map(|(_, spot)| return spot).collect();
+        // What is near is drawn last, over the rest.
+        self.spots.reverse();
+        self.bubbles.reverse();
         return self;
     }
 
@@ -529,8 +584,7 @@ impl Marks
         self.draw_places(painter, panel, map, (&spotlight, hovered), false);
         self.draw_next(painter, map, &spotlight);
         people.draw(painter, self, &spotlight);
-        if let Some(marker) = panel.selected_marker(map)
-            && let Some(at) = map.place(marker)
+        if let Some((marker, at)) = panel.selected_marker(map).zip(self.chosen)
         {
             let (point, radius) = (self.point_of(at), self.chosen_radius());
             if let Some(part) = beat(painter.ctx(), egui::Id::new("map_selected_beat"), (&marker.category, &marker.item_id))

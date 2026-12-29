@@ -1,0 +1,129 @@
+//! The world as the sun sees it, which says where its light does not reach.
+
+use sa_mod_manager_world_scene::World;
+
+use crate::camera::{Camera, across, along, columns, straight};
+
+/// Where the sun stands, as in the satellite view: to the upper left of a map.
+pub(super) const TOWARD_SUN: [f32; 3] = [-0.342, 0.326, 0.881];
+/// So many points a side has a shadow.
+pub(super) const POINTS: u32 = 4096;
+/// How far the two shadows reach around the place that is looked at, for each metre of the
+/// distance from there, and at least.
+const REACH: [(f32, f32); 2] = [(0.75, 90.0), (3.6, 420.0)];
+/// Things so far above or below that place still throw a shadow.
+const HIGH: f32 = 900.0;
+
+/// One shadow: what lies in it, and how large a point of it is.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SunView
+{
+    aside: [f32; 3],
+    ahead: [f32; 3],
+    /// Its middle along the two directions and toward the sun.
+    middle: [f32; 3],
+    reach: f32,
+}
+
+impl SunView
+{
+    /// The close and the wide one for a camera.
+    pub(super) fn both(camera: &Camera) -> [Self; 2]
+    {
+        let toward = TOWARD_SUN;
+        let aside = straight(across([0.0, 1.0, 0.0], toward)).unwrap_or([1.0, 0.0, 0.0]);
+        let ahead = across(toward, aside);
+        // A camera that leans sees more in front of the place than behind it.
+        let (side, front) = camera.heading.sin_cos();
+        return REACH.map(|(times, least)| {
+            let reach = (camera.distance * times).max(least);
+            let before = reach * 0.45 * camera.tilt.sin();
+            let focus = [camera.target[0] + side * before, camera.target[1] + front * before, camera.target[2]];
+            // It moves by whole points, or the edges of the shadows would swim.
+            // cast: allow a shadow has some thousand points
+            let point = reach * 2.0 / POINTS as f32;
+            let snapped = |way: [f32; 3]| return (along(way, focus) / point).round() * point;
+            return Self { aside, ahead, middle: [snapped(aside), snapped(ahead), along(toward, focus)], reach };
+        });
+    }
+
+    pub(super) fn point(&self) -> f32
+    {
+        // cast: allow a shadow has some thousand points
+        return self.reach * 2.0 / POINTS as f32;
+    }
+
+    pub(super) fn matrix(&self) -> [[f32; 4]; 4]
+    {
+        let row = |way: [f32; 3], middle: f32, size: f32| {
+            let [x, y, z] = way.map(|number| return number / size);
+            return [x, y, z, -middle / size];
+        };
+        let [aside, ahead, toward] = self.middle;
+        let [x, y, z, back] = row(TOWARD_SUN, toward, -2.0 * HIGH);
+        return columns([row(self.aside, aside, self.reach), row(self.ahead, ahead, self.reach), [x, y, z, back + 0.5], [0.0, 0.0, 0.0, 1.0]]);
+    }
+
+    /// Whether a ball throws a shadow into it that can be made out.
+    pub(super) fn is_touched(&self, middle: [f32; 3], reach: f32) -> bool
+    {
+        let away = |way: [f32; 3], own: f32| return (along(way, middle) - own).abs() <= self.reach + reach;
+        return reach > self.point() * 1.5 && away(self.aside, self.middle[0]) && away(self.ahead, self.middle[1]);
+    }
+}
+
+/// The lower left and the upper right corner of a world.
+pub(crate) fn corners_of(world: &World) -> ([f32; 2], [f32; 2])
+{
+    let mut corners = ([f32::MAX; 2], [f32::MIN; 2]);
+    for placed in world.placed.iter().chain(&world.far)
+    {
+        let reach = usize::try_from(placed.model).ok().and_then(|model| return world.models.get(model)).map_or(0.0, |model| return model.reach);
+        for ((least, most), own) in corners.0.iter_mut().zip(&mut corners.1).zip(placed.place)
+        {
+            (*least, *most) = (least.min(own - reach), most.max(own + reach));
+        }
+    }
+    return if corners.0[0] > corners.1[0] { ([0.0; 2], [1.0; 2]) } else { corners };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn put_through([first, second, third, fourth]: [[f32; 4]; 4], place: [f32; 3]) -> [f32; 3]
+    {
+        let sum = |row: usize| {
+            let part = |column: [f32; 4]| return column.get(row).copied().unwrap_or_default();
+            return part(first) * place[0] + part(second) * place[1] + part(third) * place[2] + part(fourth);
+        };
+        return [sum(0), sum(1), sum(2)];
+    }
+
+    #[test]
+    fn the_place_that_is_looked_at_is_in_the_middle_and_what_is_higher_comes_first()
+    {
+        let camera = Camera { target: [500.0, -200.0, 20.0], distance: 400.0, heading: 1.0, tilt: 0.0 };
+        for view in SunView::both(&camera)
+        {
+            let [x, y, depth] = put_through(view.matrix(), camera.target);
+            assert!(x.abs() < 0.01 && y.abs() < 0.01 && (depth - 0.5).abs() < 0.01, "{x} {y} {depth}");
+            // Along a ray of the sun everything falls onto the same point.
+            let above = [camera.target[0] + TOWARD_SUN[0] * 50.0, camera.target[1] + TOWARD_SUN[1] * 50.0, camera.target[2] + TOWARD_SUN[2] * 50.0];
+            let [also_x, also_y, nearer] = put_through(view.matrix(), above);
+            assert!((also_x - x).abs() < 0.001 && (also_y - y).abs() < 0.001 && nearer < depth);
+            assert!(view.is_touched(camera.target, 20.0) && !view.is_touched([9000.0, 0.0, 0.0], 20.0));
+        }
+    }
+
+    #[test]
+    fn a_world_reaches_as_far_as_its_things()
+    {
+        use sa_mod_manager_world_scene::{Model, Placed};
+        let placed = |x: f32| return Placed { model: 0, place: [x, 7.0, 0.0], turn: [0.0, 0.0, 0.0, 1.0] };
+        let world = World { models: vec![Model { reach: 10.0, ..Model::default() }], placed: vec![placed(-100.0)], far: vec![placed(50.0)], ..World::default() };
+        assert_eq!(corners_of(&world), ([-110.0, -3.0], [60.0, 17.0]));
+        assert_eq!(corners_of(&World::default()), ([0.0; 2], [1.0; 2]));
+    }
+}

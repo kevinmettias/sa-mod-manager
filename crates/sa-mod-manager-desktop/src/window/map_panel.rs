@@ -14,6 +14,7 @@ use super::map_route::MapRoute;
 use super::ground_thumbnails::GroundThumbnails;
 use super::land_area::{LandArea, LandSearch};
 use super::other_lands::OtherLands;
+use super::flight::Flight;
 use super::map_satellite::{SatelliteView, WorldAsked};
 use super::outlined_area::{Approach, OutlinedArea};
 use super::panel_load::PanelLoad;
@@ -656,6 +657,8 @@ pub(crate) struct MapPanelState
     pub(crate) dimmed: bool,
     /// The world itself instead of the picture.
     pub(crate) satellite: SatelliteView,
+    /// The world in three dimensions in the place of the map.
+    pub(crate) flight: Flight,
     /// Both of them small, for the switch between them.
     pub(crate) ground_thumbnails: GroundThumbnails,
     /// The symbols of the manager stand on the markers, not the icons of the game.
@@ -779,6 +782,7 @@ impl MapPanelState
         }
         self.follow_sharpening(context);
         self.satellite.follow(context, self.map.as_deref(), reading.install_root);
+        self.flight.follow(context, self.map.as_deref(), reading.install_root, self.camera.center);
         if let Some(map) = self.map.as_ref().filter(|_| return self.land_shown)
         {
             ShownMap::find_land_area(map, context);
@@ -992,6 +996,7 @@ impl MapPanelState
         self.sharpening = None;
         self.textures = super::map_textures::MapTextures::default();
         self.satellite.forget();
+        self.flight.forget();
         self.error = None;
         self.notice = None;
         self.search.clear();

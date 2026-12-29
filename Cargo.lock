@@ -2813,6 +2813,7 @@ dependencies = [
  "sa-mod-manager-gta-sa-save",
  "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-logo",
+ "sa-mod-manager-world-flight",
  "serde",
  "serde_json",
 ]
@@ -3208,6 +3209,15 @@ dependencies = [
  "sa-mod-manager-volition-codecs",
  "sa-mod-manager-world-scene",
  "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-world-flight"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-world-scene",
+ "wgpu",
 ]
 
 [[package]]

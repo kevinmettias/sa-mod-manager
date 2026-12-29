@@ -67,6 +67,16 @@ hints! {
         why: "You can bring its coast to any place and see how far it reaches from there.",
         when: "Drag the map to compare it with one city after the other. Another click on its line in the list takes it away.",
     }
+    FLIGHT = "3D view" {
+        what: "The buildings, bridges and hills of the game itself in the place of the map, with your markers in it. Drag to go somewhere, hold the right button or Shift and drag to turn and lean, and use the wheel to come closer. T turns it on and off.",
+        why: "You see how high something lies, what stands around it, and how to get up there.",
+        when: "When a marker is on a roof or below a bridge, or just to look at the city.",
+    }
+    COMPASS = "Turn north up" {
+        what: "The red end of the needle points to the north. A click turns the view so that north is up again, as it is on the map.",
+        why: "After some turns it is easy to lose the direction.",
+        when: "Before you compare what you see with the map of the game. Q and E turn the view as well.",
+    }
     LAND_ELSEWHERE = "Outside of these" {
         what: "Land that the game gives to none of the places in this list.",
         why: "The list adds up to all land with it.",

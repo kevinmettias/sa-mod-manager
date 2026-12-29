@@ -25,6 +25,7 @@ mod category_spotlight;
 mod closed_areas;
 mod closed_line;
 mod district_shares;
+mod flight_canvas;
 mod floating_windows;
 mod found_places;
 mod further_places;
@@ -51,6 +52,7 @@ mod name_room;
 mod next_places;
 mod next_tag;
 mod no_map;
+mod on_the_ground;
 mod open_sea;
 mod own_map;
 mod own_pins;
@@ -78,6 +80,7 @@ mod what_follows;
 pub(super) use self::pointed::light_row;
 
 use self::canvas::map_canvas;
+use self::flight_canvas::flight_canvas;
 use self::changes_card::changes_card;
 use self::land_card::{land_card, land_list};
 use self::map_outline::{ground_outline, list_outline};
@@ -350,7 +353,9 @@ impl ManagerWindow
                 (false, _) => changes_card(ui, canvas, &mut self.map_panel, &map),
             };
             action = card.or(action.take());
-            if let Some(clicked) = map_canvas(ui, &mut self.map_panel, &map)
+            let is_flight = self.map_panel.flight.is_wanted && map.has_world();
+            let clicked = if is_flight { flight_canvas(ui, &mut self.map_panel, &map) } else { map_canvas(ui, &mut self.map_panel, &map) };
+            if let Some(clicked) = clicked
             {
                 action = Some(clicked);
             }
