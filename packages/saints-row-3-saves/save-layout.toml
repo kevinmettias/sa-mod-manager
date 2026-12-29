@@ -1678,6 +1678,15 @@ category = "header"
 description = "Save header, clock and collectible summary."
 source = "SR:TT save game schema; owner saves 2026-12-15"
 
+# Presets: edits offered by name in the save editor and by `saves patch --preset`.
+# Money of more than that stays as it is.
+
+[[format.preset]]
+id = "money"
+name = "Five million dollars"
+description = "Raises the money to $5,000,000. All upgrades and properties together cost $3,078,450. It buys nothing."
+set = [{ field = "player.money", at_least = 5000000 }]
+
 # The player profile beside the saves. It holds one set of statistics for every save together, so
 # nothing here belongs to a single one. The game never reads statistics 0 to 67 from a save: what
 # they count for an achievement is counted here.

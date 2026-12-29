@@ -5363,6 +5363,9 @@ them found. The checklist and the percentage are as before in both cases.
 - Its stunt jumps and barnstormings can be marked in the save. Marked in the older of two real saves, the one
   jump and the one barnstorming between them give the same bytes that the game wrote. A marked save has not
   been loaded in the game yet.
+- The first page of the save editor has 95 values of it by name and with their units: money, respect, shots,
+  kills, vehicles, distances, stunts and activities. It had none. The money can be changed, there or with the
+  preset `money`. The statistics can only be read, since the game keeps them for the whole account as well.
 - Five items said to be off Loren Square are named after Sierra Point, where they are.
 - A city that is all the player's keeps the colors of its map; only the outline of the ground is drawn.
 - `map --route --from` refuses a place that is not on the map, and says how far the map goes.

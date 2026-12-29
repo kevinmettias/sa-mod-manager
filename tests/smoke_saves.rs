@@ -708,6 +708,41 @@ fn a_stunt_is_marked_with_both_of_its_counters_and_taken_back()
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 
+/// The fields that the values of a sheet are read from.
+fn fields_of_sheet(package: &str) -> Vec<String>
+{
+    let sheet = fs::read_to_string(repo_fixture(&["packages", package, "save-editor.toml"])).expect("read the sheet");
+    let sheet: toml::Table = toml::from_str(&sheet).expect("the sheet parses");
+    let list = |table: &toml::Value, key: &str| return table.get(key).and_then(toml::Value::as_array).cloned().unwrap_or_default();
+    let groups = sheet.get("group").and_then(toml::Value::as_array).expect("the groups");
+    let values = groups.iter().flat_map(|group| return list(group, "value"));
+    let fields = values.flat_map(|value| return value.get("field").cloned().into_iter().chain(list(&value, "fields")).collect::<Vec<_>>());
+    return fields.filter_map(|field| return field.as_str().filter(|field| return !field.is_empty()).map(str::to_string)).collect();
+}
+
+#[test]
+fn every_value_of_the_sheet_of_saints_row_the_third_is_in_its_save()
+{
+    let root = temp_root("whole-sheet");
+    let save = root.join("sr3save_01.sr3s_pc");
+    fs::write(&save, save_with_two_stunts()).expect("write the save");
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let run = |arguments: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, arguments, &env).stdout).trim().to_string();
+    let save = save.display().to_string();
+    let read: serde_json::Value = serde_json::from_str(&run(&["saves", "values", &save, "--json"])).expect("the command prints JSON");
+    let told: Vec<&str> = named_fields(&read).into_iter().filter_map(|field| return field.get("address")?.as_str()).collect();
+    let named = fields_of_sheet("saints-row-3-saves");
+    let lost: Vec<&String> = named.iter().filter(|field| return !told.contains(&field.as_str())).collect();
+    assert!(named.len() >= 100, "{} fields", named.len());
+    assert!(lost.is_empty(), "the sheet names what the save does not have: {lost:?}");
+
+    let richer = root.join("richer.sr3s_pc").display().to_string();
+    run(&["saves", "patch", &save, "--preset", "money", "--output", &richer]);
+    assert_eq!(run(&["saves", "get", &richer, "player.money"]), "5000000.00");
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
 /// A copy of the packages in which the one of Saints Row 2 has a preset more.
 fn package_with_a_preset(root: &std::path::Path) -> PathBuf
 {

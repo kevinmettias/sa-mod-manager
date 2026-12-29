@@ -1,0 +1,481 @@
+# What a player looks for in a save of Saints Row: The Third, in both editions.
+#
+# The statistics are named by the list in the program, whose order the save has. The page of
+# this save in docs/formats has the evidence. They can only be read: the game keeps them a
+# second time for the whole account, in `sr3DEF_PROFILE` beside the saves, and counts the
+# achievements from there.
+#
+# Meters and seconds are proven by the challenges, which count the same things. The "hit
+# pct" of the program is a number of hits in the save.
+#
+# Missions, stores, upgrades, homies and the like are on the checklist, and so are the
+# goals of the challenges.
+
+# The save counts the levels from 0.
+[[names]]
+id = "respect-levels"
+values = [
+    [0, "1"], [1, "2"], [2, "3"], [3, "4"], [4, "5"], [5, "6"], [6, "7"], [7, "8"], [8, "9"], [9, "10"],
+    [10, "11"], [11, "12"], [12, "13"], [13, "14"], [14, "15"], [15, "16"], [16, "17"], [17, "18"], [18, "19"], [19, "20"],
+    [20, "21"], [21, "22"], [22, "23"], [23, "24"], [24, "25"], [25, "26"], [26, "27"], [27, "28"], [28, "29"], [29, "30"],
+    [30, "31"], [31, "32"], [32, "33"], [33, "34"], [34, "35"], [35, "36"], [36, "37"], [37, "38"], [38, "39"], [39, "40"],
+    [40, "41"], [41, "42"], [42, "43"], [43, "44"], [44, "45"], [45, "46"], [46, "47"], [47, "48"], [48, "49"], [49, "50"],
+]
+
+[[group]]
+name = "Money and respect"
+
+[[group.value]]
+name = "Money"
+also_called = ["cash"]
+unit = "$"
+field = "player.money"
+
+[[group.value]]
+name = "Respect level"
+note = "At 50, the last one, every upgrade is for sale."
+field = "player.respect_level_minus_one"
+names = "respect-levels"
+
+[[group.value]]
+name = "Respect earned in all"
+also_called = ["xp"]
+field = "statistics.total_respect"
+
+[[group.value]]
+name = "Earned in activities"
+unit = "$"
+field = "statistics.activity_cash_earned"
+
+[[group.value]]
+name = "Earned in diversions"
+unit = "$"
+field = "statistics.diversion_cash_earned"
+
+[[group.value]]
+name = "Spent on upgrades"
+unit = "$"
+field = "statistics.upgrades_cash_spent"
+
+[[group.value]]
+name = "Spent on vehicles"
+also_called = ["Rim Jobs", "mods"]
+unit = "$"
+field = "statistics.car_customization_cash_spent"
+
+[[group.value]]
+name = "Spent on clothes and looks"
+also_called = ["Planet Saints"]
+unit = "$"
+field = "statistics.customization_items_cash_spent"
+
+[[group]]
+name = "Shooting"
+columns = ["Shots", "Hits"]
+
+[[group.value]]
+name = "Pistols"
+fields = ["statistics.pistol_shots_fired", "statistics.pistol_hit_pct"]
+
+[[group.value]]
+name = "Submachine guns"
+fields = ["statistics.smg_shots_fired", "statistics.smg_hit_pct"]
+
+[[group.value]]
+name = "Shotguns"
+fields = ["statistics.shotgun_shots_fired", "statistics.shotgun_hit_pct"]
+
+[[group.value]]
+name = "Assault rifles"
+fields = ["statistics.rifle_shots_fired", "statistics.rifle_hit_pct"]
+
+[[group.value]]
+name = "Sniper rifles"
+fields = ["statistics.sniper_shots_fired", "statistics.sniper_hit_pct"]
+
+[[group.value]]
+name = "Explosives"
+fields = ["statistics.rpg_shots_fired", "statistics.rpg_hit_pct"]
+
+[[group.value]]
+name = "Special weapons"
+fields = ["statistics.special_ammo_used", "statistics.special_hit_pct"]
+
+[[group.value]]
+name = "Thrown weapons"
+fields = ["statistics.thrown_weapon_uses", "statistics.thrown_hit_pct"]
+
+[[group]]
+name = "Killed"
+
+[[group.value]]
+name = "Gang members"
+note = "The three gangs together."
+field = "statistics.gang_members_killed"
+
+[[group.value]]
+name = "Morningstar"
+field = "statistics.morningstar_killed"
+
+[[group.value]]
+name = "Deckers"
+field = "statistics.deckers_killed"
+
+[[group.value]]
+name = "Luchadores"
+field = "statistics.luchadores_killed"
+
+[[group.value]]
+name = "Police and STAG"
+also_called = ["cops"]
+note = "Police, SWAT and STAG together."
+field = "statistics.law_enforcement_killed"
+
+[[group.value]]
+name = "Police"
+also_called = ["cops"]
+field = "statistics.beat_cops_killed"
+
+[[group.value]]
+name = "SWAT"
+field = "statistics.swat_killed"
+
+[[group.value]]
+name = "STAG"
+field = "statistics.stag_killed"
+
+[[group.value]]
+name = "Civilians"
+field = "statistics.civilians_killed"
+
+[[group.value]]
+name = "Mascots"
+field = "statistics.mascots_killed"
+
+[[group.value]]
+name = "Brutes"
+field = "statistics.brutes_killed"
+
+[[group.value]]
+name = "Morningstar specialists"
+also_called = ["snipers"]
+field = "statistics.morningstar_specialists_killed"
+
+[[group.value]]
+name = "Decker specialists"
+field = "statistics.decker_specialists_killed"
+
+[[group.value]]
+name = "Luchadore specialists"
+also_called = ["grenadiers"]
+field = "statistics.luchador_specialists_killed"
+
+[[group.value]]
+name = "STAG commandos"
+field = "statistics.stag_commandos_killed"
+
+[[group]]
+name = "How they went down"
+
+[[group.value]]
+name = "Headshots"
+field = "statistics.headshot_kills"
+
+[[group.value]]
+name = "Run over"
+also_called = ["roadkill"]
+field = "statistics.people_run_over"
+
+[[group.value]]
+name = "With grenades"
+field = "statistics.grenade_kills"
+
+[[group.value]]
+name = "Without a weapon"
+also_called = ["melee"]
+field = "statistics.unarmed_kills"
+
+[[group.value]]
+name = "With a human shield in hand"
+field = "statistics.human_shield_kills"
+
+[[group.value]]
+name = "By a beatdown"
+field = "statistics.beatdown_kills"
+
+[[group.value]]
+name = "With The Penetrator"
+field = "statistics.dildo_bat_kills"
+
+[[group.value]]
+name = "Multi-kills"
+field = "statistics.multi_kill_total_multi_kills"
+
+[[group.value]]
+name = "Nut shots"
+field = "statistics.nut_shot_total_nut_shots"
+
+[[group.value]]
+name = "Hits with a Fart in a Jar"
+field = "statistics.fart_in_a_jar_hits"
+
+[[group.value]]
+name = "Human shields taken"
+field = "statistics.human_shield_total_shields_taken"
+
+[[group.value]]
+name = "Hostages taken"
+field = "statistics.hostage_hostages_taken"
+
+[[group]]
+name = "Vehicles"
+
+[[group.value]]
+name = "Hijacked"
+also_called = ["carjackings"]
+field = "statistics.vehicles_hijacked"
+
+[[group.value]]
+name = "Destroyed in all"
+field = "statistics.vehicles_destroyed"
+
+[[group.value]]
+name = "Cars destroyed"
+field = "statistics.cars_destroyed"
+
+[[group.value]]
+name = "Motorcycles destroyed"
+also_called = ["bikes"]
+field = "statistics.bikes_destroyed"
+
+[[group.value]]
+name = "Tanks destroyed"
+field = "statistics.tanks_destroyed"
+
+[[group.value]]
+name = "Helicopters destroyed"
+field = "statistics.helicopters_destroyed"
+
+[[group.value]]
+name = "Airplanes destroyed"
+field = "statistics.airplanes_destroyed"
+
+[[group.value]]
+name = "Boats destroyed"
+field = "statistics.watercraft_destroyed"
+
+[[group.value]]
+name = "Of the police"
+also_called = ["cops"]
+field = "statistics.police_vehicles_destroyed"
+
+[[group.value]]
+name = "Of STAG"
+field = "statistics.stag_vehicles_destroyed"
+
+[[group.value]]
+name = "Of the Morningstar"
+field = "statistics.morningstar_vehicles_destroyed"
+
+[[group.value]]
+name = "Of the Deckers"
+field = "statistics.decker_vehicles_destroyed"
+
+[[group.value]]
+name = "Of the Luchadores"
+field = "statistics.luchador_vehicles_destroyed"
+
+[[group.value]]
+name = "Customized"
+also_called = ["Rim Jobs"]
+field = "statistics.cars_customized"
+
+[[group]]
+name = "Distance"
+
+[[group.value]]
+name = "By car"
+unit = "m"
+field = "statistics.distance_by_car"
+
+[[group.value]]
+name = "By motorcycle"
+also_called = ["bike"]
+unit = "m"
+field = "statistics.distance_by_bike"
+
+[[group.value]]
+name = "By boat"
+unit = "m"
+field = "statistics.distance_by_watercraft"
+
+[[group.value]]
+name = "By air"
+also_called = ["helicopter", "airplane", "VTOL"]
+unit = "m"
+field = "statistics.distance_by_aircraft"
+
+[[group.value]]
+name = "By parachute"
+unit = "m"
+field = "statistics.parachute_distance_travelled"
+
+[[group]]
+name = "Stunts and diversions"
+columns = ["Best", "In all"]
+
+[[group.value]]
+name = "Big air"
+unit = "m"
+fields = ["statistics.big_air_longest_jump", "statistics.big_air_total_distance"]
+
+[[group.value]]
+name = "Drifting"
+unit = "m"
+fields = ["statistics.drifting_longest_distance", "statistics.drifting_total_distance"]
+
+[[group.value]]
+name = "Wheelies"
+unit = "m"
+fields = ["statistics.wheelie_longest_distance", "statistics.wheelie_total_distance"]
+
+[[group.value]]
+name = "Stoppies"
+unit = "m"
+fields = ["", "statistics.stoppie_total_distance"]
+
+[[group.value]]
+name = "On two wheels"
+unit = "m"
+fields = ["", "statistics.two_wheels_total_distance"]
+
+[[group.value]]
+name = "In the oncoming lane"
+unit = "m"
+fields = ["", "statistics.wrong_way_total_distance"]
+
+[[group.value]]
+name = "Through the windshield"
+unit = "m"
+fields = ["", "statistics.windshield_cannon_total_distance"]
+
+[[group.value]]
+name = "Vehicle surfing"
+unit = "s"
+fields = ["statistics.vehicle_surfing_longest_time", "statistics.vehicle_surfing_total_time_surfing"]
+
+[[group.value]]
+name = "Streaking"
+unit = "s"
+fields = ["", "statistics.streaking_total_time"]
+
+[[group.value]]
+name = "Near misses"
+fields = ["", "statistics.near_miss_total_missed_vehicles"]
+
+[[group.value]]
+name = "Base jumps on the target"
+fields = ["", "statistics.base_jumping_successes"]
+
+[[group]]
+name = "Respect earned by stunts and diversions"
+
+[[group.value]]
+name = "Big air"
+field = "statistics.big_air_respect_earned"
+
+[[group.value]]
+name = "Drifting"
+field = "statistics.drifting_respect_earned"
+
+[[group.value]]
+name = "Wheelies"
+field = "statistics.wheelie_respect_earned"
+
+[[group.value]]
+name = "Stoppies"
+field = "statistics.stoppie_respect_earned"
+
+[[group.value]]
+name = "On two wheels"
+field = "statistics.two_wheels_respect_earned"
+
+[[group.value]]
+name = "In the oncoming lane"
+field = "statistics.wrong_way_respect_earned"
+
+[[group.value]]
+name = "Through the windshield"
+field = "statistics.windshield_cannon_respect_earned"
+
+[[group.value]]
+name = "Vehicle surfing"
+field = "statistics.vehicle_surfing_respect_earned"
+
+[[group.value]]
+name = "Streaking"
+field = "statistics.streaking_respect_earned"
+
+[[group.value]]
+name = "Near misses"
+field = "statistics.near_miss_respect_earned"
+
+[[group.value]]
+name = "Base jumps on the target"
+field = "statistics.base_jumping_respect_earned"
+
+[[group]]
+name = "Activities"
+
+[[group.value]]
+name = "Insurance Fraud: claimed"
+unit = "$"
+field = "statistics.fraud_cash_claimed"
+
+[[group.value]]
+name = "Insurance Fraud: longest dive"
+unit = "m"
+field = "statistics.fraud_longest_dive_distance"
+
+[[group.value]]
+name = "Heli Assault: targets destroyed"
+field = "statistics.heli_assault_targets_destroyed"
+
+[[group.value]]
+name = "Tank Mayhem: damage done"
+unit = "$"
+field = "statistics.tank_mayhem_damage_done"
+
+[[group.value]]
+name = "Mayhem: damage done"
+unit = "$"
+field = "statistics.mayhem_damage_done"
+
+[[group.value]]
+name = "Professor Genki: money won"
+also_called = ["Super Ethical Reality Climax"]
+unit = "$"
+field = "statistics.running_man_cash_earned"
+
+[[group.value]]
+name = "Respect earned in activities"
+field = "statistics.activity_respect_earned"
+
+[[group]]
+name = "People"
+
+[[group.value]]
+name = "Compliments paid"
+field = "statistics.compliments"
+
+[[group.value]]
+name = "Taunts"
+field = "statistics.taunting_total_taunts_given"
+
+[[group.value]]
+name = "Gang members taunted"
+field = "statistics.gang_members_taunted"
+
+[[group.value]]
+name = "Grabbed by a brute"
+field = "statistics.times_grabbed_by_a_brute"
