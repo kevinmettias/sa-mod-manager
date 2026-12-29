@@ -113,6 +113,11 @@ hints! {
         why: "You see on whose ground you are, and where yours ends.",
         when: "When you fight for territory, or want to know who is out for you in a street.",
     }
+    TURF_ALL = "Territories" {
+        what: "How many territories the game has. The coloured squares behind it say which gang holds how many of them in this save.",
+        why: "It tells what the numbers beside it are out of.",
+        when: "When you want to know how much of the city is still to be won.",
+    }
     TURF_COUNT = "Territories of this gang" {
         what: "The colour that this gang has on the map, and how many territories it holds in the open save.",
         why: "The numbers tell which gang is strong and how much is left to take.",

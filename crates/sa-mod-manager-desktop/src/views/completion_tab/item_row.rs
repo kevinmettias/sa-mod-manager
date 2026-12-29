@@ -176,20 +176,25 @@ impl ItemRow<'_>
         painter.galley(pos2(name_end, end_top), end, self.end_color);
     }
 
-    /// The name, and after it who gives the item.
+    /// The name, and after it who gives the item where the whole of that fits: the first
+    /// letter of a person tells nobody anything.
     fn name_line(&self, ui: &egui::Ui, room: f32) -> std::sync::Arc<egui::Galley>
     {
         let colors = colors(ui);
         let font = egui::TextStyle::Body.resolve(ui.style());
         let words = ui.fonts(|fonts| return with_its_end(self.name, fits_in(fonts, &font, room)));
-        let mut line = egui::text::LayoutJob::default();
-        line.append(&words, 0.0, egui::TextFormat::simple(font, colors.text));
+        let line = |person: Option<&str>| {
+            let mut line = egui::text::LayoutJob::default();
+            line.append(&words, 0.0, egui::TextFormat::simple(font.clone(), colors.text));
+            if let Some(person) = person
+            {
+                line.append(person, 8.0, egui::TextFormat::simple(small_font(), colors.muted));
+            }
+            return ui.fonts(|fonts| return fonts.layout_job(line));
+        };
         // An item that is named after the person says it once.
-        if let Some(person) = self.person.filter(|person| return !is_named_after(self.name, person))
-        {
-            line.append(person, 8.0, egui::TextFormat::simple(small_font(), colors.muted));
-        }
-        line.wrap = egui::text::TextWrapping::truncate_at_width(room.max(0.0));
-        return ui.fonts(|fonts| return fonts.layout_job(line));
+        let person = self.person.filter(|person| return !is_named_after(self.name, person));
+        let whole = line(person);
+        return if person.is_none() || whole.size().x <= room { whole } else { line(None) };
     }
 }

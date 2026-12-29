@@ -6,8 +6,8 @@ use std::sync::Arc;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ShownMap, TurfShape, UnseenGround, turf_color};
 use super::super::compact_text::as_sentence;
-use super::super::hint::Said;
 use super::super::hints;
+use super::super::page_parts::counted;
 use super::closed_line::closed_line;
 use super::painted_sign::PaintedSign;
 use super::view_controls::OVERLAY_MARGIN;
@@ -253,8 +253,28 @@ pub(super) fn draw_unseen(painter: &egui::Painter, ground: &UnseenGround, placed
 pub(super) struct TurfLegend
 {
     pub(super) plate: Rect,
-    /// Each gang's colour with its name and number; the last words may be about none.
-    words: Vec<(Option<Color32>, Arc<egui::Galley>)>,
+    words: Vec<(LegendPart, Arc<egui::Galley>)>,
+}
+
+/// What a part of the legend is about.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum LegendPart
+{
+    /// How many territories there are.
+    All,
+    /// A gang with its number of them, in its colour.
+    Gang(Color32),
+    /// That none can be won yet.
+    Waits,
+}
+
+impl LegendPart
+{
+    /// The room of its colour before the words.
+    fn mark_room(self) -> f32
+    {
+        return if matches!(self, Self::Gang(_)) { LEGEND_MARK + 6.0 } else { 0.0 };
+    }
 }
 
 impl TurfLegend
@@ -264,16 +284,21 @@ impl TurfLegend
     pub(super) fn sign_at(&self, territories: &Territories, pointer: Pos2) -> Option<PaintedSign>
     {
         let mut left = self.plate.left() + LEGEND_GAP * 0.25;
-        for (gang, letters) in &self.words
+        for (part, letters) in &self.words
         {
-            let wide = gang.map_or(0.0, |_| return LEGEND_MARK + 6.0) + letters.size().x + LEGEND_GAP;
+            let wide = part.mark_room() + letters.size().x + LEGEND_GAP;
             let room = Rect::from_x_y_ranges(left..=left + wide, self.plate.y_range());
             left += wide;
             if room.contains(pointer)
             {
                 let why = territories.not_counted.as_deref().map(as_sentence).unwrap_or_default();
-                let count = || return Said::from(&hints::map::TURF_COUNT).named(letters.text().to_string());
-                return Some(PaintedSign::new(room, if gang.is_some() { count() } else { Said::from(&hints::map::TURF_WAITS).now(why) }));
+                let said = match part
+                {
+                    LegendPart::All => hints::map::TURF_ALL.named(letters.text().to_string()),
+                    LegendPart::Gang(_) => hints::map::TURF_COUNT.named(letters.text().to_string()),
+                    LegendPart::Waits => hints::map::TURF_WAITS.now(why),
+                };
+                return Some(PaintedSign::new(room, said));
             }
         }
         return None;
@@ -291,23 +316,32 @@ pub(super) fn turf_legend(
 ) -> Option<TurfLegend>
 {
     let style = ui.style();
-    let words: Vec<_> = territories
+    let small = || return FontId::proportional(theme::SMALL_SIZE);
+    let gangs = territories
         .counts()
         .into_iter()
         .map(|(gang, count)| {
             let is_open = territories.not_counted.is_none();
             let font = if gang.is_yours && is_open { theme::strong_font(style, theme::SMALL_SIZE) } else { FontId::proportional(theme::SMALL_SIZE) };
             let ink = if is_open { colors(ui).text } else { colors(ui).muted };
-            return (Some(turf_color(territories, gang)), painter.layout_no_wrap(format!("{} {count}", gang.name), font, ink));
+            return (LegendPart::Gang(turf_color(territories, gang)), painter.layout_no_wrap(format!("{} {count}", gang.name), font, ink));
         })
         .chain(territories.not_counted.iter().map(|_| {
-            let font = FontId::proportional(theme::SMALL_SIZE);
-            return (None, painter.layout_no_wrap("cannot be won yet".to_string(), font, colors(ui).text));
-        }))
-        .collect();
-    let width: f32 = words.iter().map(|(gang, letters)| return gang.map_or(0.0, |_| return LEGEND_MARK + 6.0) + letters.size().x + LEGEND_GAP).sum::<f32>() + LEGEND_GAP * 0.5;
+            return (LegendPart::Waits, painter.layout_no_wrap("cannot be won yet".to_string(), small(), colors(ui).text));
+        }));
+    let all = painter.layout_no_wrap(counted(territories.held.len(), "territory", "territories"), small(), colors(ui).muted);
+    let mut words: Vec<(LegendPart, Arc<egui::Galley>)> = std::iter::once((LegendPart::All, all)).chain(gangs).collect();
+    let width_of = |words: &[(LegendPart, Arc<egui::Galley>)]| {
+        return words.iter().map(|(part, letters)| return part.mark_room() + letters.size().x + LEGEND_GAP).sum::<f32>() + LEGEND_GAP * 0.5;
+    };
     let height = Rangef::new(floor - OVERLAY_MARGIN - LEGEND_HEIGHT, floor - OVERLAY_MARGIN);
     let seen = seen_at(height);
+    if width_of(&words) > seen.span()
+    {
+        // Who has how many matters more than how many there are.
+        words.remove(0);
+    }
+    let width = width_of(&words);
     if width > seen.span()
     {
         return None;
@@ -324,9 +358,9 @@ pub(super) fn draw_turf_legend(ui: &egui::Ui, painter: &egui::Painter, legend: T
     let middle = plate.center();
     painter.rect(plate, CornerRadius::same(theme::CARD_CORNER), colors(ui).surface, Stroke::new(1.0_f32, colors(ui).line), egui::StrokeKind::Inside);
     let mut left = plate.left() + LEGEND_GAP * 0.75;
-    for (gang, letters) in words
+    for (part, letters) in words
     {
-        if let Some(color) = gang
+        if let LegendPart::Gang(color) = part
         {
             let mark = Rect::from_min_size(pos2(left, middle.y - LEGEND_MARK / 2.0), vec2(LEGEND_MARK, LEGEND_MARK));
             painter.rect_filled(mark, CornerRadius::same(2), color);
