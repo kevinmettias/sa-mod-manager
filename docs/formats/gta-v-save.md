@@ -1197,6 +1197,9 @@ in no file either; the package lists them by name, with its source (`packages/gt
 | Places of | Script |
 | --- | --- |
 | weapons, health packs, body armour and parachutes that come back | `pickup_controller.c`: 129 weapons, 76 health packs, 46 armours and 2 parachutes; each is created with `SET_PICKUP_REGENERATION_TIME(…, 600000)`, ten minutes |
+| 44 shops with their names | `shop_controller.c`: one function gives the place of a shop by its number, another the key of its name; from 44 on they are of GTA Online |
+| bars, cinemas, tennis courts, golf, darts, the strip and comedy club, Tequi-la-la, shooting ranges, the cable car, fairground rides, yoga, car washes | `standard_global_init.c`: the marks of the map, each with the number of its picture (93 bar, 135 cinema, 122 tennis, 109 golf, 103 darts, 121 strip club, 102 comedy club, 136 music venue, 119 shooting range, 36 cable car, 266 fairground, 197 yoga, 100 car wash). A second mark for darts, in Tequi-la-la, is left out: whether it can be played there was not checked |
+| 5 hospitals, 7 police stations | `standard_global_init.c`: where the player goes on after dying and after an arrest |
 | the same and money in the 12 wrecks under water | `underwaterpickups.c`: created again when the player returns to the wreck; the money and the heavy weapons once a game day |
 | health packs in the homes | `savegame_bed.c` |
 | start of each mission | `standard_global_init.c`: the mission table names a blip, and the blip table gives its place; some blips have one place for each character |

@@ -6030,3 +6030,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The 80 garments for sale stand under the Russian Shop (34), Modo (24) and Perseus (22), with the way to the nearest shop
   and a route through all of them. The checklist named shops in Bohan and Alderney that the game does not have.
 - One place in Westminster has an icon that is not known yet, and is not shown.
+
+### 2026-12-29 — the map of GTA V lists its bars, clubs, games and shops
+
+- Bars, cinemas, tennis courts, golf, darts, the clubs, shooting ranges, the cable car, fairground rides and yoga; Ammu-Nation,
+  Los Santos Customs, the four clothes shops, masks, barbers and tattoo parlors by their names; car washes, hospitals and
+  police stations: 90 places in 25 kinds.
+- The package has their headings and marks. The coordinates stand in the scripts alone (`docs/formats/gta-v-save.md`,
+  "Marker positions"), so they are in the user's own `map.toml`, as those of the pickups are.

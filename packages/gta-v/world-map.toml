@@ -480,6 +480,132 @@ listed_under = "Pickups that come back"
 symbol = "💰"
 note = "The case is back when a game day has passed since you took one, or after you load a save."
 
+# Where to play, drink and buy. Where they are is in the scripts alone, so the map file of the user has it.
+[[places]]
+name = "Bars"
+listed_under = "Things to do"
+symbol = "🍺"
+
+[[places]]
+name = "Cinemas"
+listed_under = "Things to do"
+symbol = "🎬"
+
+[[places]]
+name = "Tennis courts"
+listed_under = "Things to do"
+symbol = "🎾"
+
+[[places]]
+name = "Golf"
+listed_under = "Things to do"
+symbol = "⛳"
+
+[[places]]
+name = "Darts"
+listed_under = "Things to do"
+symbol = "🎯"
+
+[[places]]
+name = "Strip club"
+listed_under = "Things to do"
+symbol = "💋"
+
+[[places]]
+name = "Comedy club"
+listed_under = "Things to do"
+symbol = "🎭"
+
+[[places]]
+name = "Music venue"
+listed_under = "Things to do"
+symbol = "🎸"
+
+[[places]]
+name = "Shooting ranges"
+listed_under = "Things to do"
+symbol = "🔫"
+
+[[places]]
+name = "Cable car"
+listed_under = "Things to do"
+symbol = "🚠"
+
+[[places]]
+name = "Fairground rides"
+listed_under = "Things to do"
+symbol = "🎡"
+
+[[places]]
+name = "Yoga"
+listed_under = "Things to do"
+symbol = "☯"
+
+[[places]]
+name = "Ammu-Nation"
+listed_under = "Shops"
+symbol = "🔫"
+
+[[places]]
+name = "Los Santos Customs"
+listed_under = "Shops"
+symbol = "🔧"
+
+[[places]]
+name = "Beeker's Garage"
+listed_under = "Shops"
+symbol = "🔧"
+
+[[places]]
+name = "Binco"
+listed_under = "Shops"
+symbol = "👕"
+
+[[places]]
+name = "Discount Store"
+listed_under = "Shops"
+symbol = "👕"
+
+[[places]]
+name = "Suburban"
+listed_under = "Shops"
+symbol = "👕"
+
+[[places]]
+name = "Ponsonbys"
+listed_under = "Shops"
+symbol = "👕"
+
+[[places]]
+name = "Masks"
+listed_under = "Shops"
+symbol = "🎭"
+
+[[places]]
+name = "Barbers"
+listed_under = "Shops"
+symbol = "💈"
+
+[[places]]
+name = "Tattoo parlors"
+listed_under = "Shops"
+symbol = "✒"
+
+[[places]]
+name = "Car washes"
+listed_under = "Services"
+symbol = "🚿"
+
+[[places]]
+name = "Hospitals"
+listed_under = "Services"
+symbol = "✚"
+
+[[places]]
+name = "Police stations"
+listed_under = "Services"
+symbol = "👮"
+
 [symbols]
 skills = "🏋"
 missions = "🎬"
