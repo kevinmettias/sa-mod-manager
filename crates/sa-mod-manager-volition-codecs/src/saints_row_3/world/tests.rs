@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use super::frame::seen_picture;
 use super::super::test_archives::container_archive;
 use super::*;
 
@@ -318,6 +319,13 @@ fn a_shape_is_its_first_group_with_the_materials_that_can_be_seen()
     let coarse = city_shapes(&town, &[name(&world.placed[1])], 50.0).expect("a shape");
     assert_eq!(coarse[0], Shape::default(), "all of it is smaller");
     assert!(city_shapes(&town, &["g9:0.0.0.:0.0.0.".to_string()], 0.0).is_err());
+}
+
+#[test]
+fn a_surface_that_only_tells_the_game_something_is_not_seen()
+{
+    assert_eq!(seen_picture("wave_killer.tga".to_string()), None);
+    assert_eq!(seen_picture("roof_d.tga".to_string()).as_deref(), Some("roof_d.tga"));
 }
 
 #[test]

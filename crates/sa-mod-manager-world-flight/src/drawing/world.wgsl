@@ -15,6 +15,8 @@ struct View {
     air: vec4<f32>,
     // How large a point of each shadow is, in metres.
     shadow_points: vec4<f32>,
+    // Where the upper left corner of the paint on the ground lies, and how far it reaches.
+    paint: vec4<f32>,
 };
 
 // The rows of a matrix without its last one.
@@ -30,7 +32,9 @@ struct Thing {
 @group(1) @binding(1) var skin_sampler: sampler;
 @group(2) @binding(0) var shadows: texture_depth_2d_array;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
-@group(2) @binding(2) var depths: texture_depth_multisampled_2d;
+@group(2) @binding(2) var paint: texture_2d<f32>;
+@group(2) @binding(3) var paint_sampler: sampler;
+@group(2) @binding(4) var depths: texture_depth_multisampled_2d;
 
 const BEHIND: u32 = 0x80000000u;
 const SUNLIGHT = vec3<f32>(0.92, 0.84, 0.70);
@@ -133,6 +137,18 @@ fn upright_at(point: Point) -> vec3<f32> {
     return point.upright;
 }
 
+// A surface with the paint of the ground on it: all of it on a street or a roof, and only a
+// breath of it on a wall. What is light or dark below stays so.
+fn painted(color: vec3<f32>, place: vec3<f32>, upright: vec3<f32>) -> vec3<f32> {
+    let at = vec2<f32>(place.x - view.paint.x, view.paint.y - place.y) / view.paint.zw;
+    if any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0)) {
+        return color;
+    }
+    let laid = textureSampleLevel(paint, paint_sampler, at, 0.0) * mix(0.3, 1.0, abs(upright.z));
+    let bright = dot(color, vec3<f32>(0.3, 0.6, 0.1));
+    return color * (1.0 - laid.a) + laid.rgb * (0.35 + 1.0 * bright);
+}
+
 fn lit(color: vec3<f32>, place: vec3<f32>, slope: vec3<f32>) -> vec3<f32> {
     // Both sides of a surface can be seen, and the one that is seen is lit.
     let to_eye = view.eye.xyz - place;
@@ -146,7 +162,7 @@ fn lit(color: vec3<f32>, place: vec3<f32>, slope: vec3<f32>) -> vec3<f32> {
         reaches = sun_at(place, upright);
     }
     let sky = mix(0.66, 1.0, upright.z * 0.5 + 0.5);
-    return shown(color * (SKYLIGHT * sky + SUNLIGHT * sun * reaches));
+    return painted(shown(color * (SKYLIGHT * sky + SUNLIGHT * sun * reaches)), place, upright);
 }
 
 @fragment

@@ -354,7 +354,7 @@ fn draw_label(painter: &egui::Painter, ClosedLabel { plate, letters, color, .. }
 }
 
 /// The sign for no entry.
-fn draw_barrier(painter: &egui::Painter, point: Pos2, color: Color32)
+pub(super) fn draw_barrier(painter: &egui::Painter, point: Pos2, color: Color32)
 {
     if !painter.clip_rect().expand(BARRIER).contains(point)
     {

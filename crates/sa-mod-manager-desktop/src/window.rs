@@ -141,7 +141,7 @@ pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
 pub(super) use self::land_area::LandArea;
 pub(super) use self::map_satellite::{SatelliteView, painted_world};
-pub(super) use self::flight::Flown;
+pub(super) use self::flight::{Flown, GroundColors};
 #[cfg(test)]
 pub(super) use self::flight::{Flight, Pose};
 pub use self::map_satellite::WorldAsked;

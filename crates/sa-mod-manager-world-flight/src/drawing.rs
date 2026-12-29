@@ -5,6 +5,8 @@ mod pipelines;
 mod stock;
 mod sunlight;
 
+use std::sync::Arc;
+
 use sa_mod_manager_world_scene::Placed;
 
 pub(crate) use self::sunlight::corners_of;
@@ -13,6 +15,7 @@ use self::stock::{Card, Stock};
 use self::sunlight::{POINTS, SunView, TOWARD_SUN};
 use crate::camera::{Camera, Seen};
 use crate::choice::{Chosen, missed_within};
+use crate::ground_paint::GroundPaint;
 use crate::loading::Loading;
 use crate::mesh::Cover;
 use crate::plan::Plan;
@@ -26,7 +29,7 @@ const AIR: [f32; 3] = [0.62, 0.74, 0.86];
 /// How far one sees in it when standing on the ground, and more from higher up.
 const CLEAR_AIR: (f32, f32) = (5200.0, 5.0);
 /// How many numbers the shader gets about the view.
-const VIEW_NUMBERS: usize = 16 * 3 + 4 * 7;
+const VIEW_NUMBERS: usize = 16 * 3 + 4 * 8;
 
 /// What the graphics card has to be asked for.
 #[must_use]
@@ -59,7 +62,7 @@ pub struct Drawing
 {
     pipelines: Pipelines,
     stock: Stock,
-    plan: std::sync::Arc<Plan>,
+    plan: Arc<Plan>,
     view: wgpu::Buffer,
     view_group: wgpu::BindGroup,
     /// The numbers of the things that are drawn, for the picture and for both shadows.
@@ -68,6 +71,9 @@ pub struct Drawing
     shadow_array: wgpu::TextureView,
     shadow_sampler: wgpu::Sampler,
     light: wgpu::BindGroup,
+    /// What is painted on the ground, and what it was made from.
+    paint: wgpu::TextureView,
+    painted: Option<Arc<GroundPaint>>,
     picture_sampler: wgpu::Sampler,
     water: (wgpu::Buffer, u32),
     canvas: Option<Canvas>,
@@ -114,6 +120,31 @@ fn group(device: &wgpu::Device, name: &str, layout: &wgpu::BindGroupLayout, reso
     return device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some(name), layout, entries: &entries });
 }
 
+/// What all surfaces need to be lit: the shadows, and the paint on the ground.
+fn in_light<'a>(shadows: &'a wgpu::TextureView, compared: &'a wgpu::Sampler, paint: &'a wgpu::TextureView, smooth: &'a wgpu::Sampler) -> [wgpu::BindingResource<'a>; 4]
+{
+    return [wgpu::BindingResource::TextureView(shadows), wgpu::BindingResource::Sampler(compared), wgpu::BindingResource::TextureView(paint), wgpu::BindingResource::Sampler(smooth)];
+}
+
+/// A picture with so many points a side.
+fn paint_of(card: Card<'_>, side: u32, points: &[[u8; 4]]) -> wgpu::TextureView
+{
+    let size = wgpu::Extent3d { width: side, height: side, depth_or_array_layers: 1 };
+    let texture = card.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("paint"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: PICTURE,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(side.saturating_mul(4)), rows_per_image: None };
+    card.queue.write_texture(texture.as_image_copy(), points.as_flattened(), layout, size);
+    return texture.create_view(&wgpu::TextureViewDescriptor::default());
+}
+
 /// A depth that is written, and begins with this everywhere.
 fn kept_depth(view: &wgpu::TextureView, cleared: f32) -> wgpu::RenderPassDepthStencilAttachment<'_>
 {
@@ -122,7 +153,7 @@ fn kept_depth(view: &wgpu::TextureView, cleared: f32) -> wgpu::RenderPassDepthSt
 }
 
 /// What the shader is told about the view, in the order it has it.
-fn view_bytes(seen: &Seen, suns: &[SunView; 2]) -> Vec<u8>
+fn view_bytes(seen: &Seen, suns: &[SunView; 2], paint: Option<&GroundPaint>) -> Vec<u8>
 {
     let with = |[x, y, z]: [f32; 3], last: f32| return [x, y, z, last];
     let [close, wide] = suns;
@@ -135,6 +166,8 @@ fn view_bytes(seen: &Seen, suns: &[SunView; 2]) -> Vec<u8>
         with(TOWARD_SUN, 0.0),
         with(AIR, clear),
         [close.point(), wide.point(), 0.0, 0.0],
+        // Without paint the place is far beyond the world.
+        paint.map_or([1e9, 1e9, 1.0, 1.0], |paint| return [paint.corner[0], paint.corner[1], paint.sides[0], paint.sides[1]]),
     ];
     let matrices = [seen.matrix(), close.matrix(), wide.matrix()];
     return bytes_of(matrices.into_iter().flatten().chain(vectors).flatten());
@@ -174,11 +207,13 @@ impl Drawing
         let shadow_array = shadow.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2Array), ..wgpu::TextureViewDescriptor::default() });
         let smooth = wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..wgpu::SamplerDescriptor::default() };
         let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor { compare: Some(wgpu::CompareFunction::LessEqual), ..smooth.clone() });
-        let light = group(device, "light", &pipelines.light_layout, &[wgpu::BindingResource::TextureView(&shadow_array), wgpu::BindingResource::Sampler(&shadow_sampler)]);
+        let picture_sampler = device.create_sampler(&smooth);
+        let paint = paint_of(card, 1, &[[0; 4]]);
+        let light = group(device, "light", &pipelines.light_layout, &in_light(&shadow_array, &shadow_sampler, &paint, &picture_sampler));
         return Self {
             pipelines,
             stock,
-            plan: std::sync::Arc::clone(plan),
+            plan: Arc::clone(plan),
             view,
             view_group,
             chosen: ["seen", "in close shadow", "in wide shadow"].map(|name| return buffer(card, name, wgpu::BufferUsages::VERTEX, &room)),
@@ -186,11 +221,33 @@ impl Drawing
             shadow_array,
             shadow_sampler,
             light,
-            picture_sampler: device.create_sampler(&smooth),
+            paint,
+            painted: None,
+            picture_sampler,
             water: (buffer(card, "water", wgpu::BufferUsages::VERTEX, &bytes_of(water.into_iter().flatten())), corners),
             canvas: None,
             drawn: None,
         };
+    }
+
+    /// Lay this over the ground from now on, or nothing.
+    pub fn paint(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, wanted: Option<&Arc<GroundPaint>>)
+    {
+        let is_same = match (&self.painted, wanted)
+        {
+            (Some(own), Some(wanted)) => Arc::ptr_eq(own, wanted),
+            (own, wanted) => own.is_none() && wanted.is_none(),
+        };
+        if is_same
+        {
+            return;
+        }
+        let card = Card { device, queue };
+        self.paint = wanted.map_or_else(|| return paint_of(card, 1, &[[0; 4]]), |wanted| return paint_of(card, GroundPaint::side(), &wanted.points));
+        self.painted = wanted.cloned();
+        self.light = group(device, "light", &self.pipelines.light_layout, &in_light(&self.shadow_array, &self.shadow_sampler, &self.paint, &self.picture_sampler));
+        // The light on the water is a part of it.
+        (self.canvas, self.drawn) = (None, None);
     }
 
     /// Take what was read meanwhile. Returns whether more may wait already.
@@ -223,7 +280,7 @@ impl Drawing
         let [width, height] = size.map(|side| return side as f32);
         let seen = camera.seen(width / height);
         let suns = SunView::both(camera);
-        queue.write_buffer(&self.view, 0, &view_bytes(&seen, &suns));
+        queue.write_buffer(&self.view, 0, &view_bytes(&seen, &suns, self.painted.as_deref()));
         loading.look_at([camera.target[0], camera.target[1]], self.worth_reading(&seen, height));
         let bodies = &self.stock.bodies;
         let is_there = |body: u32| return bodies.contains_key(&body);
@@ -394,11 +451,9 @@ impl Drawing
         let samples = picture("samples", PICTURE, SAMPLES, wgpu::TextureUsages::empty());
         let depth = picture("depth", DEPTH, SAMPLES, wgpu::TextureUsages::TEXTURE_BINDING);
         let finished = picture("finished", PICTURE, 1, wgpu::TextureUsages::TEXTURE_BINDING);
-        let on_water = group(device, "light on water", &self.pipelines.water_layout, &[
-            wgpu::BindingResource::TextureView(&self.shadow_array),
-            wgpu::BindingResource::Sampler(&self.shadow_sampler),
-            wgpu::BindingResource::TextureView(&depth),
-        ]);
+        let mut resources = in_light(&self.shadow_array, &self.shadow_sampler, &self.paint, &self.picture_sampler).to_vec();
+        resources.push(wgpu::BindingResource::TextureView(&depth));
+        let on_water = group(device, "light on water", &self.pipelines.water_layout, &resources);
         let show = group(device, "show", &self.pipelines.show_layout, &[wgpu::BindingResource::TextureView(&finished), wgpu::BindingResource::Sampler(&self.picture_sampler)]);
         return Canvas { size, samples, picture: finished, depth, on_water, show };
     }

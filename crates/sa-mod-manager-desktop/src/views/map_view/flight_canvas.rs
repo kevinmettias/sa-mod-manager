@@ -9,7 +9,9 @@ use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use sa_mod_manager_world_flight::{Camera, Progress, Seen};
 
 use super::MapAction;
-use super::canvas::{Under, glided_camera, hover_text, wheel_factor};
+use super::canvas::{PLAYER_MARK, PlayerMarks, Under, glided_camera, hover_text, wheel_factor};
+use super::closed_areas::{closed_color, draw_barrier};
+use super::colored_ground::ground_paint;
 use super::ground_switch::ground_switch;
 use super::keys::map_keys;
 use super::lettering::{NameChoice, draw_district_names, note, note_within};
@@ -17,13 +19,15 @@ use super::name_motion::NameMotion;
 use super::markers::{Hit, Marks};
 use super::name_room::Obstacles;
 use super::on_the_ground::{draw_outlines_on_ground, draw_route_on_ground};
+use super::own_pins::{draw_pins_where, marker_menu, pin_at_where, pin_text, place_menu};
 use super::person_names::PersonNames;
 use super::stop_numbers::StopNumbers;
 use super::view_controls::{ControlPlates, corner_buttons, fold_button};
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, ShownMap};
+use super::super::super::window::{DistrictLabel, Flown, MapCamera, MapLook, MapPanelState, MarkerKey, ShownMap};
+use crate::capabilities::world_map::pins::MapPin;
 
 /// So far a drag of one point turns and leans the camera.
 const TURN: f32 = 0.0055;
@@ -34,6 +38,9 @@ const CLOSEST: f32 = 45.0;
 const STEM: f32 = 26.0;
 /// What is done has a stem as well when it is seen from no farther away than this.
 const STEMS_OF_DONE: f32 = 1600.0;
+/// A mark so close to the player's dot gives way to it, upwards by this much.
+const BESIDE_PLAYER: f32 = 34.0;
+const ABOVE_PLAYER: f32 = 34.0;
 /// What is further away than so many times the place in the middle has no mark: all of them
 /// would stand on each other below the horizon.
 const MARKED: f32 = 4.0;
@@ -178,13 +185,27 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     {
         ui.ctx().request_repaint();
     }
-    painter.add(flown.picture(ui.ctx(), canvas, camera));
+    let paint = ground_paint(panel, map, flown);
+    painter.add(flown.picture(ui.ctx(), canvas, camera, paint));
     let sight = Sight { flown, camera, seen: camera.seen(canvas.width() / canvas.height()), canvas };
     fly_by_hand(ui, panel, response, &sight, picture);
 
     // On the map they can stand back behind something else.
     panel.marks_seen = 1.0;
     let look = MapLook::of(false, true);
+    if !panel.closed_hidden && !panel.shares_shown && !panel.land_shown
+    {
+        for shape in map.closed.iter()
+        {
+            for point in shape.barriers.iter().filter_map(|barrier| return sight.on_screen(flown.on_top(*barrier)))
+            {
+                draw_barrier(&painter, point, closed_color(&shape.area));
+            }
+        }
+    }
+    let live = panel.live.mark();
+    let on_ground = |world: [f64; 2]| return sight.on_screen(flown.on_top(map.place_of(world)?));
+    let dots: Vec<Pos2> = map.model.players.iter().filter_map(|player| return on_ground(live.map_or(player.world, |live| return live.world))).collect();
     let stems = RefCell::new(Vec::new());
     let above = |at: Pos2| {
         let place = flown.on_top(at);
@@ -194,7 +215,11 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
             return None;
         }
         // The stem is as long on the screen wherever it stands.
-        let top = pos2(base.x, base.y - STEM / canvas.height() * camera.tilt.sin());
+        // Beside the player it stands higher, or one of them would cover the other.
+        let point = canvas.lerp_inside(base.to_vec2());
+        let is_beside = dots.iter().any(|dot| return dot.distance(point) < BESIDE_PLAYER);
+        let stem = STEM * camera.tilt.sin() + if is_beside { ABOVE_PLAYER } else { 0.0 };
+        let top = pos2(base.x, base.y - stem / canvas.height());
         stems.borrow_mut().push([base, top]);
         return Some((top, depth / camera.distance));
     };
@@ -214,32 +239,50 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         painter.line_segment([on_screen(base), on_screen(top)], Stroke::new(2.0_f32, STEM_COLOR));
         painter.circle_filled(on_screen(base), 2.5, STEM_COLOR);
     }
-    let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: ControlPlates::on(canvas, map).all(), faint: Vec::new() };
+    let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: ControlPlates::on(canvas, map).all(), faint: marks.below_names(canvas).collect() };
     let people = PersonNames::lay_out(&painter, &marks, map, &obstacles);
     obstacles.marks.extend(people.covered());
+    let players = PlayerMarks::lay_out_where(&painter, (map, live), on_ground, (&obstacles.marks, &[], &obstacles.plates));
+    obstacles.plates.extend(players.covered());
     let numbers = panel.route.as_ref().map(|route| {
         return StopNumbers::lay_out_where(&painter, route, (marks.radius(), usize::MAX), |world| return sight.on_screen(flown.on_top(map.place_of(world)?)));
     });
     obstacles.marks.extend(numbers.iter().flat_map(StopNumbers::covered));
+    let pointer = response.hover_pos().filter(|pointer| return !ControlPlates::on(canvas, map).all().iter().any(|plate| return plate.contains(*pointer)));
+    let hovered = pointer.and_then(|pointer| return marks.at(pointer));
+    // Below the names, as on the map.
+    marks.draw_done(&painter, panel, map, hovered);
     let names = names_in_sight(map, &sight);
     let picked: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     let choice = NameChoice { outlined: &picked, pointer: None, only_outlined: panel.names_hidden, figures: None };
     let motion = NameMotion::follow(ui.ctx(), ui.id().with("flight_names"), 0);
     draw_district_names(&painter, &names, canvas, &obstacles, look, (choice, motion));
-    let pointer = response.hover_pos().filter(|pointer| return !ControlPlates::on(canvas, map).all().iter().any(|plate| return plate.contains(*pointer)));
-    let hovered = pointer.and_then(|pointer| return marks.at(pointer));
-    marks.draw_done(&painter, panel, map, hovered);
     marks.draw(&painter, panel, map, &people, hovered);
     if let Some(numbers) = &numbers
     {
         numbers.draw(&painter);
     }
-    draw_players(&painter, map, &sight);
+    let at_player = pointer.filter(|_| return hovered.is_none());
+    let told = players.draw(&painter, false, at_player).or(players.draw(&painter, true, at_player));
+    players.draw_names(&painter);
+    if let Some((point, text)) = told
+    {
+        note(&painter, pos2(point.x, point.y - PLAYER_MARK * 2.0), Align2::CENTER_BOTTOM, &text);
+    }
+    let pin_place = |pin: &MapPin| return sight.on_screen(flown.on_top(map.place_of(pin.world)?));
+    draw_pins_where(&painter, &panel.pins, pin_place);
     compass(ui, panel, canvas);
-    hover_text(response, panel, map, (&marks, None, None), hovered.map(Under::Mark));
+    let pin = pointer.and_then(|pointer| return pin_at_where(&panel.pins, pointer, pin_place)).map(|pin| return (pin.id, pin_text(pin)));
+    let under = pin.clone().map(|(id, text)| return Under::Pin(id, text)).or(hovered.map(Under::Mark));
+    hover_text(response, panel, map, (&marks, None, None), under);
+    let chosen = menu(panel, map, response, &sight, hovered);
     if !response.clicked()
     {
-        return None;
+        return chosen;
+    }
+    if let Some((id, _)) = pin.filter(|_| return !panel.start_asked)
+    {
+        return Some(MapAction::SelectPin(id));
     }
     return match hovered
     {
@@ -259,6 +302,29 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         }
         None => Some(MapAction::Deselect),
     };
+}
+
+/// What the other button offers where it is clicked without a drag, as on the map.
+fn menu(panel: &mut MapPanelState, map: &ShownMap, response: &egui::Response, sight: &Sight<'_>, hovered: Option<Hit>) -> Option<MapAction>
+{
+    if response.secondary_clicked()
+    {
+        panel.menu_place = response.interact_pointer_pos().and_then(|pointer| return sight.under(pointer)).and_then(|place| return map.world_at(place));
+        let hit = if let Some(Hit::Marker(marker)) = hovered { map.model.markers.get(marker) } else { None };
+        panel.menu_marker = hit.map(MarkerKey::of);
+    }
+    let place = panel.menu_place?;
+    let marker = panel.menu_marker.as_ref().and_then(|key| return map.model.markers.iter().find(|marker| return key.is(marker)));
+    let mut action = None;
+    response.context_menu(|ui| {
+        if let Some(marker) = marker
+        {
+            action = marker_menu(ui, map, marker, panel.pins.hiding(marker));
+            ui.separator();
+        }
+        action = place_menu(ui, place).or(action.take());
+    });
+    return action;
 }
 
 /// Drag to go, with the other button to turn and lean, and the wheel to come closer to what
@@ -324,25 +390,6 @@ fn names_in_sight(map: &ShownMap, sight: &Sight<'_>) -> Vec<DistrictLabel>
         return (depth < sight.camera.distance * NAMED).then(|| return DistrictLabel { name: district.name.clone(), middle, size, is_region: district.is_region });
     };
     return map.districts.iter().filter_map(label).collect();
-}
-
-fn draw_players(painter: &egui::Painter, map: &ShownMap, sight: &Sight<'_>)
-{
-    for player in &map.model.players
-    {
-        let place = map.place_of(player.world).map(|at| return sight.flown.on_top(at));
-        let Some((at, _)) = place.and_then(|place| return sight.on_canvas(place)) else
-        {
-            continue;
-        };
-        let at = sight.canvas.lerp_inside(at.to_vec2());
-        painter.circle_filled(at, 13.0, Color32::from_rgba_unmultiplied(66, 133, 244, 60));
-        painter.circle(at, 7.5, Color32::from_rgb(45, 124, 255), Stroke::new(2.5_f32, Color32::WHITE));
-        if let Some(name) = &player.name
-        {
-            note(painter, pos2(at.x, at.y - 16.0), Align2::CENTER_BOTTOM, name);
-        }
-    }
 }
 
 /// Shows where north is. A click turns that up again.

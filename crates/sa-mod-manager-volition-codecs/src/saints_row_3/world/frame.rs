@@ -63,6 +63,16 @@ pub(super) struct Material
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Materials(Vec<Material>);
 
+/// Pictures of surfaces that tell the game something and are not seen in it: where its waves
+/// are to lie down.
+const UNSEEN_PICTURES: [&str; 1] = ["wave_killer"];
+
+/// The name of a picture, unless its surface is not seen.
+pub(super) fn seen_picture(name: String) -> Option<String>
+{
+    return Some(name).filter(|name| return !UNSEEN_PICTURES.iter().any(|unseen| return name.starts_with(unseen)));
+}
+
 /// What a texture of a material is for, by its hash: the picture itself.
 const IS_PICTURE: u32 = 0x69b4_8f91;
 /// Where the textures of a material are said to begin, and each of them.
@@ -107,7 +117,7 @@ impl Materials
                 let is_color = read_u32(file, hashes.checked_add(number.checked_mul(4)?)?) == Some(IS_COLOR);
                 return is_color.then(|| return numbers.floats(values.checked_add(number.checked_mul(VALUE_BYTES)?)?)).flatten();
             });
-            materials.push(Material { picture, color: color.unwrap_or([1.0; 3]) });
+            materials.push(Material { picture: picture.and_then(seen_picture), color: color.unwrap_or([1.0; 3]) });
             at = at.checked_add(size)?;
         }
         return Some((Self(materials), at));

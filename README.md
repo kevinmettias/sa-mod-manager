@@ -215,8 +215,9 @@ would want it. The search finds these explanations as well, under "What things d
   where they were. The first time it is painted, which takes a little while and shows how far it is; after that it is there at
   once, until the game's files change. "Save as a picture" under the eye writes what you see, the drawn map or the
   world from above, to a PNG or JPEG file in 4K, 8K or 16K.
-  The button with the block, or `T`, shows the same world in three dimensions, with your markers, the names, a planned route
-  and the edges of picked districts in it. Drag to go somewhere, drag with the right button or with Shift held to turn and
+  The button with the block, or `T`, shows the same world in three dimensions, with your markers and pins, the names, a planned
+  route and the edges of picked districts in it, and the colours of gang territory, closed areas and unexplored parts on its
+  streets and roofs. Drag to go somewhere, drag with the right button or with Shift held to turn and
   lean, scroll to come closer to what the pointer is on, and turn with `Q` and `E`; the needle turns north up again. The world
   is read from the game's files each time it is opened, what is near first. It needs a graphics card that knows packed
   textures, as those of the last fifteen years do.

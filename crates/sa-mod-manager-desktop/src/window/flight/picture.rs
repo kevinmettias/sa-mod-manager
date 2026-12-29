@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Rect};
 use eframe::egui_wgpu::{Callback, CallbackResources, CallbackTrait, ScreenDescriptor};
 use eframe::wgpu;
-use sa_mod_manager_world_flight::{Camera, Drawing, can_draw};
+use sa_mod_manager_world_flight::{Camera, Drawing, GroundPaint, can_draw};
 
 use super::{Flown, locked};
 use crate::graphics::ShownAs;
@@ -14,6 +14,7 @@ struct FlightPicture
 {
     flown: Arc<Flown>,
     camera: Camera,
+    paint: Option<Arc<GroundPaint>>,
     /// The sides of the part of the window in points.
     sides: egui::Vec2,
     context: egui::Context,
@@ -21,10 +22,10 @@ struct FlightPicture
 
 impl Flown
 {
-    /// What draws the world into this part of the window.
-    pub(crate) fn picture(self: &Arc<Self>, context: &egui::Context, area: Rect, camera: Camera) -> egui::PaintCallback
+    /// What draws the world into this part of the window, with these colours on its ground.
+    pub(crate) fn picture(self: &Arc<Self>, context: &egui::Context, area: Rect, camera: Camera, paint: Option<Arc<GroundPaint>>) -> egui::PaintCallback
     {
-        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera, sides: area.size(), context: context.clone() });
+        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera, paint, sides: area.size(), context: context.clone() });
     }
 }
 
@@ -46,6 +47,7 @@ impl CallbackTrait for FlightPicture
         };
         let mut drawing = locked(&self.flown.drawing);
         let drawing = drawing.get_or_insert_with(|| return Drawing::new(device, queue, &self.flown.scene, form));
+        drawing.paint(device, queue, self.paint.as_ref());
         let loading = locked(&self.flown.loading);
         if drawing.take(device, queue, &loading)
         {

@@ -6,6 +6,7 @@
 mod camera;
 mod choice;
 mod drawing;
+mod ground_paint;
 mod heights;
 mod loading;
 mod mesh;
@@ -18,6 +19,7 @@ mod water;
 
 pub use self::camera::{Camera, LEAST_TILT, MOST_TILT, Seen};
 pub use self::drawing::{Drawing, can_draw, wanted_features};
+pub use self::ground_paint::GroundPaint;
 pub use self::heights::Heights;
 pub use self::loading::{Loading, Progress, WorldParts};
 pub use self::scene::Scene;

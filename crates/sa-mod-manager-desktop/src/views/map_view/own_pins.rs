@@ -43,9 +43,15 @@ fn on_screen(map: &ShownMap, pin: &MapPin, placed: Rect) -> Option<Pos2>
 
 pub(super) fn draw_pins(painter: &egui::Painter, map: &ShownMap, board: &PinBoard, placed: Rect)
 {
+    draw_pins_where(painter, board, |pin| return on_screen(map, pin, placed));
+}
+
+/// The same where `on_screen` says at which point of the screen a pin stands.
+pub(super) fn draw_pins_where(painter: &egui::Painter, board: &PinBoard, on_screen: impl Fn(&MapPin) -> Option<Pos2>)
+{
     for pin in board.pins()
     {
-        let Some(place) = on_screen(map, pin, placed) else
+        let Some(place) = on_screen(pin) else
         {
             continue;
         };
@@ -66,8 +72,13 @@ pub(super) fn draw_pins(painter: &egui::Painter, map: &ShownMap, board: &PinBoar
 /// The pin under the pointer.
 pub(super) fn pin_at<'b>(map: &ShownMap, board: &'b PinBoard, placed: Rect, pointer: Pos2) -> Option<&'b MapPin>
 {
+    return pin_at_where(board, pointer, |pin| return on_screen(map, pin, placed));
+}
+
+pub(super) fn pin_at_where(board: &PinBoard, pointer: Pos2, on_screen: impl Fn(&MapPin) -> Option<Pos2>) -> Option<&MapPin>
+{
     return board.pins().iter().rev().find(|pin| {
-        return on_screen(map, pin, placed)
+        return on_screen(pin)
             .is_some_and(|place| return head_of(place).distance(pointer) <= PIN_HEAD + PIN_REACH);
     });
 }

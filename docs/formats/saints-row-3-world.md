@@ -146,6 +146,9 @@ A texture there has 12 bytes: `u32` where its name begins, one before it; `u32` 
 it is for; `u32` its place. *Observed*: `0x69B48F91` is the picture, `0x2808EB90` the bumps
 (`_n`), `0xE8A48838` the shine (`_arm`).
 
+A surface with the picture `wave_killer.tga` lies on the water of some bays and tells the game to
+keep it calm there. It is not seen in the game, so the reader leaves it out.
+
 ## Textures
 
 `.cvbm_pc`, `.cvbl_pc` and `sr3_city_awld.cpeg_pc` are the texture header of version 13

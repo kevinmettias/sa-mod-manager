@@ -158,7 +158,7 @@ pub(super) fn on_canvas(line: &[Pos2], placed: Rect) -> Vec<Pos2>
 
 /// How strongly a gang's colour lies over its ground. Not at all once every part of the
 /// city is the player's: the colour would tell nothing apart, and only cover the map.
-fn turf_tint(shape: &TurfShape, is_all_yours: bool) -> Option<f32>
+pub(super) fn turf_tint(shape: &TurfShape, is_all_yours: bool) -> Option<f32>
 {
     return match (shape.is_muted, shape.is_yours)
     {

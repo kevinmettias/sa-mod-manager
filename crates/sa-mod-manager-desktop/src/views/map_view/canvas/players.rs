@@ -57,9 +57,14 @@ impl<'m> PlayerMarks<'m>
     /// `covered` is what the other marks take: a name stands where it hides the
     /// least of them, and rather goes aside than over one of the `figures`. What lies
     /// `above` the map would hide the name itself.
-    pub(in super::super) fn lay_out(painter: &egui::Painter, (map, live): (&'m ShownMap, Option<LiveMark>), placed: Rect, (covered, figures, above): (&[Rect], &[Rect], &[Rect])) -> Self
+    pub(in super::super) fn lay_out(painter: &egui::Painter, (map, live): (&'m ShownMap, Option<LiveMark>), placed: Rect, around: (&[Rect], &[Rect], &[Rect])) -> Self
     {
-        let on_screen = |world: [f64; 2]| return Some(placed.lerp_inside(map.place_of(world)?.to_vec2()));
+        return Self::lay_out_where(painter, (map, live), |world| return Some(placed.lerp_inside(map.place_of(world)?.to_vec2())), around);
+    }
+
+    /// The same where `on_screen` says at which point of the screen a place of the world is.
+    pub(in super::super) fn lay_out_where(painter: &egui::Painter, (map, live): (&'m ShownMap, Option<LiveMark>), on_screen: impl Fn([f64; 2]) -> Option<Pos2>, (covered, figures, above): (&[Rect], &[Rect], &[Rect])) -> Self
+    {
         let dots: Vec<(&PlayerPlace, Pos2)> = map
             .model
             .players

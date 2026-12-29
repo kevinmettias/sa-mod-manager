@@ -20,6 +20,7 @@ mod canvas;
 mod card_beside;
 mod changed_places;
 mod changes_card;
+mod colored_ground;
 mod category_list;
 mod category_spotlight;
 mod closed_areas;

@@ -91,6 +91,8 @@ pub(super) struct Spot
     pub(super) is_done: bool,
     /// Something is, and none of it now.
     is_waiting: bool,
+    /// How large it is drawn, of its usual size: less where a camera sees it in the distance.
+    size: f32,
 }
 
 impl Spot
@@ -157,7 +159,7 @@ impl Spot
     /// A place of the legend, with one item to do now or later.
     pub(super) fn sample(at: Pos2, item: usize, is_waiting: bool) -> Self
     {
-        return Self { at, front: item, items: vec![item], missing: 1, is_faded: false, is_done: false, is_waiting };
+        return Self { at, front: item, items: vec![item], missing: 1, is_faded: false, is_done: false, is_waiting, size: 1.0 };
     }
 }
 
@@ -273,6 +275,24 @@ pub(super) enum Hit
 const IN_THE_DISTANCE: f32 = 1.5;
 /// Marks there are at least so many times their radius apart.
 const APART_IN_THE_DISTANCE: f32 = 1.9;
+/// What opens later has so many times that room: far away it would fill the horizon.
+const APART_WHEN_WAITING: f32 = 1.7;
+/// A mark twice as far away as another one is so many times as large: less than it would be
+/// in the world, or nobody could read it any more.
+const SMALLER: f32 = 0.45;
+/// Between these sizes, of the usual one. What cannot be done now gets smaller still.
+const SIZES: std::ops::RangeInclusive<f32> = 0.64..=1.12;
+const SIZE_WHEN_RESTING: f32 = 0.86;
+/// From this size on a mark says how many things there are at its place.
+const SIZE_WITH_COUNT: f32 = 0.8;
+
+/// How large a mark is that a camera sees so many times as far away as what it looks at.
+fn size_in_the_distance(away: f32, rests: bool) -> f32
+{
+    let size = away.max(0.1).powf(-SMALLER).clamp(*SIZES.start(), *SIZES.end());
+    // Smaller than the smallest one nobody would make out the icon.
+    return if rests && away > 1.0 { (size * SIZE_WHEN_RESTING).max(*SIZES.start()) } else { size };
+}
 
 impl Marks
 {
@@ -333,9 +353,9 @@ impl Marks
         (self.chosen, self.next) = (self.chosen.and_then(on_canvas), self.next.and_then(|(item, at)| return Some((item, on_canvas(at)?))));
         (self.placed, self.asides) = (canvas, Asides::default());
         let kept_anyway: Vec<Pos2> = self.chosen.into_iter().chain(self.next.map(|(_, at)| return at)).collect();
-        let apart = self.radius * APART_IN_THE_DISTANCE;
         let mut taken: Vec<Pos2> = Vec::new();
-        let mut has_room = |at: Pos2, away: f32, is_done: bool| {
+        let mut has_room = |at: Pos2, away: f32, (is_done, is_waiting): (bool, bool)| {
+            let apart = self.radius * size_in_the_distance(away, is_done || is_waiting) * APART_IN_THE_DISTANCE * if is_waiting { APART_WHEN_WAITING } else { 1.0 };
             let point = canvas.lerp_inside(at.to_vec2());
             let is_far = away > IN_THE_DISTANCE;
             if !kept_anyway.contains(&at) && is_far && (is_done || taken.iter().any(|other| return other.distance_sq(point) < apart * apart))
@@ -355,18 +375,19 @@ impl Marks
             }
         }
         bubbles.sort_by(|(one, _), (other, _)| return one.total_cmp(other));
-        self.bubbles = bubbles.into_iter().filter(|(away, bubble)| return has_room(bubble.middle, *away, false)).map(|(_, bubble)| return bubble).collect();
+        self.bubbles = bubbles.into_iter().filter(|(away, bubble)| return has_room(bubble.middle, *away, (false, bubble.is_waiting()))).map(|(_, bubble)| return bubble).collect();
         let mut spots: Vec<(f32, Spot)> = Vec::new();
         for mut spot in std::mem::take(&mut self.spots)
         {
             if let Some((at, away)) = seen(spot.at)
             {
                 spot.at = at;
+                spot.size = if kept_anyway.contains(&at) { 1.0 } else { size_in_the_distance(away, spot.is_done || spot.is_waiting) };
                 spots.push((away, spot));
             }
         }
         spots.sort_by(|(one, _), (other, _)| return one.total_cmp(other));
-        self.spots = spots.into_iter().filter(|(away, spot)| return has_room(spot.at, *away, spot.is_done)).map(|(_, spot)| return spot).collect();
+        self.spots = spots.into_iter().filter(|(away, spot)| return has_room(spot.at, *away, (spot.is_done, spot.is_waiting))).map(|(_, spot)| return spot).collect();
         // What is near is drawn last, over the rest.
         self.spots.reverse();
         self.bubbles.reverse();
@@ -637,7 +658,7 @@ impl Marks
             };
             let awake = near.max(out).max(self.closeness);
             let painter = &at_opacity(painter, opacity * egui::lerp(least..=1.0, awake));
-            let radius = self.radius * grown * egui::lerp(smallest..=1.0, awake) + HOVER_GROWTH * near.max(out);
+            let radius = self.radius * spot.size * grown * egui::lerp(smallest..=1.0, awake) + HOVER_GROWTH * near.max(out);
             if spot.is_faded
             {
                 draw_marker(&at_opacity(painter, egui::lerp(FADED..=0.7, near)), map, marker, point, radius);
@@ -655,7 +676,8 @@ impl Marks
                 painter.circle(pos2(point.x - radius * 0.8, point.y - radius * 0.8), 3.0, PLATE_TEXT, Stroke::new(1.0_f32, PLATE));
             }
             let missing = if out > HALF_OUT { spot.missing_of(&marker.category, map) } else { spot.missing };
-            if missing > 1
+            // On a small mark in the distance it would cover the icon.
+            if missing > 1 && spot.size > SIZE_WITH_COUNT
             {
                 draw_count(painter, count_place(point, radius), missing);
             }
@@ -816,7 +838,7 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
         }
         let Some(spot) = spots.get_mut(place) else
         {
-            spots.push(Spot { at, front: index, items: vec![index], missing, is_faded, is_done, is_waiting: false });
+            spots.push(Spot { at, front: index, items: vec![index], missing, is_faded, is_done, is_waiting: false, size: 1.0 });
             continue;
         };
         spot.missing = spot.missing.saturating_add(missing);
@@ -1051,7 +1073,7 @@ mod tests
 
     fn spot(front: usize, x: f32, y: f32) -> Spot
     {
-        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false, is_waiting: false };
+        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false, is_waiting: false, size: 1.0 };
     }
 
     #[test]
@@ -1282,6 +1304,15 @@ mod tests
         assert_eq!(tags.missing, 1);
         let shares = shares_of(&map, &Bubble { middle: tags.at, spots: vec![tags.clone()] });
         assert_eq!(shares.iter().map(|share| return (share.tally.left(), share.tally.total)).collect::<Vec<_>>(), [(1, 2)]);
+    }
+
+    #[test]
+    fn a_mark_in_the_distance_is_smaller_and_what_rests_smaller_still()
+    {
+        let sizes = [0.5, 1.0, 2.0, 4.0].map(|away| return size_in_the_distance(away, false));
+        assert!(sizes.is_sorted_by(|near, far| return near >= far) && sizes[0] > sizes[3], "{sizes:?}");
+        assert!((sizes[1] - 1.0).abs() < 1e-6 && size_in_the_distance(2.0, true) < sizes[2]);
+        assert!((size_in_the_distance(0.8, true) - size_in_the_distance(0.8, false)).abs() < 1e-6, "close by nothing steps back");
     }
 
     #[test]

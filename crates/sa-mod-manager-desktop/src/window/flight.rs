@@ -2,7 +2,10 @@
 //! says which place is seen from how far away; what is added here is the way it looks and how
 //! far it leans, so that all that moves the map moves this view as well.
 
+mod painted_ground;
 mod picture;
+
+pub(crate) use self::painted_ground::{GroundColors, PaintedGround};
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -10,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Pos2, Vec2, pos2};
-use sa_mod_manager_world_flight::{Camera, Drawing, Heights, LEAST_TILT, Loading, MOST_TILT, PackedTexture, Progress, Scene, Shape, WorldParts};
+use sa_mod_manager_world_flight::{Camera, Drawing, GroundPaint, Heights, LEAST_TILT, Loading, MOST_TILT, PackedTexture, Progress, Scene, Shape, WorldParts};
 
 use super::map_panel::ShownMap;
 use super::map_satellite::WorldAsked;
@@ -48,6 +51,8 @@ pub(crate) struct Flight
     /// It was drawn since the last time somebody asked, and when that was.
     is_drawn: bool,
     seen: Option<Instant>,
+    /// What is painted on the ground.
+    pub(crate) ground: PaintedGround,
 }
 
 #[derive(Default)]
@@ -289,6 +294,12 @@ impl Flown
     pub(crate) fn on_map(&self, [x, y]: [f32; 2]) -> Pos2
     {
         return pos2((x - self.corner[0]) / self.sides[0], (self.corner[1] - y) / self.sides[1]);
+    }
+
+    /// Ground of the size of the map, with nothing painted on it.
+    pub(crate) fn bare_ground(&self) -> GroundPaint
+    {
+        return GroundPaint::over(self.corner, self.sides);
     }
 
     /// How many metres of the world the map is wide and high.

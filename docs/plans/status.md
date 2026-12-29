@@ -5795,5 +5795,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   button with the block at the lower right does it, or T. Dragging goes on, the right button turns and leans, the wheel
   comes closer, and the compass turns north up again.
 - `sa-mod-manager-world-flight` draws it on the graphics card and knows no game. The shapes and textures come from the
-  codecs that paint the satellite view, and stay on the PC. Open: names lie under the marks of what is done, and marks
-  far away are as large as those near by.
+  codecs that paint the satellite view, and stay on the PC.
+- Gang territory, closed areas and what nobody has explored are painted into one picture that the graphics card lays over
+  the ground, so they follow hills and roofs. Barriers, the player's own pins and the menu of the right button are there as
+  on the flat map. Marks far away are smaller, and what is done lies below the names. Open: the shapes of the land
+  comparison, the small map and the names of closed areas are only on the flat map.

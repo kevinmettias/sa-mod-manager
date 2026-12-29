@@ -20,7 +20,8 @@ pub(super) struct Pipelines
     pub(super) water: wgpu::RenderPipeline,
     pub(super) show: wgpu::RenderPipeline,
     pub(super) view_layout: wgpu::BindGroupLayout,
-    /// The shadows, and for the water the depth of what lies under it as well.
+    /// The shadows and the paint on the ground, and for the water the depth of what lies under
+    /// it as well.
     pub(super) light_layout: wgpu::BindGroupLayout,
     pub(super) water_layout: wgpu::BindGroupLayout,
     pub(super) show_layout: wgpu::BindGroupLayout,
@@ -69,9 +70,11 @@ impl Pipelines
         ]);
         let shadows = (fragment, picture_of(wgpu::TextureSampleType::Depth, wgpu::TextureViewDimension::D2Array, false));
         let compared = (fragment, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison));
-        let light_layout = layout(device, "light", &[shadows, compared]);
+        let paint = (fragment, picture_of(wgpu::TextureSampleType::Float { filterable: true }, wgpu::TextureViewDimension::D2, false));
+        let smooth = (fragment, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering));
+        let light_layout = layout(device, "light", &[shadows, compared, paint, smooth]);
         let under_water = (fragment, picture_of(wgpu::TextureSampleType::Depth, wgpu::TextureViewDimension::D2, true));
-        let water_layout = layout(device, "light on water", &[shadows, compared, under_water]);
+        let water_layout = layout(device, "light on water", &[shadows, compared, paint, smooth, under_water]);
         let show_layout = layout(device, "show", &[
             (fragment, picture_of(wgpu::TextureSampleType::Float { filterable: true }, wgpu::TextureViewDimension::D2, false)),
             (fragment, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
