@@ -279,11 +279,22 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
         // Both are in the profile, which is not beside this save yet.
         ("tricks", (0, 0, 26, 26)),
         ("trophies", (0, 0, 7, 7)),
+        // The fixture has nothing but zeros where these stand, and no record of a homie.
+        ("rewards", (0, 120, 0, 120)),
+        ("crib_upgrades", (0, 34, 0, 34)),
+        ("crib_weapons", (0, 40, 0, 40)),
+        ("homies", (0, 0, 9, 9)),
+        ("coop_missions", (0, 42, 0, 42)),
+        ("coop_activities", (0, 23, 0, 23)),
+        ("clothes", (0, 449, 0, 449)),
+        ("tattoos", (0, 269, 0, 269)),
+        ("fuzz_crimes", (0, 32, 0, 32)),
+        ("phone_numbers", (0, 34, 0, 34)),
     ]
     {
         assert_eq!(figures(category(&alone, id)), expected, "{id}");
     }
-    assert_eq!(alone.categories.len(), 21);
+    assert_eq!(alone.categories.len(), 31);
     let left_out: Vec<&str> = alone
         .categories
         .iter()
@@ -292,7 +303,10 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
         .collect();
     assert_eq!(
         left_out,
-        ["dlc04", "dlc05", "atv_mall", "SB_Aisha", "Ultor_Yacht", "Ultor_Phillips", "gold-atv_mall"],
+        [
+            "dlc04", "dlc05", "atv_mall", "SB_Aisha", "Ultor_Yacht", "Ultor_Phillips", "gold-atv_mall", "aisha",
+            "carlos", "luz",
+        ],
         "a stock save has no record of what a mod adds"
     );
     assert_eq!(
