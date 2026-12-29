@@ -2181,25 +2181,32 @@ note = "The stars show when you do it: one to three of bronze, then silver, then
 items = ["tricks/vehicle-surfing"]
 after = ["missions/tss02"]
 place = "Anywhere"
-reward = "Together with Gang kill: a traffic cone hat"
+reward = "A traffic cone hat"
+note = "The stars show when you do it: one to three of bronze, then silver, then gold."
+
+[[available]]
+items = ["tricks/base-jumping"]
+after = ["missions/tss02"]
+place = "Anywhere"
+reward = "No more damage from falling"
 note = "The stars show when you do it: one to three of bronze, then silver, then gold."
 
 [[available]]
 items = ["tricks/gang-kill"]
 after = ["missions/tss02"]
 place = "Anywhere"
-reward = "Together with Vehicle surfing: a traffic cone hat. All nine tricks of combat: the AR-50 XMAC Special, or with Gentlemen of the Row the AR-50 with a grenade launcher"
+reward = "The Avenger jacket. With a star in each of the nine tricks of combat as well: the AR-50 XMAC Special, or with Gentlemen of the Row the AR-50 with a grenade launcher"
 note = "The stars show when you do it: one to three of bronze, then silver, then gold."
 
 [[available]]
 items = ["tricks/gang-car", "tricks/one-hit-kill", "tricks/head-shot", "tricks/nut-shot", "tricks/melee-kill", "tricks/throwing", "tricks/multi-kill", "tricks/slice-n-dice"]
 after = ["missions/tss02"]
 place = "Anywhere"
-reward = "All nine tricks of combat: the AR-50 XMAC Special, or with Gentlemen of the Row the AR-50 with a grenade launcher"
+reward = "One star in each of the nine tricks of combat, and three gold ones in Gang kill: the AR-50 XMAC Special, or with Gentlemen of the Row the AR-50 with a grenade launcher"
 note = "The stars show when you do it: one to three of bronze, then silver, then gold."
 
 [[available]]
-items = ["tricks/drive-by", "tricks/barnstorming", "tricks/base-jumping", "tricks/taunting", "tricks/burnout", "tricks/two-wheels", "tricks/stoppie", "tricks/wheelie", "tricks/drifting", "tricks/driver-bailout", "tricks/hydraulics", "tricks/windshield-cannon", "tricks/roadkill"]
+items = ["tricks/drive-by", "tricks/barnstorming", "tricks/taunting", "tricks/burnout", "tricks/two-wheels", "tricks/stoppie", "tricks/wheelie", "tricks/drifting", "tricks/driver-bailout", "tricks/hydraulics", "tricks/windshield-cannon", "tricks/roadkill"]
 after = ["missions/tss02"]
 place = "Anywhere"
 note = "The stars show when you do it: one to three of bronze, then silver, then gold."
@@ -2239,7 +2246,7 @@ after = ["diversion_levels/ambulance-10"]
 
 [[available]]
 items = ["rewards/diversion-basejump"]
-note = "Base jumping."
+after = ["tricks/base-jumping"]
 
 [[available]]
 items = ["rewards/diversion-cd1"]
@@ -2271,11 +2278,11 @@ after = ["chop_shops/*"]
 
 [[available]]
 items = ["rewards/diversion-combat"]
-note = "The tricks of combat."
+after = ["tricks/gang-kill"]
 
 [[available]]
 items = ["rewards/diversion-drivingstunts"]
-note = "Big air, Wrong way and Near miss."
+after = ["tricks/big-air", "tricks/wrong-way", "tricks/near-miss"]
 
 [[available]]
 items = ["rewards/crowd-1-half"]
@@ -2603,7 +2610,7 @@ after = ["races/boat_*", "races/jetski_*"]
 
 [[available]]
 items = ["rewards/diversion-surf"]
-note = "Vehicle surfing and Gang kill."
+after = ["tricks/vehicle-surfing"]
 
 [[available]]
 items = ["rewards/diversion-taxi"]
@@ -2677,7 +2684,8 @@ after = ["activities/escort_rl-6", "activities/escort_un-6"]
 
 [[available]]
 items = ["rewards/diversion-combatgun"]
-note = "All nine tricks of combat."
+after = ["tricks/gang-kill"]
+note = "One star is enough in each of the other eight tricks of combat."
 
 [[available]]
 items = ["rewards/diversion-mugging2"]
@@ -2812,7 +2820,7 @@ after = ["missions/dlc04"]
 
 [[available]]
 items = ["homies/carlos"]
-after_any = ["missions/rn07", "missions/dlc05"]
+after = ["missions/dlc05"]
 
 [[available]]
 items = ["homies/luz"]

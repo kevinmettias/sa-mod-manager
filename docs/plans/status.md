@@ -5638,3 +5638,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   each place a name and a note (package contract 1.8). The list "Places" has an eye for each heading, and the search
   finds a single place by its name or note: "duality" finds the arcade machines that play it.
 - `map --places [--search] [--region] [--json]` lists them.
+
+### 2026-12-29 — the rewards for the tricks of Saints Row 2 ask for what the game asks for
+
+- The flags of `diversion_unlockables.xtbl` are read: `max_` is all stars of a trick and `min_` one of them. A save that
+  has the rifle with two stars in some of its tricks says so. The hat, the jacket, the falls and the Bandit name their tricks.
+- Carlos of Gentlemen of the Row waits for "Corporate Meltdown" only. A save with "Visiting Hours" done does not have him.
+- The third set of gang cars came between 29 and 31 territories in the saves of an evening, as the table says (30).

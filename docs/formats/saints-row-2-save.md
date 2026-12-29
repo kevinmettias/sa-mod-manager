@@ -737,9 +737,11 @@ and `HomieSlot3` is not.
 - `stat_unlockables.xtbl` gives Jane Valderama at 30 people mugged and a silenced pistol at 60, where the stock game
   has a paintball mask at 30 and Jane at 50. All races give a platinum UFO.
 
-`diversion_unlockables.xtbl` has three rewards for several tricks together, the same in both: `Driving_Stunts` (big air,
-wrong way, near miss), `Vehicle_Surfing` (with gang kill) and `Combat_TricksGun` (nine tricks). *Inferred: that each of
-them has to have all of its stars.*
+`diversion_unlockables.xtbl` has the rewards for tricks, the same in both, each with a flag for every trick it asks for:
+`Vehicle_Surfing`, `Combat_Tricks` (gang kill), `Driving_Stunts` (big air, wrong way, near miss) and `Combat_TricksGun`
+(nine tricks of combat). A flag `max_…` asks for all nine stars and `min_…` for one. *Verified: the texts of the game say
+"3 Gold Stars" for the first two, and a save has the rifle of `Combat_TricksGun`, which asks for `max_gang_kill` and eight
+`min_…`, with 9 stars in gang kill, 2 in nut shot and in slice 'n dice, and no more than 6 in all but one of the others.*
 
 Everywhere else that the guide reports a change, the card only says that the reward
 can differ.
