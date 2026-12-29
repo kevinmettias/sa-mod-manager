@@ -39,7 +39,7 @@ fn a_file_that_grows_or_shrinks_is_made_too()
     });
     for new in [&longer, &shorter, &moved]
     {
-        for kind in [PatchKind::Ips, PatchKind::Ips32, PatchKind::Bps]
+        for kind in [PatchKind::Ips, PatchKind::Ips32, PatchKind::Bps, PatchKind::Vcdiff]
         {
             let patch = create(kind, &old(), new, "").expect("a patch");
             assert_eq!(&apply(&old(), &patch).expect("a patch"), new, "{}", kind.id());

@@ -59,8 +59,8 @@ A place in a file is a number, `4660` or `0x1234`.
 | Find the code that uses a text or a place | `hex uses <program> "models\\gta3.img" --type text`, or `--address 0x86A0C4` |
 | Write machine code | `hex assemble "mov eax, 1; ret"` |
 | Change it with a script of 010 Editor | `hex script <file> fix.1sc`, with `--at` and `--length` for what is marked, `--answer <text>` for each thing it asks, and `--files <folder>` for the files it makes |
-| Make a patch | `hex patch make <before> <after> --out change.bps`; the ending chooses `bps`, `ips`, `ips32` or `1337` |
-| Apply a patch | `hex patch apply <file> change.bps` |
+| Make a patch | `hex patch make <before> <after> --out change.bps`; the ending chooses `bps`, `vcdiff`, `ips`, `ips32` or `1337` |
+| Apply a patch | `hex patch apply <file> change.bps`; the patches of xdelta (`.vcdiff`, `.xdelta`) too, but for those packed with LZMA |
 | Note what a place is | `hex note <file> money --at 0x1E030 --type i32 --note "what you know"`, `hex notes <file>`, `hex note <file> money --delete` |
 | Use the notes for other files | `hex notes <file> --export hexpat --out money.hexpat`; `bt` for 010 Editor, `layout` for a package |
 | Keep a patch in a profile | `hex patch keep <game file> change.bps`; or a changed copy of the file in place of the patch |

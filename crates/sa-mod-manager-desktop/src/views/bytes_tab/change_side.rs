@@ -79,7 +79,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
     });
     ui.horizontal_wrapped(|ui| {
         if labeled_button(ui, Icon::Import, "Apply a patch…", Weight::Plain).explained(&hints::APPLY_PATCH).clicked()
-            && let Some(path) = rfd::FileDialog::new().set_title("Apply a patch").add_filter("Patches", &["bps", "ips", "ips32", "1337"]).pick_file()
+            && let Some(path) = rfd::FileDialog::new().set_title("Apply a patch").add_filter("Patches", &["bps", "vcdiff", "xdelta", "xdelta3", "xd3", "ips", "ips32", "1337"]).pick_file()
         {
             done = panel.apply_patch(&path);
         }
@@ -87,7 +87,7 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
         ui.add_enabled_ui(has_changes, |ui| {
             let why_not = if has_changes { "" } else { "Nothing is changed yet." };
             if labeled_button(ui, Icon::Export, "Write the changes as a patch…", Weight::Plain).explained(hints::WRITE_PATCH.refused(why_not)).clicked()
-                && let Some(path) = rfd::FileDialog::new().set_title("Write the changes as a patch").set_file_name("change.bps").add_filter("Patches", &["bps", "ips", "ips32", "1337"]).save_file()
+                && let Some(path) = rfd::FileDialog::new().set_title("Write the changes as a patch").set_file_name("change.bps").add_filter("Patches", &["bps", "vcdiff", "ips", "ips32", "1337"]).save_file()
             {
                 done = panel.write_patch(&path).map(drop);
             }

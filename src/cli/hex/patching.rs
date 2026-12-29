@@ -6,7 +6,7 @@ use crate::prelude::{AppError, Path};
 use crate::workspace::byte_files::{ByteFile, keep_edits_in_profile};
 use super::{Given, file, finish, held, told, usage_error};
 
-const KINDS: &str = "bps, ips, ips32, listed";
+const KINDS: &str = "bps, vcdiff, ips, ips32, 1337";
 
 pub(super) fn patch(mut given: Given) -> Result<(), AppError>
 {

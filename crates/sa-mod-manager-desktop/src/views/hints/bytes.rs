@@ -122,7 +122,7 @@ hints! {
         when: "When you downloaded a patch for exactly this file. You see what it changed before you press Write.",
     }
     WRITE_PATCH = "Write the changes as a patch…" {
-        what: "Writes what you changed since you opened the file as a patch. The ending of its name says which kind: .bps, .ips, .ips32 or .1337.",
+        what: "Writes what you changed since you opened the file as a patch. The ending of its name says which kind: .bps, .vcdiff (as xdelta writes), .ips, .ips32 or .1337.",
         why: "Others can make the same change to their own file, and nothing of the game itself is in the patch.",
         when: "Before you press Write, as afterwards nothing is changed any more.",
     }

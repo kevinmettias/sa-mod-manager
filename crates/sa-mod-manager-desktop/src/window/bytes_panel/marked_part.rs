@@ -125,7 +125,7 @@ impl BytesPanelState
     pub(crate) fn write_patch(&self, path: &Path) -> Result<PatchKind, AppError>
     {
         let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-        let kind = PatchKind::from_id(&ending).ok_or_else(|| return AppError::Usage(format!("`.{ending}` is no kind of patch; there are .bps, .ips, .ips32 and .1337")))?;
+        let kind = PatchKind::from_id(&ending).ok_or_else(|| return AppError::Usage(format!("`.{ending}` is no kind of patch; there are .bps, .vcdiff, .ips, .ips32 and .1337")))?;
         let Some(open) = &self.open else
         {
             return Ok(kind);

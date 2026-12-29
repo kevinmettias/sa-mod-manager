@@ -1,10 +1,11 @@
 //! Changes as a file of their own: what one file needs to become another, without either
-//! of them in it. IPS and BPS are what the patches of old games come as; the text form is
-//! that of the common debugger, and can be read and written by hand.
+//! of them in it. IPS and BPS are what the patches of old games come as, VCDIFF is what xdelta
+//! writes; the text form is that of the common debugger, and can be read and written by hand.
 
 mod bps;
 mod ips;
 mod listed;
+mod vcdiff;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
@@ -20,6 +21,8 @@ pub enum PatchKind
     /// As IPS, with places of four bytes, for files over 16 MB.
     Ips32,
     Bps,
+    /// What xdelta writes.
+    Vcdiff,
     /// `0000ABCD:74->EB`, a line for each byte.
     Listed,
 }
@@ -44,7 +47,7 @@ pub struct Write
 
 impl PatchKind
 {
-    pub const ALL: [Self; 4] = [Self::Ips, Self::Ips32, Self::Bps, Self::Listed];
+    pub const ALL: [Self; 5] = [Self::Ips, Self::Ips32, Self::Bps, Self::Vcdiff, Self::Listed];
 
     #[must_use]
     pub fn id(self) -> &'static str
@@ -54,6 +57,7 @@ impl PatchKind
             Self::Ips => "ips",
             Self::Ips32 => "ips32",
             Self::Bps => "bps",
+            Self::Vcdiff => "vcdiff",
             Self::Listed => "1337",
         };
     }
@@ -61,6 +65,11 @@ impl PatchKind
     #[must_use]
     pub fn from_id(name: &str) -> Option<Self>
     {
+        // The endings that xdelta itself is used with.
+        if ["xdelta", "xdelta3", "xd3"].contains(&name)
+        {
+            return Some(Self::Vcdiff);
+        }
         return Self::ALL.into_iter().find(|kind| return kind.id() == name);
     }
 
@@ -74,6 +83,7 @@ impl PatchKind
             [b'P', b'A', b'T', b'C', b'H', ..] => Some(Self::Ips),
             [b'I', b'P', b'S', b'3', b'2', ..] => Some(Self::Ips32),
             [b'B', b'P', b'S', b'1', ..] => Some(Self::Bps),
+            patch if patch.starts_with(vcdiff::HEAD) => Some(Self::Vcdiff),
             [b'>', ..] => Some(Self::Listed),
             _ => None,
         };
@@ -86,12 +96,13 @@ impl PatchKind
 /// When the patch is damaged, or made for another file.
 pub fn apply(original: &[u8], patch: &[u8]) -> Result<Vec<u8>, String>
 {
-    let kind = PatchKind::of(patch).ok_or("this is no patch that is known: IPS, IPS32, BPS or a list of changed bytes")?;
+    let kind = PatchKind::of(patch).ok_or("this is no patch that is known: IPS, IPS32, BPS, VCDIFF (xdelta) or a list of changed bytes")?;
     let changes = match kind
     {
         PatchKind::Ips | PatchKind::Ips32 => ips::read(patch, kind)?,
         PatchKind::Listed => listed::read(patch)?,
         PatchKind::Bps => return bps::apply(original, patch),
+        PatchKind::Vcdiff => return vcdiff::apply(original, patch),
     };
     return changes.applied_to(original);
 }
@@ -107,6 +118,7 @@ pub fn create(kind: PatchKind, first: &[u8], second: &[u8], name: &str) -> Resul
     {
         PatchKind::Ips | PatchKind::Ips32 => ips::write(&changes, kind),
         PatchKind::Bps => Ok(bps::create(first, second)),
+        PatchKind::Vcdiff => Ok(vcdiff::create(first, second)),
         PatchKind::Listed => listed::write(&changes, name),
     };
 }
