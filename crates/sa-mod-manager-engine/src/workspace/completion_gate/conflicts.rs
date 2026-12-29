@@ -160,7 +160,7 @@ pub(super) fn collect_conflict_item(
     evidence.extend(capped_evidence_value);
     items.push(GateItem {
         id: "conflicts".to_string(),
-        title: "File and semantic conflicts explained".to_string(),
+        title: "Mods that change the same thing are looked at".to_string(),
         status: if needs_review
         {
             GateStatus::Attention

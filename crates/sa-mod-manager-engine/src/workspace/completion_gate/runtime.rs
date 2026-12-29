@@ -11,7 +11,7 @@ pub(super) fn collect_runtime_item(game_root: &Path, profile_name: &str, items: 
     {
         items.push(GateItem {
             id: "runtime".to_string(),
-            title: "Runtime infrastructure validated".to_string(),
+            title: "The loaders are in the game folder".to_string(),
             status: GateStatus::Unknown,
             detail: "the bootstrap plan could not be evaluated".to_string(),
             evidence: Vec::new(),
@@ -25,7 +25,7 @@ pub(super) fn collect_runtime_item(game_root: &Path, profile_name: &str, items: 
         .count();
     items.push(GateItem {
         id: "runtime".to_string(),
-        title: "Runtime infrastructure validated".to_string(),
+        title: "The loaders are in the game folder".to_string(),
         status: if plan.missing > 0
         {
             GateStatus::Attention

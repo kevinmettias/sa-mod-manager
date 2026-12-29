@@ -49,7 +49,7 @@ impl ManagerWindow
         {
             self.save_editor = SaveEditorState::default();
         }
-        self.completion_gate = None;
+        self.profile_check.again();
         self.summaries.preflight = None;
         self.summaries.run_plan = None;
         self.summaries.environment_verify = None;

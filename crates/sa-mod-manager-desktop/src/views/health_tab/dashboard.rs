@@ -67,7 +67,7 @@ impl ManagerWindow
             fold_card(Icon::Remove, &hints::health::TRASH, "Removed mods, old runs and backups").show(ui, |ui| self.trash_panel(ui));
             fold_card(Icon::Copy, &hints::health::STATE_BACKUPS, "Copies of the manager's own records").show(ui, |ui| self.state_backups_panel(ui));
             self.health_save_sets_panel(ui);
-            fold_card(Icon::Clock, &hints::health::RETENTION, "How many earlier versions of a mod are kept").show(ui, |ui| self.update_retention_panel(ui));
+            fold_card(Icon::Clock, &hints::health::RETENTION, "How many stay after an update, and the way to remove the rest").show(ui, |ui| self.update_retention_panel(ui));
         });
     }
 
@@ -88,7 +88,7 @@ impl ManagerWindow
             // repeated every frame.
             fold_card(Icon::Import, &hints::health::DEPENDENCIES, "What the package and your settings say the game needs").show(ui, |ui| self.dependency_catalog_panel(ui));
             fold_card(Icon::Folder, &hints::health::DEV_LINKS, "Working folders that take part in this profile where they lie").show(ui, |ui| self.dev_links_panel(ui));
-            fold_card(Icon::Completion, &hints::health::GATE, "How far this profile is from being called finished").show(ui, |ui| self.completion_gate_panel(ui));
+            fold_card(Icon::Completion, &hints::health::GATE, "What is still open before you call this profile finished").show(ui, |ui| self.completion_gate_panel(ui));
             self.latest_run(ui);
         });
     }

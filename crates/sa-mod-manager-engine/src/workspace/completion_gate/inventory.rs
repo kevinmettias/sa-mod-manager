@@ -51,7 +51,7 @@ pub(super) fn collect_inventory_items(profile: &crate::prelude::ProfileJson, ite
     });
     items.push(GateItem {
         id: "inventory".to_string(),
-        title: "Mods inventoried and classified".to_string(),
+        title: "Every mod was looked at".to_string(),
         status: if review_pending > 0
         {
             GateStatus::Attention
@@ -77,7 +77,7 @@ pub(super) fn collect_inventory_items(profile: &crate::prelude::ProfileJson, ite
     });
     items.push(GateItem {
         id: "requirements".to_string(),
-        title: "Installation requirements and options represented".to_string(),
+        title: "What has to be done by hand is done".to_string(),
         status: if manual_steps > 0
         {
             GateStatus::Attention

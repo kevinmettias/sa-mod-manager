@@ -5,8 +5,6 @@ use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
 use super::{CompletionPanelState, ImportTray, SteamPanelState, MapPanelState, SaveSource, FinderState, SaveEditorState, ManagerWindow, UiInputs, TypedFolder, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, SaveTitles, SavedSpots, LaunchSaveSet, ProfilePanelState, UiContentView};
 
-/// UI defaults and panel dimensions for the main window.
-pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
 
 pub(super) const SECS_PER_MINUTE: u64 = 60;
 
@@ -124,7 +122,7 @@ impl ManagerWindow
             update: UpdatePanelState {
                 plan: None,
                 plan_title: String::new(),
-                keep_versions: DEFAULT_KEEP_VERSIONS,
+                keep_versions: preferences.keep_versions,
                 scope: crate::settings::update_check_scope().to_string(),
                 on_start: crate::settings::is_update_check_on_start(),
                 interval_minutes: crate::settings::update_check_interval()
@@ -192,7 +190,7 @@ impl ManagerWindow
             beat: super::beat::Beat::default(),
             vfs_accept_writes: false,
             allow_cloud: false,
-            completion_gate: None,
+            profile_check: super::profile_check::ProfileCheck::default(),
             task: None,
             dark_mode: preferences.dark_mode,
             short_hints: preferences.short_hints,

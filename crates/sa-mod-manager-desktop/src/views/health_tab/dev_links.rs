@@ -21,6 +21,24 @@ fn what_changed([changed, added, removed]: [&[String]; 3]) -> String
     return files.take(NAMED_IN_HINT).collect::<Vec<_>>().join("\n");
 }
 
+/// `3 changed, 1 removed`: what there is none of is left out.
+fn changes_in_figures(counts: [usize; 3]) -> String
+{
+    let words = counts.into_iter().zip(["changed", "added", "removed"]).filter(|(count, _)| return *count > 0);
+    return words.map(|(count, word)| return format!("{count} {word}")).collect::<Vec<_>>().join(", ");
+}
+
+/// What the kinds of linked folders are called here.
+fn kind_in_words(kind: &str) -> String
+{
+    return match kind
+    {
+        "dev" => "Your folder".to_string(),
+        "adopt" => "From the game".to_string(),
+        other => other.to_string(),
+    };
+}
+
 impl ManagerWindow
 {
     pub(in crate::views) fn dev_links_panel(&mut self, ui: &mut egui::Ui)
@@ -33,7 +51,7 @@ impl ManagerWindow
         ui.horizontal(|ui| {
             ui.add(
                 text_field(&mut self.inputs.dev_link_target)
-                    .hint_text(format!("target, e.g. {loader_folder_example}/MyMod"))
+                    .hint_text(format!("Where in the game, as {loader_folder_example}/MyMod"))
                     .desired_width(WIDE_FIELD_WIDTH),
             ).explained(&hints::health::LINK_TARGET);
             let why_not = if self.inputs.dev_link_target.trim().is_empty() { "Type first where in the game folder it goes" } else { "" };
@@ -65,13 +83,13 @@ impl ManagerWindow
                 {
                     self.request_unlink_dev_package(&package.id);
                 }
-                if labeled_button(ui, Icon::Reload, "Refresh baseline", Weight::Plain)
+                if labeled_button(ui, Icon::Reload, hints::health::REFRESH_LINK.name, Weight::Plain)
                     .explained(&hints::health::REFRESH_LINK)
                     .clicked()
                 {
                     self.refresh_dev_package_now(&package.id);
                 }
-                let kind = package.kind.to_string();
+                let kind = kind_in_words(&package.kind.to_string());
                 is_on_badge = badge(ui, &kind, colors(ui).muted).explained(hints::health::LINK_KIND.named(&kind)).contains_pointer();
             });
             // Of two hints for one place the first would never be seen.
@@ -84,16 +102,11 @@ impl ManagerWindow
                 let unchanged = drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty();
                 ui.weak(if unchanged
                 {
-                    "files unchanged since link".to_string()
+                    "Nothing in it changed since its state was noted".to_string()
                 }
                 else
                 {
-                    format!(
-                        "drift: {} changed, {} added, {} removed",
-                        drift.changed.len(),
-                        drift.added.len(),
-                        drift.removed.len()
-                    )
+                    format!("Since its state was noted: {}", changes_in_figures([drift.changed.len(), drift.added.len(), drift.removed.len()]))
                 }).explained(hints::health::LINK_DRIFT.now(what_changed([&drift.changed, &drift.added, &drift.removed])));
             }
         }

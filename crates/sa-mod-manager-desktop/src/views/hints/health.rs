@@ -247,25 +247,25 @@ hints! {
         when: "When you look for a copy to restore: take one without such a line.",
     }
 
-    RETENTION = "Update retention" {
+    RETENTION = "Older versions of mods" {
         what: "When a mod is updated, the version before it is kept. In this card the oldest of these versions can be moved to the trash, down to the number that you give for each mod. Opening it changes nothing.",
         why: "Versions of large mods fill a disk quickly, and you rarely go back further than one or two.",
         when: "When the manager's folder has grown large after many updates.",
     }
-    KEEP_VERSIONS = "Keep versions per mod" {
-        what: "How many earlier versions of each mod are to stay, from 0 to 50. It counts only for the two buttons beside it and is 3 again after the next start. The version in use always stays.",
+    KEEP_VERSIONS = "Kept for each mod" {
+        what: "How many earlier versions of each mod are to stay, from 0 to 50. It counts for the two buttons beside it, and is remembered. The version in use always stays.",
         why: "You decide between room on the disk and the way back.",
-        when: "Before you click Check or Prune to trash. Drag it sideways, or click it and type.",
+        when: "Before you click one of the buttons. Drag it sideways, or click it and type.",
     }
-    RETENTION_CHECK = "Check what would go" {
+    RETENTION_CHECK = "See what would go" {
         what: "Counts what would be removed with the number beside it, and how much space that is. It changes nothing, and the answer stands at the bottom of the window.",
         why: "You see whether it is worth it before anything is moved.",
-        when: "Always before Prune to trash, above all with a low number.",
+        when: "Always before you move anything to the trash, above all with a low number.",
     }
-    RETENTION_PRUNE = "Prune to trash" {
+    RETENTION_PRUNE = "Move the rest to the trash" {
         what: "Moves the older versions beyond the number into the trash at once, with old records of updates and downloads older than 90 days. The version in use stays, and so does what a rollback still needs.",
         why: "The list of versions gets short again, and the trash still gives everything back.",
-        when: "After Check, when the numbers are what you want. The space is only free once the trash is emptied.",
+        when: "After you saw what would go, when that is what you want. The space is only free once the trash is emptied.",
     }
 
     TOOLS = "Tools" {
@@ -496,7 +496,7 @@ hints! {
         when: "Right after Fetch, if you really want the file.",
     }
 
-    DEV_LINKS = "Development links" {
+    DEV_LINKS = "Folders of your own mods" {
         what: "Folders on your disk that take part in a profile where they lie, without being imported. The manager copies them into the game at every run.",
         why: "Whoever makes a mod can change a file and try it in the game, without packing and importing it each time.",
         when: "When you are building a mod of your own, or changing one.",
@@ -517,7 +517,7 @@ hints! {
         when: "When a change of yours does not show up in the game.",
     }
     LINK_KIND = "How the folder takes part" {
-        what: "The word dev stands for a working folder of yours that is copied at every run, and adopt for a folder that was in the game already and is now looked after by the manager.",
+        what: "Your folder is one that you work in, and it is copied into the game at every run. From the game means that the folder was in the game already and is now looked after by the manager.",
         why: "It tells whether the files come from outside or belong to the game folder.",
         when: "Before you unlink something and are not sure where its files live.",
     }
@@ -526,51 +526,41 @@ hints! {
         why: "Finished work no longer finds its way into the game.",
         when: "When the mod is done and you import it like any other, or when you gave it up.",
     }
-    REFRESH_LINK = "Refresh baseline" {
+    REFRESH_LINK = "Note its state" {
         what: "Notes how the files of this folder look now, so that the line below counts changes from this moment on. The files are only read.",
         why: "After a test that went well you see only what you changed since.",
         when: "Once a state of your mod works, before you go on.",
     }
     LINK_DRIFT = "What changed in the folder" {
-        what: "How many files of the linked folder were changed, added or removed since it was linked, or since Refresh baseline.",
+        what: "How many files of the linked folder were changed, added or removed since it was linked, or since you last noted its state.",
         why: "A change you did not make, or forgot, is seen before it reaches the game.",
         when: "Before you test, to be sure that your last change was saved.",
     }
 
-    GATE = "Completion gate" {
-        what: "A list of questions that have to be answered before a profile can be called finished: are all mods checked, do they fit together, was it played, are the saves safe. Opened, it can be measured.",
+    GATE = "Is this profile finished?" {
+        what: "A list of questions that have to be answered before a profile can be called finished: are all mods checked, do they fit together, was it played, are the saves safe. Opened, the card answers them.",
         why: "You see what is still open, and need not go by a feeling.",
         when: "Before you pass a profile on, or start a long playthrough with it.",
     }
-    MEASURE = "Measure gate" {
+    MEASURE = "Check again" {
         what: "Goes through all questions for the open profile and writes the answers below. It reads the game, the mods and the records of your runs, and changes none of them.",
         why: "The answers come from the files, and not from memory.",
         when: "After you changed the profile, or have played with it for the first time.",
     }
     GATE_SUMMARY = "How the questions were answered" {
-        what: "How many are in order (ok), want a look (attention), stop the profile (blocked), can only be judged by you (manual), and have no answer yet (unknown).",
+        what: "How many of the questions are in order, how many want a look or stand in the way, which only you can judge, and which have no answer yet. What there is none of is left out.",
         why: "Once nothing is blocked and nothing wants attention, only your own judgement is left.",
-        when: "After each measurement, to see whether you came closer.",
+        when: "After each check, to see whether you came closer.",
     }
     GATE_STATUS = "The answer to one question" {
         what: "Green means that it is in order, amber that you should look at it, red that it keeps the profile from being finished. Grey stands for what only a person can judge, or what cannot be answered yet.",
         why: "The colours lead you to what is left to do.",
         when: "Go for the red ones first, then for the amber ones.",
     }
-    GATE_ITEM = "One question of the gate" {
-        what: "The short name of one thing that is looked at. The line in this hint says what it asks, and the words at the right tell what was found.",
-        why: "You learn what a finished profile means here.",
-        when: "When a name such as corpus or preflight tells you nothing.",
-    }
-    GATE_DETAIL = "What was found" {
-        what: "The reason for the answer: what was counted, which mods are meant, or what is still missing.",
+    GATE_ITEM = "One of the questions" {
+        what: "One thing that has to hold before a profile is finished. The lines in this hint say what was found: what was counted, which mods are meant, or what is still missing.",
         why: "It names what you have to do so that the answer changes.",
         when: "When the sign at the left is not green.",
-    }
-    GATE_OTHER = "Measured for another profile" {
-        what: "The figures above belong to the profile that is named here, and not to the one that is open. Measure gate answers the questions for the open one.",
-        why: "You do not take the state of one profile for that of another.",
-        when: "After you changed to another profile.",
     }
 
     RUN_RECORDS = "Records of the last run" {

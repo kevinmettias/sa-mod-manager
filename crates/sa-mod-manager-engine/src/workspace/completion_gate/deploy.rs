@@ -103,7 +103,7 @@ pub(super) fn collect_deploy_item(game_root: &Path, profile_name: &str, items: &
     };
     items.push(GateItem {
         id: "deploy".to_string(),
-        title: "Profiles deploy and restore reliably".to_string(),
+        title: "A run went into the game and out again".to_string(),
         status,
         detail,
         evidence: evidence_list,

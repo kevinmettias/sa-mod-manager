@@ -34,7 +34,7 @@ pub(super) fn collect_environment_item(
     {
         items.push(GateItem {
             id: "environment".to_string(),
-            title: "Isolated environment is reproducible".to_string(),
+            title: "The copy of the game can be built again".to_string(),
             status: GateStatus::Ok,
             detail: format!(
                 "profile uses the {} engine; no environment is required",
@@ -51,7 +51,7 @@ pub(super) fn collect_environment_item(
         {
             items.push(GateItem {
                 id: "environment".to_string(),
-                title: "Isolated environment is reproducible".to_string(),
+                title: "The copy of the game can be built again".to_string(),
                 status: GateStatus::Attention,
                 detail: format!("environment status could not be read: {err}"),
                 evidence: Vec::new(),
@@ -63,7 +63,7 @@ pub(super) fn collect_environment_item(
     {
         items.push(GateItem {
             id: "environment".to_string(),
-            title: "Isolated environment is reproducible".to_string(),
+            title: "The copy of the game can be built again".to_string(),
             status: GateStatus::Attention,
             detail: "the profile uses the environment engine but no environment is built yet; Play builds one on the next launch".to_string(),
             evidence: Vec::new(),
@@ -104,7 +104,7 @@ pub(super) fn collect_environment_item(
     });
     items.push(GateItem {
         id: "environment".to_string(),
-        title: "Isolated environment is reproducible".to_string(),
+        title: "The copy of the game can be built again".to_string(),
         status: gate_status,
         detail: format!(
             "environment built at {}; write isolation: {}; recipe: {}; game version: {}{}",

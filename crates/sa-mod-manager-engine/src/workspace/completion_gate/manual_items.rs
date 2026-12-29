@@ -7,17 +7,17 @@ pub(super) fn push_manual_items(items: &mut Vec<GateItem>)
     for (id, title, detail) in [
         (
             "sessions",
-            "Representative game sessions manually validated",
-            "only the owner can confirm real gameplay",
+            "You played with it and it ran well",
+            "only you can say that",
         ),
         (
             "fixtures",
-            "Regression fixtures established",
+            "The manager has tests for such a profile",
             "tracked in docs/plans/stress-test.md and the smoke suite",
         ),
         (
             "unsupported",
-            "Remaining unsupported functionality documented",
+            "What the manager cannot do yet is written down",
             "tracked in the stress-test findings and expanded-scope plans",
         ),
     ]

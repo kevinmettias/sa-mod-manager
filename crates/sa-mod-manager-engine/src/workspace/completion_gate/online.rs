@@ -23,7 +23,7 @@ pub(super) fn collect_online_item(
     {
         items.push(GateItem {
             id: "online".to_string(),
-            title: "Online and single-player policy declared".to_string(),
+            title: "It is settled whether it goes online".to_string(),
             status: GateStatus::Unknown,
             detail: "no supported game was detected under the game root".to_string(),
             evidence: Vec::new(),
@@ -75,7 +75,7 @@ pub(super) fn collect_online_item(
     }
     items.push(GateItem {
         id: "online".to_string(),
-        title: "Online and single-player policy declared".to_string(),
+        title: "It is settled whether it goes online".to_string(),
         status,
         detail,
         evidence,

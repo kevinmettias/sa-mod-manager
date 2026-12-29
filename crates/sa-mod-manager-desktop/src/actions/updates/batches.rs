@@ -282,17 +282,38 @@ impl ManagerWindow
         {
             Ok(report) =>
             {
-                self.status = format!(
-                    "update prune{}: {} version(s), {} plan(s), {} batch(es), {}",
-                    if dry_run { " (dry run)" } else { "" },
-                    report.removed.versions,
-                    report.removed.plans,
-                    report.removed.batches,
-                    human_bytes(report.bytes_freed)
-                );
+                let records = report.removed.plans.saturating_add(report.removed.batches);
+                self.status = pruned_in_words([report.removed.versions, records], &human_bytes(report.bytes_freed), dry_run);
                 self.last_error = None;
             }
             Err(err) => self.record_error(err),
         }
+    }
+}
+
+/// What was removed of the older versions of mods, or would be.
+fn pruned_in_words([versions, records]: [usize; 2], size: &str, is_only_looked_at: bool) -> String
+{
+    if versions == 0 && records == 0
+    {
+        return "There is nothing older than what you keep".to_string();
+    }
+    let counted = |count: usize, one: &str, several: &str| return format!("{count} {}", if count == 1 { one } else { several });
+    let parts = [(versions, counted(versions, "older version", "older versions")), (records, counted(records, "old record", "old records"))];
+    let what = parts.into_iter().filter(|(count, _)| return *count > 0).map(|(_, words)| return words).collect::<Vec<_>>().join(" and ");
+    return if is_only_looked_at { format!("{what} would go, {size}") } else { format!("Moved to the trash: {what}, {size}") };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn what_goes_is_counted_in_words()
+    {
+        assert_eq!(pruned_in_words([5, 1], "1.2 GB", true), "5 older versions and 1 old record would go, 1.2 GB");
+        assert_eq!(pruned_in_words([1, 0], "3 MB", false), "Moved to the trash: 1 older version, 3 MB");
+        assert_eq!(pruned_in_words([0, 0], "0 B", true), "There is nothing older than what you keep");
     }
 }

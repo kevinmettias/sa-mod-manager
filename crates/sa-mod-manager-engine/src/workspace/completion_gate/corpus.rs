@@ -81,7 +81,7 @@ pub(super) fn collect_corpus_item(
     }
     items.push(GateItem {
         id: "corpus".to_string(),
-        title: "Enabled sources match their import manifests".to_string(),
+        title: "The mods are as they were imported".to_string(),
         status,
         detail: format!(
             "{checked} verified clean; {} drifted; {} missing; {unverifiable} without a \

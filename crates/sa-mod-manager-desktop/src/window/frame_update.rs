@@ -180,6 +180,7 @@ impl ManagerWindow
             beside_game: self.beside_game.look,
             views: self.views_to_keep(),
             downloads_folder: self.import.downloads.folder.clone(),
+            keep_versions: self.update.keep_versions,
         };
     }
 }

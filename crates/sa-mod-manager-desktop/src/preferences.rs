@@ -9,6 +9,7 @@ use super::window::{BesideGameLook, GameView};
 use super::state::UiTab;
 
 const UI_STATE_FILE: &str = "ui-state.json";
+const DEFAULT_KEEP_VERSIONS: usize = 3;
 const DEFAULT_WIDTH: f32 = 1180.0;
 const DEFAULT_HEIGHT: f32 = 760.0;
 /// Guard against a corrupt or hostile state file resizing the window to something
@@ -47,6 +48,9 @@ pub(super) struct UiPreferences
     /// Where the Import page looks for downloads, when that is not where Windows saves them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) downloads_folder: Option<PathBuf>,
+    /// How many earlier versions of a mod stay when the older ones are cleared away.
+    #[serde(default = "default_keep_versions")]
+    pub(super) keep_versions: usize,
 }
 
 /// A view that another version wrote differently is left out; the rest of the
@@ -65,6 +69,11 @@ where
 fn is_default_dark_mode() -> bool
 {
     return true;
+}
+
+fn default_keep_versions() -> usize
+{
+    return DEFAULT_KEEP_VERSIONS;
 }
 
 fn default_width() -> f32
@@ -92,6 +101,7 @@ impl Default for UiPreferences
             beside_game: BesideGameLook::default(),
             views: BTreeMap::new(),
             downloads_folder: None,
+            keep_versions: DEFAULT_KEEP_VERSIONS,
         };
     }
 }
@@ -157,7 +167,7 @@ impl UiPreferences
     pub(super) fn signature(&self) -> String
     {
         return format!(
-            "{}|{}|{}|{}|{}|{}x{}|{:?}|{:?}|{:?}",
+            "{}|{}|{}|{}|{}|{}x{}|{:?}|{:?}|{:?}|{}",
             self.game_root,
             self.profile,
             self.tab,
@@ -167,7 +177,8 @@ impl UiPreferences
             self.height.round(),
             self.beside_game,
             self.views,
-            self.downloads_folder
+            self.downloads_folder,
+            self.keep_versions
         );
     }
 }

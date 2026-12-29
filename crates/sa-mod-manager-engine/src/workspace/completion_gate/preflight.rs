@@ -12,7 +12,7 @@ pub(super) fn collect_preflight_item(game_root: &Path, profile_name: &str, items
     {
         items.push(GateItem {
             id: "preflight".to_string(),
-            title: "Preflight passes".to_string(),
+            title: "The check before a start passes".to_string(),
             status: GateStatus::Unknown,
             detail: "preflight could not be evaluated".to_string(),
             evidence: Vec::new(),
@@ -21,7 +21,7 @@ pub(super) fn collect_preflight_item(game_root: &Path, profile_name: &str, items
     };
     items.push(GateItem {
         id: "preflight".to_string(),
-        title: "Preflight passes".to_string(),
+        title: "The check before a start passes".to_string(),
         status: if preflight.is_blocked()
         {
             GateStatus::Blocked

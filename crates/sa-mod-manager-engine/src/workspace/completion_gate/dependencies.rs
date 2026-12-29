@@ -63,7 +63,7 @@ pub(super) fn collect_dependency_item(
     };
     items.push(GateItem {
         id: "dependencies".to_string(),
-        title: "Mandatory dependencies validated".to_string(),
+        title: "What the mods need is there".to_string(),
         status,
         detail: format!(
             "{} declared; {missing} missing, {conflicting} conflicting, {mismatched} version-mismatched, {available} imported but disabled",

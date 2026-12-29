@@ -26,6 +26,7 @@ mod saved_spots;
 mod known_saves;
 mod save_source;
 mod panel_load;
+mod profile_check;
 pub(crate) mod crash_watch;
 mod health_check;
 mod completion_panel;
@@ -377,8 +378,8 @@ pub(super) struct ManagerWindow
     pub(super) vfs_accept_writes: bool,
     /// Allow this launch to use a cloud-synced save root.
     pub(super) allow_cloud: bool,
-    /// The last completion-gate measurement for the selected profile.
-    pub(super) completion_gate: Option<CompletionGateReport>,
+    /// Whether the open profile is finished.
+    pub(super) profile_check: self::profile_check::ProfileCheck,
     pub(super) task: Option<BackgroundTask>,
     pub(super) dark_mode: bool,
     /// Hints say only what a thing is called and how it stands.

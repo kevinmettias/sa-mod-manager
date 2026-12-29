@@ -55,7 +55,7 @@ pub(super) fn collect_save_item(game_root: &Path, profile_name: &str, items: &mu
     evidence.push(format!("backup dir: {}", policy.backup_dir.display()));
     items.push(GateItem {
         id: "saves".to_string(),
-        title: "Save protection verified".to_string(),
+        title: "The saves are backed up".to_string(),
         status,
         detail: format!("save policy: {mode}, retention {}{note}", policy.retention),
         evidence,
