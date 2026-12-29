@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use super::kept_shadows::KeptShadows;
 use super::pipelines::{DEPTH, PICTURE, SAMPLES, SHADOW_DEPTH};
 use super::stage::{Stage, buffer, group};
 use super::sunlight::POINTS;
@@ -25,13 +26,24 @@ pub(super) struct Canvas
     pub(super) show: wgpu::BindGroup,
 }
 
+/// What is drawn into one picture.
+pub(super) struct List
+{
+    /// The numbers of the things.
+    pub(super) things: wgpu::Buffer,
+    /// What the graphics card reads out of a list by itself, when it can.
+    pub(super) orders: Option<wgpu::Buffer>,
+}
+
 pub(super) struct Look
 {
     pub(super) view: wgpu::Buffer,
     pub(super) view_group: wgpu::BindGroup,
-    /// The numbers of the things that are drawn, for the picture and for both shadows.
-    pub(super) chosen: [wgpu::Buffer; 3],
+    /// What is drawn, for the picture and for both shadows.
+    pub(super) lists: [List; 3],
     pub(super) shadows: [wgpu::TextureView; 2],
+    /// What these show now.
+    pub(super) suns: KeptShadows,
     shadow_array: wgpu::TextureView,
     pub(super) light: wgpu::BindGroup,
     /// What is painted on the ground, and what it was made from.
@@ -72,7 +84,7 @@ fn in_light<'a>(stage: &'a Stage, shadows: &'a wgpu::TextureView, paint: &'a wgp
 
 impl Look
 {
-    pub(super) fn at(stage: &Stage) -> Self
+    pub(super) fn at(stage: &Stage, suns: KeptShadows) -> Self
     {
         let view = buffer(stage.card(), "view", wgpu::BufferUsages::UNIFORM, &[0; VIEW_NUMBERS * 4]);
         let view_group = group(&stage.device, "view", &stage.pipelines.view_layout, &[view.as_entire_binding(), stage.places.as_entire_binding()]);
@@ -96,8 +108,9 @@ impl Look
         return Self {
             view,
             view_group,
-            chosen: ["seen", "in close shadow", "in wide shadow"].map(|name| return buffer(stage.card(), name, wgpu::BufferUsages::VERTEX, &room)),
+            lists: ["seen", "in close shadow", "in wide shadow"].map(|name| return List { things: buffer(stage.card(), name, wgpu::BufferUsages::VERTEX, &room), orders: None }),
             shadows: [layer(0), layer(1)],
+            suns,
             shadow_array,
             light,
             paint,

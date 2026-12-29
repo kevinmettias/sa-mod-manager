@@ -127,11 +127,29 @@ fn a_picture_in_parts_is_the_one_that_the_window_shows()
     let still = all_rows(&mut picture, &drawing);
     assert!((picture.share() - 1.0).abs() < 1e-6 && picture.strip(&drawing).is_none());
     assert_eq!(still.len(), 2500 * 1300 * 4);
+    // Those of the window reach further, to stay while it moves, and are a little coarser for it.
+    drawing.look.suns = KeptShadows::for_one_picture();
     let window = shown(&mut drawing, &loading, (&camera, size));
     let kinds: std::collections::BTreeSet<_> = window.chunks(4).map(|point| return [point[0] / 32, point[1] / 32, point[2] / 32]).collect();
     assert!(kinds.len() > 8, "there is something to compare: {}", kinds.len());
     let differing = still.chunks(4).zip(window.chunks(4)).filter(|(one, other)| return one.iter().zip(*other).any(|(one, other)| return one.abs_diff(*other) > 6)).count();
     assert!(differing < 2500 * 1300 / 1000, "{differing} points look different");
+}
+
+#[test]
+fn a_card_that_reads_no_lists_draws_the_same()
+{
+    let Some((mut drawing, loading)) = drawn_village() else
+    {
+        eprintln!("skipped: this PC has no graphics card that can draw a world");
+        return;
+    };
+    let camera = Camera { target: [20.0, 10.0, 0.0], distance: 420.0, heading: 0.6, tilt: 1.05, open_to: None };
+    let first = shown(&mut drawing, &loading, (&camera, [800, 600]));
+    drawing.stage.takes_lists = false;
+    drawing.drawn = None;
+    drawing.look.suns = KeptShadows::for_moving();
+    assert!(first == shown(&mut drawing, &loading, (&camera, [800, 600])), "one call after the other");
 }
 
 #[test]

@@ -6092,3 +6092,16 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   for a full garage. An attempt now asks the game's codec alone, and the values beyond the limits of the package are read
   from one edited save. The findings are the same.
 - Of two values for one field in one command the last one counts in San Andreas as well; it was an error.
+
+### 2026-12-29 — the 3D view moves without stuttering
+
+- While San Andreas is dragged or zoomed, drawing a frame takes 5 ms and no longer 36 to 48 (`ui --view pace=150
+  --view flight=true` in a build for development, on a PC with other work; the rest of a frame is the window itself).
+- A shadow is drawn a little wider than it has to be and kept while the view moves inside it. Both together were 41,000
+  of 58,000 calls in every frame. What comes into the world meanwhile throws its shadow a quarter of a second later at
+  the most.
+- The shapes lie in a few large buffers, and the graphics card reads what it has to draw out of a list, where it can:
+  16,000 parts of San Andreas are some 340 calls, and 43,000 of Liberty City some 2,600. A card that reads no lists
+  draws the same picture as before.
+- What was read is put together by the threads that read it. The window hands it over for 3 ms in a frame and goes on in
+  the next one; a block of Stilwater of 14 MB had cost 10 ms by itself.

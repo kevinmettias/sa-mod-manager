@@ -11,6 +11,7 @@ use std::time::Duration;
 use sa_mod_manager_world_scene::{Model, PackedTexture, PixelForm, Placed, Shape, World};
 
 use crate::heights::Heights;
+use crate::packed::Packed;
 use crate::mesh::{Cover, Mesh, Skin, at, cover_of, places_of};
 use crate::plan::{Body, Plan, Set};
 use crate::shelf_of_pages::{Page, ShelfOfPages, Slot};
@@ -52,8 +53,8 @@ pub trait WorldParts: Send + Sync
 pub(crate) enum Ready
 {
     Texture { slot: Slot, page: Page, texture: Prepared },
-    /// Bodies by their numbers. They come and go together.
-    Bodies(Vec<(u32, Mesh)>),
+    /// They come and go together.
+    Bodies(Packed),
     Gone(Vec<u32>),
 }
 
@@ -374,7 +375,7 @@ impl Work
                 bytes = bytes.saturating_add(mesh.weight());
                 meshes.push((*number, mesh));
             }
-            sender.send(Ready::Bodies(meshes)).ok()?;
+            sender.send(Ready::Bodies(Packed::of(&meshes))).ok()?;
             tell();
         }
         return Some(bytes);
@@ -559,7 +560,7 @@ mod tests
             {
                 match self.loading.ready.recv_timeout(Duration::from_millis(20))
                 {
-                    Ok(Ready::Bodies(bodies)) => self.came.extend(bodies.iter().map(|(number, _)| return *number)),
+                    Ok(Ready::Bodies(packed)) => self.came.extend(packed.bodies.iter().map(|body| return body.number)),
                     Ok(Ready::Gone(bodies)) => self.gone.extend(bodies),
                     Ok(Ready::Texture { .. }) => self.textures += 1,
                     Err(_) if self.loading.progress() == Progress::Done => return,
@@ -634,7 +635,7 @@ mod tests
     {
         let mut read = Read::begin(street(&[("torn", 1000.0), ("b", 1200.0), ("afar", 0.0)]), usize::MAX);
         read.wait();
-        assert_eq!(read.came, [2, 0, 1]);
+        assert_eq!(read.came, [2, 1], "what could not be read has no triangle");
         assert_eq!(read.loading.failure().as_deref(), Some("the archive is torn"));
     }
 }

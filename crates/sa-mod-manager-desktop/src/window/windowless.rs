@@ -133,7 +133,7 @@ fn measured(
             graphics.free_textures(&output);
         });
         // As in a window: the next frame is not begun before the screen shows this one.
-        std::thread::sleep(FRAME_TIME.saturating_sub(logic + shaping + drawing));
+        std::thread::sleep(FRAME_TIME.saturating_sub(logic.saturating_add(shaping).saturating_add(drawing)));
         return FrameTime { logic, shapes: shaping, drawing };
     };
     return Motion::ALL

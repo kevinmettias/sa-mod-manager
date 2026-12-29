@@ -1,30 +1,36 @@
 //! What lies on the graphics card: the pages with textures, and the corners and triangles of
-//! the bodies that came together in a block each.
+//! the bodies, those that came together in a block.
 
 use std::collections::HashMap;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
+use std::time::{Duration, Instant};
 
+use super::halls::{Halls, Room};
+use super::orders::{KindOfPart, Kinds};
 use crate::loading::{Loading, Ready};
-use crate::mesh::{CORNER_BYTES, Mesh, Part};
+use crate::mesh::{CORNER_BYTES, Part};
+use crate::packed::{Packed, PackedBody};
 use crate::shelf_of_pages::{Page, Slot};
 use crate::textures::Prepared;
 
-/// Bodies that came together, one after the other. It goes with the last of them.
-pub(super) struct Block
+/// Bodies that came together: first all their corners and then their triangles. It goes with
+/// the last of them.
+struct Block
 {
-    pub(super) corners: wgpu::Buffer,
-    pub(super) numbers: wgpu::Buffer,
+    room: Room,
     bodies: usize,
 }
 
 /// Where a body lies.
 pub(super) struct Stored
 {
-    pub(super) block: u64,
-    /// The number of its first corner in the block.
+    block: u64,
+    /// The number of its first corner in the hall it lies in.
     pub(super) corner: i32,
-    pub(super) parts: Vec<Part>,
+    pub(super) parts: Vec<KindOfPart>,
+    /// The same for a shadow, for which all that nothing is seen through is one part.
+    pub(super) in_shadow: Vec<KindOfPart>,
 }
 
 struct StoredPage
@@ -37,10 +43,16 @@ pub(super) struct Stock
 {
     /// Without a page there was no room for it.
     pages: HashMap<u32, Option<StoredPage>>,
+    /// What the parts of the bodies are drawn with.
+    pub(super) kinds: Kinds,
+    halls: Halls,
+    /// What the halls are on the graphics card.
+    buffers: HashMap<u32, wgpu::Buffer>,
     blocks: HashMap<u64, Block>,
     /// The number of the next block.
     next: u64,
-    pub(super) bodies: HashMap<u32, Stored>,
+    /// By the numbers of the bodies.
+    bodies: Vec<Option<Stored>>,
     pub(super) layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     /// The card had no room for something, which is left out.
@@ -94,15 +106,17 @@ impl Stock
             anisotropy_clamp: 8,
             ..wgpu::SamplerDescriptor::default()
         });
-        return Self { pages: HashMap::new(), blocks: HashMap::new(), next: 0, bodies: HashMap::new(), layout, sampler, is_full: false };
+        return Self { pages: HashMap::new(), kinds: Kinds::default(), halls: Halls::default(), buffers: HashMap::new(), blocks: HashMap::new(), next: 0, bodies: Vec::new(), layout, sampler, is_full: false };
     }
 
-    /// Take what is ready, up to about so many bytes. Returns whether anything came.
-    pub(super) fn take(&mut self, card: Card<'_>, loading: &Loading, most: usize) -> bool
+    /// Take what is ready, up to about so many bytes and for about so long. Returns whether
+    /// anything came.
+    pub(super) fn take(&mut self, card: Card<'_>, loading: &Loading, (most, long): (usize, Duration)) -> bool
     {
+        let begun = Instant::now();
         let mut taken = 0_usize;
         let mut is_new = false;
-        while taken < most
+        while taken < most && begun.elapsed() < long
         {
             let Ok(ready) = loading.ready.try_recv() else
             {
@@ -112,7 +126,7 @@ impl Stock
             taken = taken.saturating_add(match ready
             {
                 Ready::Texture { slot, page, texture } => self.lay(card, slot, page, &texture),
-                Ready::Bodies(bodies) => self.store(card, &bodies),
+                Ready::Bodies(packed) => self.store(card, packed),
                 Ready::Gone(bodies) =>
                 {
                     self.let_go(&bodies);
@@ -178,48 +192,74 @@ impl Stock
         return kind.weight();
     }
 
-    /// Put some bodies into a block of their own.
-    fn store(&mut self, card: Card<'_>, bodies: &[(u32, Mesh)]) -> usize
+    /// Give some bodies a block of their own.
+    fn store(&mut self, card: Card<'_>, packed: Packed) -> usize
     {
-        let mut corners: Vec<u8> = Vec::with_capacity(bodies.iter().map(|(_, mesh)| return mesh.corners.len()).sum());
-        let mut numbers: Vec<u8> = Vec::with_capacity(bodies.iter().map(|(_, mesh)| return mesh.numbers.len().saturating_mul(4)).sum());
-        let block = self.next;
-        let mut stored: Vec<(u32, Stored)> = Vec::with_capacity(bodies.len());
-        for (number, mesh) in bodies.iter().filter(|(_, mesh)| return !mesh.numbers.is_empty())
-        {
-            let before = u32::try_from(numbers.len() / 4).unwrap_or(u32::MAX);
-            let parts = mesh.parts.iter().map(|part| return Part { first: part.first.saturating_add(before), ..*part }).collect();
-            let corner = i32::try_from(corners.len().checked_div(CORNER_BYTES).unwrap_or(0)).unwrap_or(i32::MAX);
-            corners.extend(&mesh.corners);
-            numbers.extend(mesh.numbers.iter().flat_map(|number| return number.to_le_bytes()));
-            stored.push((*number, Stored { block, corner, parts }));
-        }
-        if stored.is_empty()
+        let bytes = packed.bytes.len();
+        if packed.bodies.is_empty()
         {
             return 0;
         }
-        let buffer = |label: &str, bytes: &[u8], usage: wgpu::BufferUsages| {
-            let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-            let buffer = made(card.device, || return card.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }))?;
-            card.queue.write_buffer(&buffer, 0, bytes);
-            return Some(buffer);
-        };
-        let Some((corners_there, numbers_there)) = buffer("corners", &corners, wgpu::BufferUsages::VERTEX).zip(buffer("numbers", &numbers, wgpu::BufferUsages::INDEX)) else
+        let Some(room) = self.room_for(card, u64::try_from(bytes).unwrap_or(u64::MAX)) else
         {
             self.is_full = true;
             return 0;
         };
-        self.blocks.insert(block, Block { corners: corners_there, numbers: numbers_there, bodies: stored.len() });
-        self.bodies.extend(stored);
+        if let Some(hall) = self.buffers.get(&room.hall)
+        {
+            card.queue.write_buffer(hall, room.start, &packed.bytes);
+        }
+        let begin = usize::try_from(room.start).unwrap_or(usize::MAX);
+        let first_corner = begin / CORNER_BYTES;
+        let first_number = u32::try_from(begin.saturating_add(packed.of_corners) / 4).unwrap_or(u32::MAX);
+        let block = self.next;
         self.next = self.next.saturating_add(1);
-        return corners.len().saturating_add(numbers.len());
+        self.blocks.insert(block, Block { room, bodies: packed.bodies.len() });
+        for PackedBody { number, corner, parts, in_shadow } in packed.bodies
+        {
+            let [parts, in_shadow] = [parts, in_shadow].map(|parts| {
+                let there = parts.into_iter().map(|part| return Part { first: part.first.saturating_add(first_number), ..part });
+                return there.map(|part| return self.kinds.part(&part, room.hall)).collect();
+            });
+            let corner = i32::try_from(corner.saturating_add(first_corner)).unwrap_or(i32::MAX);
+            let Ok(at) = usize::try_from(number) else
+            {
+                continue;
+            };
+            if self.bodies.len() <= at
+            {
+                self.bodies.resize_with(at.saturating_add(1), || return None);
+            }
+            if let Some(place) = self.bodies.get_mut(at)
+            {
+                *place = Some(Stored { block, corner, parts, in_shadow });
+            }
+        }
+        return bytes;
+    }
+
+    /// A place for a block, in a new hall when none has room.
+    fn room_for(&mut self, card: Card<'_>, bytes: u64) -> Option<Room>
+    {
+        if let Some(room) = self.halls.take(bytes)
+        {
+            return Some(room);
+        }
+        let hall = |size: u64| {
+            let usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST;
+            return made(card.device, || return card.device.create_buffer(&wgpu::BufferDescriptor { label: Some("hall"), size, usage, mapped_at_creation: false })).map(|buffer| return (size, buffer));
+        };
+        // A card that is nearly full may still have room for the block alone.
+        let (size, buffer) = hall(Halls::wanted(bytes)).or_else(|| return hall(bytes))?;
+        self.buffers.insert(self.halls.open(size), buffer);
+        return self.halls.take(bytes);
     }
 
     fn let_go(&mut self, bodies: &[u32])
     {
         for number in bodies
         {
-            let Some(stored) = self.bodies.remove(number) else
+            let Some(stored) = usize::try_from(*number).ok().and_then(|at| return self.bodies.get_mut(at)?.take()) else
             {
                 continue;
             };
@@ -228,15 +268,24 @@ impl Stock
                 return block.bodies == 0;
             });
             if is_empty
+                && let Some(block) = self.blocks.remove(&stored.block)
+                && self.halls.give(block.room)
             {
-                self.blocks.remove(&stored.block);
+                self.buffers.remove(&block.room.hall);
+                self.kinds.close(block.room.hall);
             }
         }
     }
 
-    pub(super) fn block(&self, number: u64) -> Option<&Block>
+    /// Where a body lies, when it is there.
+    pub(super) fn body(&self, number: u32) -> Option<&Stored>
     {
-        return self.blocks.get(&number);
+        return self.bodies.get(usize::try_from(number).ok()?)?.as_ref();
+    }
+
+    pub(super) fn hall(&self, number: u32) -> Option<&wgpu::Buffer>
+    {
+        return self.buffers.get(&number);
     }
 }
 

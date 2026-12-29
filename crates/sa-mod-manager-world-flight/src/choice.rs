@@ -83,17 +83,19 @@ impl Plan
     /// The things that `takes` lets through, with what it adds to their numbers.
     fn chosen(&self, takes: impl Fn(&Thing) -> Option<u32>) -> Chosen
     {
-        let mut taken: Vec<(u32, u32)> = (0..).zip(&self.things).filter_map(|(number, thing)| return Some((thing.body, takes(thing)? | number))).collect();
-        taken.sort_unstable();
         let mut chosen = Chosen::default();
-        for (body, thing) in taken
+        for (number, thing) in &self.by_body
         {
+            let Some(added) = takes(thing) else
+            {
+                continue;
+            };
             match chosen.bodies.last_mut()
             {
-                Some((last, _, count)) if *last == body => *count = count.saturating_add(1),
-                _ => chosen.bodies.push((body, u32::try_from(chosen.things.len()).unwrap_or(u32::MAX), 1)),
+                Some((last, _, count)) if *last == thing.body => *count = count.saturating_add(1),
+                _ => chosen.bodies.push((thing.body, u32::try_from(chosen.things.len()).unwrap_or(u32::MAX), 1)),
             }
-            chosen.things.push(thing);
+            chosen.things.push(added | number);
         }
         return chosen;
     }

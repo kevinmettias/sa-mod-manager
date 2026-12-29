@@ -5,6 +5,7 @@
 use std::sync::mpsc::channel;
 
 use super::Drawing;
+use super::kept_shadows::KeptShadows;
 use super::look::Look;
 use super::stage::Stage;
 use crate::camera::Camera;
@@ -36,7 +37,7 @@ impl StillPicture
 {
     pub(super) fn of(stage: &Stage, camera: Camera, size: [u32; 2]) -> Self
     {
-        let mut look = Look::at(stage);
+        let mut look = Look::at(stage, KeptShadows::for_one_picture());
         look.take_size(stage, PART);
         return Self { look, camera, size: size.map(|side| return side.max(1)), next: 0 };
     }
@@ -55,7 +56,7 @@ impl StillPicture
     {
         let ([width, height], top) = (self.size, self.next);
         let rows = height.saturating_sub(top).min(PART[1]);
-        let texture = &self.look.canvas.as_ref().filter(|_| return rows > 0)?.finished;
+        let texture = self.look.canvas.as_ref().filter(|_| return rows > 0)?.finished.clone();
         let stage = &drawing.stage;
         let used = width.saturating_mul(POINT_BYTES);
         let row = [used, used.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)];
@@ -76,7 +77,7 @@ impl StillPicture
             let corner = |x: u32, y: u32| return [x as f32 / wide, y as f32 / high];
             let seen = whole.part(corner(left, top), corner(left.saturating_add(PART[0]), top.saturating_add(PART[1])));
             let mut encoder = stage.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("part of a picture") });
-            stage.draw(&mut encoder, &self.look, (&self.camera, &seen), top == 0 && left == 0);
+            stage.draw(&mut encoder, &mut self.look, (&self.camera, &seen), true);
             let layout = wgpu::TexelCopyBufferLayout { offset: u64::from(left.saturating_mul(POINT_BYTES)), bytes_per_row: Some(row[1]), rows_per_image: None };
             let part = wgpu::Extent3d { width: width.saturating_sub(left).min(PART[0]), height: rows, depth_or_array_layers: 1 };
             encoder.copy_texture_to_buffer(texture.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &buffer, layout }, part);

@@ -13,6 +13,8 @@ pub(super) const POINTS: u32 = 4096;
 const REACH: [(f32, f32); 2] = [(0.75, 90.0), (3.6, 420.0)];
 /// Things so far above or below that place still throw a shadow.
 const HIGH: f32 = 900.0;
+/// One that reaches so many times further than it has to is too coarse.
+const COARSE: f32 = 2.0;
 
 /// One shadow: what lies in it, and how large a point of it is.
 #[derive(Clone, Copy, Debug)]
@@ -39,12 +41,31 @@ impl SunView
             let reach = (camera.distance * times).max(least);
             let before = reach * 0.45 * camera.tilt.sin();
             let focus = [camera.target[0] + side * before, camera.target[1] + front * before, camera.target[2]];
-            // It moves by whole points, or the edges of the shadows would swim.
-            // cast: allow a shadow has some thousand points
-            let point = reach * 2.0 / POINTS as f32;
-            let snapped = |way: [f32; 3]| return (along(way, focus) / point).round() * point;
-            return Self { aside, ahead, middle: [snapped(aside), snapped(ahead), along(toward, focus)], reach };
+            return Self { aside, ahead, middle: [along(aside, focus), along(ahead, focus), along(toward, focus)], reach }.with_room(1.0);
         });
+    }
+
+    /// The same around the same place, reaching so many times further.
+    pub(super) fn with_room(self, room: f32) -> Self
+    {
+        let wider = Self { reach: self.reach * room, ..self };
+        // It moves by whole points, or the edges of the shadows would swim.
+        let point = wider.point();
+        let snapped = |middle: f32| return (middle / point).round() * point;
+        let [aside, ahead, toward] = self.middle;
+        return Self { middle: [snapped(aside), snapped(ahead), toward], ..wider };
+    }
+
+    /// Whether this one can stand in for another: it holds all of it, and is not much coarser.
+    pub(super) fn is_enough_for(&self, least: &Self) -> bool
+    {
+        let [aside, ahead, toward] = [0, 1, 2].map(|way: usize| {
+            let middle = |view: &Self| return view.middle.get(way).copied().unwrap_or_default();
+            return (middle(self) - middle(least)).abs();
+        });
+        // Both are moved by up to a point.
+        let holds = |away: f32| return away + least.reach <= self.reach + self.point() * 2.0;
+        return holds(aside) && holds(ahead) && toward < HIGH / 4.0 && self.reach <= least.reach * COARSE;
     }
 
     pub(super) fn point(&self) -> f32

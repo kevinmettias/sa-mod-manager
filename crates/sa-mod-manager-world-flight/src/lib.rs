@@ -10,6 +10,7 @@ mod ground_paint;
 mod heights;
 mod loading;
 mod mesh;
+mod packed;
 mod plan;
 mod scene;
 mod shelf_of_pages;

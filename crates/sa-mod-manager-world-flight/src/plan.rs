@@ -72,6 +72,9 @@ pub(crate) struct Plan
 {
     pub(crate) bodies: Vec<Body>,
     pub(crate) things: Vec<Thing>,
+    /// The same with their numbers, those of a body after each other. For every picture all of
+    /// them are looked through, and what is drawn has to be in this order.
+    pub(crate) by_body: Vec<(u32, Thing)>,
     pub(crate) sets: Vec<Set>,
     /// Its blocks are seen themselves only from close by.
     pub(crate) is_in_blocks: bool,
@@ -93,7 +96,10 @@ impl Plan
 {
     pub(crate) fn of(world: &World) -> Self
     {
-        return if world.far.is_empty() { Self::in_blocks(world) } else { Self::as_it_is(world) };
+        let mut plan = if world.far.is_empty() { Self::in_blocks(world) } else { Self::as_it_is(world) };
+        plan.by_body = (0..).zip(plan.things.iter().copied()).collect();
+        plan.by_body.sort_by_key(|(_, thing)| return thing.body);
+        return plan;
     }
 
     fn as_it_is(world: &World) -> Self
@@ -140,7 +146,7 @@ impl Plan
                 return Set { bodies, textures: textures.to_string(), places: places.into_iter().step_by(step).collect(), is_lasting };
             })
             .collect();
-        return Self { bodies, things, sets, is_in_blocks: false };
+        return Self { bodies, things, by_body: Vec::new(), sets, is_in_blocks: false };
     }
 
     fn in_blocks(world: &World) -> Self
@@ -156,7 +162,7 @@ impl Plan
                 blocks.entry((&model.textures, cell)).or_default().push(placed);
             }
         }
-        let mut plan = Self { bodies: Vec::new(), things: Vec::new(), sets: Vec::new(), is_in_blocks: true };
+        let mut plan = Self { bodies: Vec::new(), things: Vec::new(), by_body: Vec::new(), sets: Vec::new(), is_in_blocks: true };
         let mut lasting: BTreeMap<&str, Set> = BTreeMap::new();
         for ((textures, _), pieces) in blocks
         {
