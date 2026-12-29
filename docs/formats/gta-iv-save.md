@@ -595,6 +595,11 @@ does not know. *Confidence: script; not checked in the game. The one amount of t
 | If the Price is Right (`finale1a.sco`), A Dish Served Cold (`finale1b.sco`) | 250,000 and 0 |
 | Blog This! (`tony4a.sco`, `tony4b.sco`) | 500 and 2,000: it counts as its second part and starts with the first |
 
+The assassinations have a table of their own in `bell3m.sco`, a case for each target in the order of the checklist: 3,000,
+3,000, 3,000, 4,000, 6,500, 7,500, 4,000, 3,000 and 3,000. The bag of Industrial Action has 10,000 more. A triathlon pays
+1,000 (`racesp.sco`). The gang wars, the drug wars and the bike races work their pay out while they run, and the
+checklist does not name it. *Confidence: script.*
+
 ### How friendships rise
 
 The checklist has a category for the five friends of Niko, with the liking of each, and

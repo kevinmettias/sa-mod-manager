@@ -5453,4 +5453,5 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - 107 story missions of GTA IV and its two episodes name their money, where the checklist gave it for three. It is read
   from the table in the mission scripts; how, stands in `docs/formats/gta-iv-save.md`, "What a mission pays".
+- The nine assassinations and the three triathlons name theirs as well.
 - Amounts are written with the sign of the money, as in the other packages.

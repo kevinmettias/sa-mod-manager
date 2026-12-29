@@ -1426,19 +1426,33 @@ risk = "Do not leave the phone in sleep mode, or his messages may never come"
 [[available]]
 items = [
     "assassinations/assassination-1", "assassinations/assassination-2", "assassinations/assassination-3",
-    "assassinations/assassination-4", "assassinations/assassination-5", "assassinations/assassination-7",
     "assassinations/assassination-8", "assassinations/assassination-9",
 ]
 after = ["story_missions/mission-82"]
 call = "Phil Bell rings when they open"
 place = "The payphone in Port Tudor, Alderney, marked on the map"
+reward = "$3,000"
+
+[[available]]
+items = ["assassinations/assassination-4", "assassinations/assassination-7"]
+after = ["story_missions/mission-82"]
+call = "Phil Bell rings when they open"
+place = "The payphone in Port Tudor, Alderney, marked on the map"
+reward = "$4,000"
+
+[[available]]
+items = ["assassinations/assassination-5"]
+after = ["story_missions/mission-82"]
+call = "Phil Bell rings when they open"
+place = "The payphone in Port Tudor, Alderney, marked on the map"
+reward = "$6,500"
 
 [[available]]
 items = ["assassinations/assassination-6"]
 after = ["story_missions/mission-82"]
 call = "Phil Bell rings when they open"
 place = "The payphone in Port Tudor, Alderney, marked on the map"
-reward = "Pick up $10,000 in a bag on the walkway between the towers"
+reward = "$7,500, and $10,000 more in a bag on the walkway between the towers"
 
 [[available]]
 items = ["taxi_jobs/*"]
@@ -2169,6 +2183,7 @@ reward = "A parachute in your flat for all fifteen"
 [[available]]
 items = ["tbogt_triathlons/*"]
 after = ["tbogt_story_missions/tbogt-mission-134"]
+reward = "$1,000"
 
 [[available]]
 items = ["tbogt_seagulls/*"]
