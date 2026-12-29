@@ -154,14 +154,13 @@ impl ManagerWindow
             return;
         }
         let preferences = self.current_preferences();
-        let signature = preferences.signature();
         self.save_panel.last_pref_save = Instant::now();
-        if signature == self.prefs_signature
+        if preferences.signature() == self.kept_preferences.signature()
         {
             return;
         }
-        self.save_preferences(preferences);
-        self.prefs_signature = signature;
+        self.save_preferences(preferences.clone());
+        self.kept_preferences = preferences;
     }
 
     /// Snapshot the session state that is worth remembering between runs.

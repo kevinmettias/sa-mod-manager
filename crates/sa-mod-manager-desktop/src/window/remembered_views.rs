@@ -229,11 +229,12 @@ impl ManagerWindow
     }
 
     /// Write the preferences, without taking back what another window kept of
-    /// the games it shows.
+    /// the games it shows, or chose since.
     pub(super) fn save_preferences(&self, mut preferences: UiPreferences)
     {
         if let Some(on_disk) = UiPreferences::load_written()
         {
+            preferences.leave_choices_of_others(&self.kept_preferences, &on_disk);
             preferences.views = self.views.beside_others(preferences.views, on_disk.views);
         }
         preferences.save();

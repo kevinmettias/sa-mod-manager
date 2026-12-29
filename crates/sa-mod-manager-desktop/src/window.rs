@@ -487,7 +487,8 @@ pub(super) struct ManagerWindow
     /// A window that only takes a picture of itself remembers nothing.
     capture: Option<window_capture::WindowCapture>,
     window_size: [f32; WINDOW_DIMENSIONS],
-    prefs_signature: String,
+    /// As this window found or wrote them last.
+    kept_preferences: UiPreferences,
     /// How the map and the checklist of each game were left.
     views: remembered_views::RememberedViews,
 }

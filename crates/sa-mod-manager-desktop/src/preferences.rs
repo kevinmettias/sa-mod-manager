@@ -21,7 +21,7 @@ const WINDOW_SIZE_DIMENSIONS: usize = 2;
 /// UI-only session state persisted between runs: last game folder, profile,
 /// open tab, dark-mode choice, and window size. Kept separate from the settings
 /// config so it can be rewritten freely without touching user-authored rules.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct UiPreferences
 {
     #[serde(default)]
@@ -146,6 +146,25 @@ impl UiPreferences
         }
     }
 
+    /// Leave what another window chose since: a choice that is still as this window found
+    /// it, `as_it_was`, is taken from the file. Where the window is and what it shows are
+    /// its own.
+    pub(super) fn leave_choices_of_others(&mut self, as_it_was: &Self, on_disk: &Self)
+    {
+        fn left<Choice: PartialEq + Clone>(own: &mut Choice, before: &Choice, on_disk: &Choice)
+        {
+            if own == before
+            {
+                own.clone_from(on_disk);
+            }
+        }
+        left(&mut self.dark_mode, &as_it_was.dark_mode, &on_disk.dark_mode);
+        left(&mut self.short_hints, &as_it_was.short_hints, &on_disk.short_hints);
+        left(&mut self.beside_game, &as_it_was.beside_game, &on_disk.beside_game);
+        left(&mut self.downloads_folder, &as_it_was.downloads_folder, &on_disk.downloads_folder);
+        left(&mut self.keep_versions, &as_it_was.keep_versions, &on_disk.keep_versions);
+    }
+
     /// The restored window size, clamped so a bad file cannot open an unusable
     /// window.
     pub(super) fn window_size(&self) -> [f32; WINDOW_SIZE_DIMENSIONS]
@@ -228,6 +247,18 @@ mod tests
             ..UiPreferences::default()
         };
         assert!(matches!(unknown.tab(), UiTab::Home));
+    }
+
+    #[test]
+    fn what_another_window_chose_is_not_taken_back()
+    {
+        let opened = UiPreferences::default();
+        let of_the_other = UiPreferences { dark_mode: false, keep_versions: 9, tab: "map".to_string(), ..opened.clone() };
+        let mut own = UiPreferences { keep_versions: 5, short_hints: true, tab: "mods".to_string(), ..opened.clone() };
+        own.leave_choices_of_others(&opened, &of_the_other);
+        assert!(!own.dark_mode, "the other window has the light theme now");
+        assert!(own.short_hints && own.keep_versions == 5, "what was chosen here last counts");
+        assert_eq!(own.tab, "mods", "each window opens where it was left");
     }
 
     #[test]

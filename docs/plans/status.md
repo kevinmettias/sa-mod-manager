@@ -6145,3 +6145,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 ### 2026-12-29 — a path may be pasted in quotes
 
 - The save editor, the save folder, the folder of backups, tools and recipes take a path as the Explorer copies it.
+
+### 2026-12-29 — two windows keep each other's choices
+
+- What is chosen in the map window that Steam opens, such as the theme or the size of the small window, is no longer taken
+  back by another window that is still open. The last change counts, in whichever window it was made.

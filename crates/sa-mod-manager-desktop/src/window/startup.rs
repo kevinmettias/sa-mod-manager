@@ -247,7 +247,7 @@ impl ManagerWindow
             capture: None,
             window_size: preferences.window_size(),
             beside_game: super::beside_game::BesideGame::with(preferences.beside_game),
-            prefs_signature: String::new(),
+            kept_preferences: UiPreferences::default(),
             views: super::remembered_views::RememberedViews::new(preferences.views),
         };
         ui.refresh();
@@ -282,7 +282,7 @@ impl ManagerWindow
         // Baseline the signature against the state that survived `refresh` (which
         // may have replaced a stale saved profile), so the first frame does not
         // rewrite an unchanged file.
-        ui.prefs_signature = ui.current_preferences().signature();
+        ui.kept_preferences = ui.current_preferences();
         return ui;
     }
 }
