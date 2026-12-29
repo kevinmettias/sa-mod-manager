@@ -50,15 +50,25 @@ impl SaveLayout
         return &self.formats;
     }
 
-    /// The one format whose match rule accepts the file name and byte size.
+    /// Whether a format accepts the file name as it is, with the byte size.
+    fn knows_name(&self, file_name: &str, size: u64) -> bool
+    {
+        return self.formats.iter().any(|format| return format.matches(file_name, size));
+    }
+
+    /// The one format whose match rule accepts the file name and byte size, or the
+    /// name that the file had before it was copied, when none accepts its own.
     /// More than one matching format is ambiguous and resolves to `None`.
     // multi-match-resolution: save format matching
     pub fn match_file(&self, file_name: &str, size: u64) -> Option<&SaveFormat>
     {
+        let is_own_name = self.knows_name(file_name, size);
         let matches: Vec<&SaveFormat> = self
             .formats
             .iter()
-            .filter(|format| return format.matches(file_name, size))
+            .filter(|format| {
+                return if is_own_name { format.matches(file_name, size) } else { format.matches_copy(file_name, size) };
+            })
             .collect();
         if matches.len() == 1
         {
@@ -78,7 +88,8 @@ impl SaveLayout
     fn size_by_name(&self, file_name: &str, size: u64) -> Option<u64>
     {
         let rules = self.formats.iter().map(|format| return &format.schema.match_rule);
-        let named = rules.filter(|rule| return rule.name_glob.as_ref().is_some_and(|glob| return glob_matches(glob, file_name)));
+        let is_named = |glob: &String| return glob_matches(glob, file_name) || names_within(file_name).any(|name| return glob_matches(glob, name));
+        let named = rules.filter(|rule| return rule.name_glob.as_ref().is_some_and(is_named));
         return named.filter_map(|rule| return rule.size).find(|expected| return *expected != size);
     }
 }
@@ -117,6 +128,14 @@ impl SaveFormat
             }
         }
         return true;
+    }
+
+    /// Whether the rule accepts a name within the name of the file. A rule without a
+    /// name has looked at everything already.
+    fn matches_copy(&self, file_name: &str, size: u64) -> bool
+    {
+        let has_name = self.schema.match_rule.name_glob.is_some();
+        return has_name && names_within(file_name).any(|name| return self.matches(name, size));
     }
 
     /// Interpret one save's bytes into the annotated layout.
@@ -242,8 +261,10 @@ pub fn unique_package_layout<'a>(
 ) -> Result<Option<(&'a PackageRecord, SaveLayout)>, AppError>
 {
     let (layouts, unreadable) = loaded_layouts(packages);
-    let matches: Vec<(&PackageRecord, SaveLayout)> =
-        layouts.into_iter().filter(|(_, layout)| return layout.match_file(file_name, size).is_some()).collect();
+    // The save of one game is not taken for a copy of another's.
+    let is_own_name = layouts.iter().any(|(_, layout)| return layout.knows_name(file_name, size));
+    let is_match = |layout: &SaveLayout| return layout.match_file(file_name, size).is_some() && (!is_own_name || layout.knows_name(file_name, size));
+    let matches: Vec<(&PackageRecord, SaveLayout)> = layouts.into_iter().filter(|(_, layout)| return is_match(layout)).collect();
     if matches.len() > 1
     {
         let ids: Vec<&str> = matches.iter().map(|(record, _)| return record.id.as_str()).collect();
@@ -302,6 +323,20 @@ fn loaded_layouts(packages: &PackageSet) -> (Vec<(&PackageRecord, SaveLayout)>, 
         }
     }
     return (layouts, unreadable);
+}
+
+/// The parts of a file name that may be the name the game gave the file. People and
+/// programs call a copy `SGTA50000.bak`, `slot1.sav (2)` or `before the heist slot1.sav`,
+/// so each part begins and ends where something that is no letter or digit stands.
+fn names_within(file_name: &str) -> impl Iterator<Item = &str>
+{
+    let between = |(place, letter): (usize, char)| return (!letter.is_alphanumeric()).then_some((place, place.saturating_add(letter.len_utf8())));
+    let gaps: Vec<(usize, usize)> = file_name.char_indices().filter_map(between).collect();
+    let begins: Vec<usize> = std::iter::once(0).chain(gaps.iter().map(|(_, behind)| return *behind)).collect();
+    let ends: Vec<usize> = gaps.iter().map(|(before, _)| return *before).chain([file_name.len()]).collect();
+    return begins.into_iter().flat_map(move |begin| {
+        return ends.clone().into_iter().filter_map(move |end| return file_name.get(begin..end).filter(|name| return !name.is_empty()));
+    });
 }
 
 fn glob_matches(pattern: &str, name: &str) -> bool

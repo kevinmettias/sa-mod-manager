@@ -161,7 +161,7 @@ fn saves_inspect_refuses_bbsave_when_no_loaded_package_matches_it()
         String::from_utf8_lossy(&refused.stderr)
     );
     assert!(
-        text.contains("no loaded package save layout matches"),
+        text.contains("no loaded game package knows a save with the name and size of"),
         "a .bbsave with no package must be refused: {text}"
     );
     assert!(

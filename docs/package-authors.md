@@ -1651,7 +1651,7 @@ An unknown field is an error in this file.
 | Field of `[[format]]` | Type | Default | Meaning |
 |---|---|---|---|
 | `id` | string | **required** | Used once. |
-| `match` | table | **required**, at least one of the two | `{ name_glob = "slot?.skysave", size = 96 }`. `*` is any text, `?` one character. Two formats may not have the same rule. |
+| `match` | table | **required**, at least one of the two | `{ name_glob = "slot?.skysave", size = 96 }`. `*` is any text, `?` one character. Two formats may not have the same rule. A copy is known by the name within its own, such as `slot1.skysave.bak` or `slot1.skysave (2)`, when no format fits the whole name. |
 | `endian` | `little`, `big` | **required** | The order of the bytes in a number. |
 | `struct_size` | number | the file's length | How long the data is. Bytes after the end of a shorter file count as zero. |
 | `route` | true/false | false | Let `saves inspect`, `saves get` and `saves patch` use this layout. Without it these commands look for a plugin with [`save_codec`](#save_codec) and refuse the save. |

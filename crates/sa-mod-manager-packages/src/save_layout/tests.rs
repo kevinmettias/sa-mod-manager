@@ -887,3 +887,26 @@ field = [{ path = "size", at = 0, type = "u8" }]
     let refused = parse_save_layout(&text.replace("size_in = \"size\"", "size_in = \"length\"")).expect_err("there is no such field").to_string();
     assert!(refused.contains("size_in names `length`"), "{refused}");
 }
+
+#[test]
+fn a_copy_of_a_save_is_known_by_the_name_the_game_gave_it()
+{
+    let format = |id: &str, rule: &str| {
+        return format!("[[format]]\nid = \"{id}\"\nmatch = {{ {rule} }}\nendian = \"little\"\n\n[[format.field]]\npath = \"a\"\nat = 0\ntype = \"u8\"\n\n");
+    };
+    let text = [format("slot", "name_glob = \"SLOT4??\""), format("whole", "name_glob = \"*.sav\", size = 16"), format("profile", "name_glob = \"my_profile.dat\"")].concat();
+    let layout = parse_save_layout(&text).expect("the layout parses");
+    let known = |name: &str, size: u64| return layout.match_file(name, size).map(SaveFormat::id);
+    for name in ["SLOT412", "SLOT412.bak", "slot412 (2)", "SLOT412 - Copy", "before the heist SLOT412", "cash__SLOT412", "\u{c9}t\u{e9} SLOT412.old"]
+    {
+        assert_eq!(known(name, 9), Some("slot"), "{name}");
+    }
+    assert_eq!((known("one.sav.bak", 16), known("one.sav.bak", 17)), (Some("whole"), None), "a copy has the size of a save too");
+    assert_eq!(known("my_profile.dat.bak", 5), Some("profile"), "a name with a gap in it");
+    for name in ["SLOT4123", "XSLOT412", "SLOT41", "one.savegame", "", "..."]
+    {
+        assert_eq!(known(name, 16), None, "{name}");
+    }
+    assert_eq!(known("SLOT412.sav", 16), Some("whole"), "its own name comes before one within it");
+    assert_eq!(layout.size_by_name("one.sav.bak", 9), Some(16), "a copy that was cut off");
+}

@@ -2350,7 +2350,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
         String::from_utf8_lossy(&inspected_save.stderr)
     );
     assert!(
-        inspected_save_text.contains("no loaded package enables save metadata inspection"),
+        inspected_save_text.contains("no loaded game package knows a save with the name and size of"),
         "package-less save inspection reports the missing package capability: {inspected_save_text}"
     );
     let archive_fixture = root.join("gta3.img");
@@ -2554,7 +2554,7 @@ fn removing_gta_sa_package_leaves_no_compiled_save_or_archive_support()
         String::from_utf8_lossy(&inspected_save.stderr)
     );
     assert!(
-        inspected_save_text.contains("no loaded package enables save metadata inspection"),
+        inspected_save_text.contains("no loaded game package knows a save with the name and size of"),
         "removing the gta-sa package removes compiled save support even while other packages load: {inspected_save_text}"
     );
     let archive_fixture = root.join("gta3.img");

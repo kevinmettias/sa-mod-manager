@@ -286,6 +286,10 @@ pub fn resolve_save_command_route(
     return Ok(SaveCommandRoute::PackageReader);
 }
 
+/// What to do about a file that no package knows by its name and size.
+const OPEN_ANOTHER: &str =
+    "open the file that the game wrote, or a copy that still has that file's name in its own";
+
 /// What to say when no loaded package reads a save of so many bytes, or not the package of
 /// `game` where one is named.
 pub fn unread_save_error(path: &Path, size: usize, game: Option<&Path>) -> AppError
@@ -295,7 +299,10 @@ pub fn unread_save_error(path: &Path, size: usize, game: Option<&Path>) -> AppEr
         return match game
         {
             Some(root) => unmatched_game_save_error(path, root),
-            None => AppError::Usage(format!("no loaded package save layout matches {}", path.display())),
+            None => AppError::Usage(format!(
+                "no loaded game package knows a save with the name and size of {}; {OPEN_ANOTHER}",
+                path.display()
+            )),
         };
     });
 }
@@ -314,7 +321,7 @@ pub fn cut_off_error(path: &Path, size: u64) -> Option<AppError>
 fn unmatched_game_save_error(path: &Path, game: &Path) -> AppError
 {
     return AppError::Usage(format!(
-        "no save layout of the game at {} matches {}",
+        "the game at {} has no save with the name and size of {}; {OPEN_ANOTHER}",
         game.display(),
         path.display()
     ));
@@ -327,13 +334,13 @@ fn unmatched_save_error(path: &Path, roots: &PackageRoots, file_name: &str, size
     if !candidates.is_empty()
     {
         return AppError::Usage(format!(
-            "no loaded package save layout matches {}; package `{}` declares this save format but is not loaded; package roots searched: {searched}",
+            "{} is a save of the package `{}`, which is not loaded; package roots searched: {searched}",
             path.display(),
             candidates.join("`, `")
         ));
     }
     return AppError::Usage(format!(
-        "no loaded package save layout matches {}; no loaded package enables save metadata inspection or save codec editing; package roots searched: {searched}",
+        "no loaded game package knows a save with the name and size of {}; {OPEN_ANOTHER}; package roots searched: {searched}",
         path.display()
     ));
 }

@@ -19,7 +19,7 @@ use crate::capabilities::progress::{
 use crate::capabilities::save_sheet::{ToldValue, sheet_of_package};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
 use crate::capabilities::world_map::model::load_map_layout;
-use crate::workspace::save_editing::route::cut_off_error;
+use crate::workspace::save_editing::route::unread_save_error;
 use crate::workspace::{SaveReading, other_installs_with};
 use std::path::Path;
 use std::sync::Arc;
@@ -203,12 +203,7 @@ struct PlacesKey
 /// The refusal for a save no loaded package knows, or that is only a part of one.
 pub(crate) fn no_package_reads(save: &OpenedSave) -> String
 {
-    let path = &save.label.path;
-    let size = u64::try_from(save.bytes.len()).unwrap_or(u64::MAX);
-    return cut_off_error(path, size).map_or_else(
-        || return format!("No loaded game package can read the save {}.", path.display()),
-        |error| return error.to_string(),
-    );
+    return unread_save_error(&save.label.path, save.bytes.len(), None).to_string();
 }
 
 /// What the map of one loaded package and the user's own map file say of the
