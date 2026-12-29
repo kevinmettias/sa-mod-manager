@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use super::matching::{Fit, fit_of, plain};
+use super::super::found_words::from_what_was_found;
 use super::super::compact_text::distance_in_words;
 use super::super::hint::Hint;
 use super::super::hints;
@@ -215,7 +216,7 @@ pub(super) fn find(entries: Vec<Entry>, search: &str, recent: &[String]) -> Vec<
                 return matches!(entry.kind, Kind::Page | Kind::Command).then_some((Fit::Whole, entry));
             }
             let fit = fit_of(&search, &entry.name, &format!("{} {}", entry.told, entry.words))?;
-            return Some((fit, entry));
+            return Some((fit, with_its_reason(entry, &search)));
         })
         .collect();
     fitting.sort_by_key(|(fit, entry)| return (*fit, entry.order));
@@ -246,6 +247,21 @@ pub(super) fn find(entries: Vec<Entry>, search: &str, recent: &[String]) -> Vec<
             return found;
         })
         .collect();
+}
+
+const BETWEEN_FACTS: &str = " \u{b7} ";
+
+/// An item that only its hidden words fit tells the fact with them behind the rest.
+fn with_its_reason(mut entry: Entry, search: &str) -> Entry
+{
+    let told = plain(&format!("{} {}", entry.name, entry.told));
+    let untold = search.split(' ').find(|word| return !told.contains(word)).filter(|_| return entry.kind == Kind::Item);
+    if let Some(word) = untold
+    {
+        let fact = entry.words.split(BETWEEN_FACTS).find(|fact| return plain(fact).contains(word)).unwrap_or(&entry.words);
+        entry.told = format!("{}{BETWEEN_FACTS}{}", entry.told, from_what_was_found(fact, word));
+    }
+    return entry;
 }
 
 /// Everything that the window can explain. What it is good for and when to use it
@@ -367,6 +383,8 @@ pub(super) fn of_checklist(checklist: &Checklist) -> Vec<Entry>
             entry.order = (rank, distance.map_or(u64::MAX, |distance| return distance.max(0.0) as u64));
             entry.end = end_of(is_done, when, distance.filter(|_| return checklist.is_in_metres));
             entry.is_done = is_done;
+            let facts = story.and_then(|story| return story.of(&category.id, &item.id)).map(|standing| return &standing.facts);
+            entry.words = facts.map(|facts| return facts.searched().collect::<Vec<_>>().join(BETWEEN_FACTS)).unwrap_or_default();
             entries.push(entry);
         }
     }
@@ -478,6 +496,17 @@ mod tests
         assert_eq!(names(&find(entries.clone(), "map", &[])), [("Pages", vec!["Map"]), ("Mods", vec!["A map of Ganton"])]);
         assert_eq!(names(&find(entries.clone(), " ", &[])), [("Pages", vec!["Map"])], "without words there are the pages");
         assert!(find(entries, "nothing of this", &[]).is_empty());
+    }
+
+    #[test]
+    fn an_item_that_is_found_by_what_is_said_of_it_tells_that()
+    {
+        let mut car = entry(Kind::Item, "Backhoe", "Chop shop vehicles", (0, 0));
+        car.words = ["Drives about in the Barrio District", "$2,000 and 500 respect"].join(BETWEEN_FACTS);
+        let told = |search: &str| return find(vec![car.clone()], search, &[]).first().and_then(|found| return Some(found.entries.first()?.told.clone()));
+        assert_eq!(told("barrio").as_deref(), Some("Chop shop vehicles \u{b7} Drives about in the Barrio District"));
+        assert_eq!(told("backhoe").as_deref(), Some("Chop shop vehicles"), "its name says why");
+        assert_eq!(told("yacht"), None);
     }
 
     #[test]

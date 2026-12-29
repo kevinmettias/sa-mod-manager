@@ -333,7 +333,8 @@ impl ListingRequest<'_>
             || is_in(item.name)
             || is_in(item.category)
             || item.person.is_some_and(is_in)
-            || item.place.and_then(|place| return place.area.as_deref()).is_some_and(is_in);
+            || item.place.and_then(|place| return place.area.as_deref()).is_some_and(is_in)
+            || item.standing.is_some_and(|standing| return standing.facts.with_words(self.search).is_some());
     }
 }
 

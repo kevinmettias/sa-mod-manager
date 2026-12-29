@@ -113,6 +113,22 @@ impl Facts
         return self.hours.as_ref().map(Hours::span).or_else(|| return self.when.clone());
     }
 
+    /// What a search looks through: what the item is, takes and brings. The risk is the
+    /// same for a whole part of the map, and the price and the steps are those of the save.
+    pub fn searched(&self) -> impl Iterator<Item = &str>
+    {
+        let before = [&self.when, &self.call, &self.place].into_iter().flatten();
+        let behind = [&self.reward, &self.note].into_iter().flatten();
+        return before.chain(&self.needs).chain(behind).map(String::as_str);
+    }
+
+    /// The first of them that has these words, in whatever case. Without words there is none.
+    pub fn with_words(&self, words: &str) -> Option<&str>
+    {
+        let wanted = words.trim().to_lowercase();
+        return self.searched().find(|text| return !wanted.is_empty() && text.to_lowercase().contains(&wanted));
+    }
+
     /// Every fact but the note, in the order to tell them.
     pub fn rows(&self) -> Vec<(FactKind, String)>
     {
@@ -154,6 +170,23 @@ pub(super) struct Risk
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_fact_is_found_by_its_words_but_not_the_risk_around_it()
+    {
+        let text = |text: &str| return Some(text.to_string());
+        let facts = Facts {
+            place: text("Drives about in the Barrio District"),
+            needs: vec!["35% muscle".to_string()],
+            reward: text("A buggy"),
+            risk: text("Police hunt you here"),
+            note: text("Guarded by bikers."),
+            ..Facts::default()
+        };
+        assert_eq!(facts.with_words(" barrio "), Some("Drives about in the Barrio District"));
+        assert_eq!((facts.with_words("35%"), facts.with_words("BIKERS")), (Some("35% muscle"), Some("Guarded by bikers.")));
+        assert_eq!((facts.with_words("police"), facts.with_words("  "), facts.with_words("yacht")), (None, None, None));
+    }
 
     #[test]
     fn facts_are_told_in_one_order_and_on_one_line()

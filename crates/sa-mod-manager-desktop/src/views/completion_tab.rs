@@ -12,7 +12,7 @@ pub(super) use self::time_left::TimeLeft;
 use self::districts::{FEW_DISTRICTS, RegionLineClick, by_region, region_line};
 use self::group_cards::{CardClick, CardFigure, CardState, GroupSign, KindLeft, card_columns, group_card};
 use self::bunch::{ListRow, bunched};
-use self::item_cell::{ItemCell, Marking};
+use self::item_cell::{ItemCell, Marking, is_found_by_a_heading};
 use self::list_head::{HeadOf, ListHead};
 use self::list_map::{GAP, LEAST_HEIGHT, ListBeside, ListMaps, MapClick, with_spare_room};
 use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
@@ -920,7 +920,9 @@ impl ManagerWindow
             .map(|item| return (item, self.marking(checklist, &item.category_id, &item.id, item.state)))
             .collect();
         let has_card = matches!(head, ListHead::BelowItsCard);
-        let board = NumberBoard::of(group, self.completion.nearest_first);
+        // The tiles have no names, so what the search found by its name needs the list.
+        let is_said = |item: &ListedItem| return search.is_empty() || is_found_by_a_heading(item, search);
+        let board = NumberBoard::of(group, self.completion.nearest_first).filter(|_| return group.items.iter().all(is_said));
         let has_numbers = board.is_some().then_some(!self.completion.numbers_listed);
         let board = board.filter(|_| return !self.completion.numbers_listed);
         let frame = match &head

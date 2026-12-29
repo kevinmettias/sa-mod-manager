@@ -10,7 +10,7 @@ use super::markers::look_of_marker;
 use super::route_line::way_to;
 use super::place::Place;
 use super::pointed::light_row;
-use super::super::found_words::is_found_in;
+use super::super::found_words::{from_what_was_found, is_found_in};
 use super::super::hint::Explained;
 use super::super::hints::map_lists as hints;
 use super::super::icons::Icon;
@@ -214,8 +214,11 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     let name = shortened_found(ui, &marker.item_name, search, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
     let near = near.map(|name| return format!("Near {name}"));
-    let words = [near.as_deref(), marker.giver(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
-    let place: Vec<&str> = words.into_iter().flatten().collect();
+    let told = [marker.giver(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
+    let is_told = told.iter().flatten().chain([&marker.item_name.as_str()]).any(|text| return is_found_in(search, text));
+    let fact = map.model.fact_with(marker, search).filter(|_| return !is_told).map(|fact| return from_what_was_found(fact, search));
+    let words = [fact.as_deref(), near.as_deref()].into_iter().chain(told);
+    let place: Vec<&str> = words.flatten().collect();
     let below = row.center().y + 2.0;
     // What the name has says already why the marker is listed.
     let below_the_name = if is_found_in(search, &marker.item_name) { "" } else { search };

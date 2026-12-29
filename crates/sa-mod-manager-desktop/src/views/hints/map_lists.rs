@@ -9,7 +9,7 @@ hints! {
 
     // Search and filters.
     SEARCH = "Search the map" {
-        what: "Leaves only what has your words in its name, its category, its district, the person who gives it or your own note. If no hit is in view, the map moves to them. Enter brings all of them into view.",
+        what: "Leaves only what has your words in its name, its category, its district, the person who gives it, your own note, or what is said of it: where it is, what it needs and what it brings. If no hit is in view, the map moves to them. Enter brings all of them into view.",
         why: "It is the quickest way to one thing among hundreds.",
         when: "When you know what something is called, or who it is from.",
         keys: "Ctrl+F",

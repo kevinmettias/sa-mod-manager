@@ -37,6 +37,25 @@ pub(super) fn with_found(mut line: LayoutJob, search: &str, ink: Color32) -> Lay
     return line;
 }
 
+/// A text for a line that may not have the room for all of it: from a few words before the
+/// place where `search` is found, or all of it where that is near its beginning.
+pub(super) fn from_what_was_found(text: &str, search: &str) -> String
+{
+    const NEAR: usize = 24;
+    let found = places_of(&search.trim().to_lowercase(), text).first().map_or(0, |place| return place.start);
+    let before = text.get(..found).unwrap_or_default();
+    let few = before.char_indices().rev().nth(NEAR).map(|(place, _)| return place);
+    let word = few.map(|few| {
+        let space = text.get(few..found).and_then(|before| return before.find(' '));
+        return space.map_or(found, |space| return few.saturating_add(space).saturating_add(1));
+    });
+    return match word.and_then(|word| return text.get(word..))
+    {
+        Some(rest) => format!("\u{2026}{rest}"),
+        None => text.to_string(),
+    };
+}
+
 /// One piece of a line, parted where something was found. None where nothing was.
 fn parted(text: &str, section: &LayoutSection, search: &str, ink: Color32) -> Option<Vec<LayoutSection>>
 {
@@ -111,6 +130,16 @@ mod tests
             return if section.format.color == Color32::RED { format!("[{text}]") } else { text.to_string() };
         };
         return line.sections.iter().map(piece).collect();
+    }
+
+    #[test]
+    fn a_long_text_is_told_from_a_few_words_before_what_was_found()
+    {
+        let text = "Get the list of its chop shop first, then look in the pre-Barrio streets.";
+        assert_eq!(from_what_was_found(text, "barrio"), "\u{2026}then look in the pre-Barrio streets.");
+        assert_eq!(from_what_was_found("Averylongnamewithoutanyspaceinit", "init"), "\u{2026}init", "never past what was found");
+        assert_eq!(from_what_was_found(text, "the LIST"), text, "it is near the beginning");
+        assert_eq!(from_what_was_found(text, "yacht"), text);
     }
 
     fn line_of(pieces: &[&str]) -> LayoutJob

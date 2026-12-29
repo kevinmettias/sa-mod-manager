@@ -74,7 +74,7 @@ Third has a small checklist and a picture of its map.
 `Ctrl+K`, or the field in the middle of the top bar, searches everything at once: the pages and commands, the
 categories and items of the checklist, its cities and districts, the mods, the profiles and the games. `Enter` opens the chosen
 line: an item or a place on the map, a mod with its details. `Shift+Enter` shows an item or a place in the
-checklist instead. Without a word typed, the search offers what you opened with it last.
+checklist instead. An item is also found by what is said of it: where it is, what it needs and what it brings. Without a word typed, the search offers what you opened with it last.
 
 - **Saves:** each save shows the piece of the map where it was made, how far it is, how long you had played and the
   district; a click on the picture opens the map with that save. The save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and

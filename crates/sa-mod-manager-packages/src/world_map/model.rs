@@ -502,8 +502,15 @@ impl WorldMapModel
         return self.progress.categories.iter().find(|category| return category.id == id).map_or(id, |category| return category.name.as_str());
     }
 
-    /// Whether the words are in the marker's own name, or that of its category,
-    /// its district or who gives it. Without words every marker fits.
+    /// What the package says of the marker's item that has these words in it.
+    pub fn fact_with(&self, marker: &MapMarker, words: &str) -> Option<&str>
+    {
+        return self.progress.story.as_ref()?.of(&marker.category, &marker.item_id)?.facts.with_words(words);
+    }
+
+    /// Whether the words are in the marker's own name, or that of its category, its
+    /// district or who gives it, or in what the package says of it while it is open.
+    /// Without words every marker fits.
     pub fn fits_search(&self, marker: &MapMarker, words: &str) -> bool
     {
         let wanted = words.trim().to_lowercase();
@@ -514,7 +521,8 @@ impl WorldMapModel
             || has_words(self.category_name(&marker.category))
             || has_words(&marker.category)
             || marker.area.as_deref().is_some_and(has_words)
-            || marker.person.as_deref().is_some_and(has_words);
+            || marker.person.as_deref().is_some_and(has_words)
+            || self.fact_with(marker, words).is_some();
     }
 
     /// Marker counts (total, done and missing) of every category on the map.

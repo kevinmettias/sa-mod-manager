@@ -3,9 +3,9 @@
 hints! {
     // The line with the search.
     SEARCH = "Search items, categories and districts" {
-        what: "Lists only what has your words in its name, its category, its district or the name of who gives it. Capital letters make no difference, and the filter below still holds. Escape empties the field.",
+        what: "Lists only what has your words in its name, its category, its district, the name of who gives it or what is said of it: where it is, what it needs and what it brings. Capital letters make no difference, and the filter below still holds. Escape empties the field.",
         why: "One word is enough to find a single thing among hundreds, and to see whether it is done.",
-        when: "When you know what a thing is called but not where it stands in the list.",
+        when: "When you know what a thing is called but not where it stands in the list, or want all that has to do with one thing, such as a car or a reward.",
         keys: "Ctrl+F",
     }
     REGION = "City or region" {

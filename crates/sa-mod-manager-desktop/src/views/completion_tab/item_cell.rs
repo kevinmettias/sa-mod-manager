@@ -10,7 +10,7 @@ use super::item_table::{ItemTable, NUMBERS, RowWidths, WORDS, with_gaps, without
 use super::sections::{When, when_of};
 use super::super::compact_text::{Piece, as_sentence, is_named_after};
 use super::super::fact_table::{row, value};
-use super::super::found_words::{is_found_in, with_found};
+use super::super::found_words::{from_what_was_found, is_found_in, with_found};
 use super::super::hint::{Explained, Hint, hint_below, title_of_card};
 use super::super::hints;
 use super::super::map_view::light_row;
@@ -50,6 +50,23 @@ pub(super) enum Marking<'a>
     Refused(&'a str),
     /// The save says nothing about it: the user keeps their own mark.
     ByHand(Option<bool>),
+}
+
+/// Whether its category or its district has the words of the search: what the headings of a
+/// list say of all that is below them.
+pub(super) fn is_found_by_a_heading(item: &ListedItem, search: &str) -> bool
+{
+    let area = item.place.as_ref().and_then(|place| return place.area.as_deref());
+    return [Some(item.category.as_str()), area].into_iter().flatten().any(|text| return is_found_in(search, text));
+}
+
+/// What is said of the item that has the words of the search, where nothing else of it has
+/// them to say why it is listed.
+pub(super) fn found_fact<'i>(item: &'i ListedItem, search: &str) -> Option<&'i str>
+{
+    let own = [Some(item.name.as_str()), item.person.as_deref()];
+    let is_told = is_found_by_a_heading(item, search) || own.into_iter().flatten().any(|text| return is_found_in(search, text));
+    return item.standing.as_ref().filter(|_| return !is_told)?.facts.with_words(search);
 }
 
 /// The items a click on "Mark all" changes: those of the listed ones that can
@@ -410,6 +427,8 @@ impl ItemCell<'_>
             let ink = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
             return Some(Piece::new(standing.hint_to_the_end()?, &quiet, ink).or_shorter(standing.hint()?));
         });
+        let found = found_fact(self.item, self.search).map(|fact| return Piece::new(fact, &quiet, colors.muted).or_shorter(from_what_was_found(fact, self.search)));
+        let when = found.or(when);
         let numbers = [so_far, worth, cost];
         if let Some(title) = self.below
         {
@@ -559,6 +578,7 @@ fn after_a_click(marked: Option<bool>) -> Option<bool>
 mod tests
 {
     use super::*;
+    use crate::capabilities::progress::{Availability, Facts};
 
     fn item(id: &str, state: MarkerState) -> ListedItem
     {
@@ -576,6 +596,19 @@ mod tests
             person: None,
             characters: Vec::new(),
         };
+    }
+
+    #[test]
+    fn a_fact_says_why_an_item_is_listed_only_where_nothing_else_does()
+    {
+        let facts = Facts { note: Some("Guarded by bikers, who like tags.".to_string()), ..Facts::default() };
+        let standing = ItemStanding { availability: Availability::Now { ends: None }, facts, name: String::new(), category: String::new() };
+        let truck = ListedItem { standing: Some(standing), ..item("Peterliner", MarkerState::Missing) };
+        assert_eq!(found_fact(&truck, "bikers"), Some("Guarded by bikers, who like tags."));
+        assert_eq!(found_fact(&truck, "peter"), None, "the name has it");
+        assert_eq!(found_fact(&truck, "TAGS"), None, "the category has it");
+        assert_eq!((is_found_by_a_heading(&truck, "TAGS"), is_found_by_a_heading(&truck, "peter")), (true, false));
+        assert_eq!((found_fact(&truck, ""), found_fact(&item("Peterliner", MarkerState::Done), "bikers")), (None, None));
     }
 
     #[test]
