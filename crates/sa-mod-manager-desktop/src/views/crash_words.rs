@@ -65,6 +65,12 @@ pub(super) fn crash_meaning(known: &KnownCrash) -> String
     };
 }
 
+/// Whether the compatibility mode of Windows had a part in it.
+pub(super) fn is_by_compatibility_mode(known: &KnownCrash) -> bool
+{
+    return ring_of(known).is_some_and(|ring| return ring.places.iter().any(|place| return place.module.eq_ignore_ascii_case(COMPATIBILITY_FILE)));
+}
+
 fn ring_of(known: &KnownCrash) -> Option<&CallRing>
 {
     return known.way.as_ref()?.ring.as_ref().filter(|ring| return !ring.places.is_empty());
@@ -101,7 +107,7 @@ fn ring_meaning(known: &KnownCrash, ring: &CallRing) -> String
                 told.push(format!("{module} is of another program, from {folder}. Play once with that program or its overlay switched off."));
             }
             (CrashedIn::Windows, None) if module.eq_ignore_ascii_case(COMPATIBILITY_FILE) => {
-                told.push(format!("{module} is the compatibility mode of Windows. It can be switched off in the properties of {}, under Compatibility.", known.crash.program));
+                told.push(format!("{module} is the compatibility mode of Windows. Windows may have chosen it for {} by itself.", known.crash.program));
             }
             _ => {}
         }
@@ -245,7 +251,7 @@ mod tests
         let known = KnownCrash { way: Some(way), ..crash_in(CrashedIn::Windows, "ntdll.dll", NOON) };
         assert_eq!(crash_place(&known, str::to_string), "because overlay.dll and apphelp.dll called each other without end");
         let meaning = crash_meaning(&known);
-        for part in ["57,668 times, until there was no room left", r"from C:\Overlay.", "the properties of Skylark.exe"]
+        for part in ["57,668 times, until there was no room left", r"from C:\Overlay.", "may have chosen it for Skylark.exe"]
         {
             assert!(meaning.contains(part), "no `{part}` in {meaning}");
         }

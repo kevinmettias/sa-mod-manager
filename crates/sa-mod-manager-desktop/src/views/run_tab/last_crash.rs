@@ -4,7 +4,7 @@
 use eframe::egui::{self, CornerRadius, Margin, Sense, Stroke, Vec2, vec2};
 use super::super::super::window::ManagerWindow;
 use super::super::cards::{CARD_GAP, overline};
-use super::super::crash_words::{crash_meaning, crash_place, crash_way, files_left, how_often, open_left_file};
+use super::super::crash_words::{crash_meaning, crash_place, crash_way, is_by_compatibility_mode, files_left, how_often, open_left_file};
 use super::super::hint::Explained;
 use super::super::hints;
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -14,7 +14,9 @@ use super::super::page_columns::{PageColumn, columns_from};
 use super::super::page_parts::{counted, told};
 use super::super::UiTab;
 use crate::theme::{self, colors};
-use crate::workspace::{KnownCrash, ModsChanged};
+use crate::game_launch::{compatibility_modes, take_compatibility_mode_away};
+use crate::window::{ConfirmAction, PendingConfirm};
+use crate::workspace::{KnownCrash, ModsChanged, active_environment_root};
 
 const SIGN_SIDE: f32 = 40.0;
 const TILE_SIDE: f32 = 26.0;
@@ -97,6 +99,38 @@ impl ManagerWindow
         });
     }
 
+    /// Say what would be taken away, and do it when the person agrees.
+    fn ask_without_compatibility_mode(&mut self)
+    {
+        let root = self.game_root();
+        let modes = compatibility_modes(&root, &active_environment_root(&root));
+        let of_windows: Vec<String> = modes.iter().filter(|mode| return mode.is_by_windows && !mode.is_for_everybody).map(|mode| return format!("{}: {}", mode.program.display(), mode.modes.join(", "))).collect();
+        if of_windows.is_empty()
+        {
+            self.status = "Windows has chosen no compatibility mode for this game that can be taken away here".to_string();
+            return;
+        }
+        self.request_confirm(PendingConfirm {
+            title: "Run without the compatibility mode?".to_string(),
+            message: format!("Windows chose this by itself:\n{}\n\nIt is kept, and `windows-mode restore` puts it back.", of_windows.join("\n")),
+            confirm_label: "Take it away".to_string(),
+            action: ConfirmAction::TakeCompatibilityModeAway,
+        });
+    }
+
+    pub(crate) fn take_compatibility_mode_away(&mut self)
+    {
+        let root = self.game_root();
+        for mode in compatibility_modes(&root, &active_environment_root(&root)).iter().filter(|mode| return mode.is_by_windows && !mode.is_for_everybody)
+        {
+            match take_compatibility_mode_away(&root, mode)
+            {
+                Ok(()) => self.status = format!("{} runs without the compatibility mode from now on", mode.program.display()),
+                Err(why) => self.record_error(why),
+            }
+        }
+    }
+
     /// The mods that came and went since the game last ran well: what is new is what to
     /// look at first.
     fn since_the_good_run(&mut self, ui: &mut egui::Ui, known: &KnownCrash)
@@ -171,6 +205,11 @@ impl ManagerWindow
                 && labeled_button(ui, Icon::Edit, "Look at the mod", Weight::Plain).explained(&hints::launch::CRASH_MOD).clicked()
             {
                 self.open_mod_details(id);
+            }
+            if is_by_compatibility_mode(known)
+                && labeled_button(ui, Icon::Close, hints::launch::WITHOUT_COMPATIBILITY.name, Weight::Plain).explained(&hints::launch::WITHOUT_COMPATIBILITY).clicked()
+            {
+                self.ask_without_compatibility_mode();
             }
             for (hint, path) in files_left(&known.crash.files)
             {

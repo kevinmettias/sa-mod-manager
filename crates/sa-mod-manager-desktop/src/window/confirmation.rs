@@ -35,6 +35,8 @@ pub(crate) enum ConfirmAction
     RecoverSaveSessions,
     DeleteEnvironment(String),
     UnlinkDevPackage(String),
+    /// The programs of the game run without what Windows chose for them.
+    TakeCompatibilityModeAway,
 }
 
 impl ManagerWindow
@@ -78,6 +80,7 @@ impl ManagerWindow
             ConfirmAction::RestoreStateBackup(id) => self.restore_state_backup_now(&id),
             ConfirmAction::EmptyTrash => self.empty_trash_now(),
             ConfirmAction::CollectOldRuns => self.collect_old_runs(),
+            ConfirmAction::TakeCompatibilityModeAway => self.take_compatibility_mode_away(),
             ConfirmAction::PruneStateBackups => self.prune_state_backups_now(),
             ConfirmAction::ClearNexusKey => self.clear_nexus_key_now(),
             ConfirmAction::RecoverInstall => self.recover_install_now(),

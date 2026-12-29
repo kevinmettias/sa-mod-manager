@@ -569,6 +569,11 @@ hints! {
         why: "You can look for a newer version, or play once without it.",
         when: "When the crash names a mod. It is the first one to look at, though not always the guilty one.",
     }
+    WITHOUT_COMPATIBILITY = "Without the compatibility mode" {
+        what: "Shows what Windows chose for the programs of this game, and takes it away when you agree. It is kept, so that it can be put back.",
+        why: "Windows sets this by itself after a crash and does not say so. A part of it then stands between the game and its graphics.",
+        when: "When the game crashes at the start and the compatibility mode was one of those that called each other.",
+    }
     CRASH_REPORT = "Its report" {
         what: "Opens the text that the manager wrote after the crash: the error, the memory it touched, who called whom, and the last lines of the logs of the game.",
         why: "Everything that helpers ask for is in one file.",

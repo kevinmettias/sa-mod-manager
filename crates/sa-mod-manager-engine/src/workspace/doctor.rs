@@ -9,6 +9,7 @@ mod manager_records;
 mod game_version_compat;
 mod runtime_layer;
 mod steam_and_special_k;
+mod compatibility;
 mod library;
 mod active_profile;
 mod diagnosis;
@@ -46,6 +47,7 @@ use self::game_version_compat::collect_game_compat_findings;
 use self::runtime_layer::collect_runtime_layer_findings;
 use self::runtime_layer::{library_bootstrap_providers, provider_hint};
 use self::steam_and_special_k::collect_environment_integration_findings;
+use self::compatibility::collect_compatibility_findings;
 use self::library::collect_library_findings;
 use self::active_profile::{
     collect_profile_source_findings,
@@ -99,6 +101,7 @@ pub fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
         &mut report.findings,
     );
     collect_runtime_layer_findings(game_root, &runtime_root, &mut report.findings);
+    collect_compatibility_findings(game_root, &runtime_root, &mut report.findings);
     collect_bootstrap_install_findings(game_root, &mut report.findings);
         collect_game_compat_findings(game_root, &mut report.findings);
     collect_trash_findings(game_root, &mut report.findings);

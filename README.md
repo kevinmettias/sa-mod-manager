@@ -425,6 +425,7 @@ cargo run -- doctor --json --strict
 cargo run -- last-run
 cargo run -- crash-report --within 60        # report the game's latest crash: where, what it touched, its dump, its logs
 cargo run -- crash-callers                   # who called whom on the way to the latest crash, with the mods of the files
+cargo run -- windows-mode                    # does Windows run the game in a compatibility mode? clear takes away what it chose itself
 cargo run -- crash-dumps                     # does Windows save the game's whole memory when it crashes?
 cargo run -- crash-dumps enable              # have it do so (asks for administrator rights once)
 cargo run -- config show
