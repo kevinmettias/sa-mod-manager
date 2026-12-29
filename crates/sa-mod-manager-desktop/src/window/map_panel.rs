@@ -26,12 +26,13 @@ use crate::capabilities::world_map::{
     player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
-use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
+use crate::capabilities::world_map::route::{StopOrder, Travel};
 use crate::workspace::other_installs_with;
 use std::sync::{Arc, OnceLock};
 
 mod changes;
 mod live_player;
+mod planning;
 mod session_view;
 mod sharpening;
 
@@ -711,6 +712,7 @@ pub(crate) struct MapPanelState
     route_start: Option<[f64; 2]>,
     /// The only places it leads to, when those are not all that are shown.
     route_through: Option<Vec<MarkerKey>>,
+    planning: self::planning::RoutePlanning,
     /// Another window of the program lies over the map and gets the keys.
     pub(crate) is_covered: bool,
     /// The place of the world that the open context menu is about, and the
@@ -768,7 +770,7 @@ impl MapPanelState
             }
         }
         self.open_link();
-        self.plan_wanted_route();
+        self.follow_planning(context);
     }
 
     /// Plan a route from this place, or from where the game goes on: now, or as
@@ -777,7 +779,7 @@ impl MapPanelState
     {
         (self.route_wanted, self.route_start) = (true, start);
         self.route_through = None;
-        self.plan_wanted_route();
+        self.plan_wanted_route(None);
     }
 
     /// Plan a route through these places and no others, whatever the map shows.
@@ -785,22 +787,7 @@ impl MapPanelState
     {
         (self.route_wanted, self.route_start) = (true, None);
         self.route_through = Some(places);
-        self.plan_wanted_route();
-    }
-
-    /// Plan the route that was asked for. The save being read may have other things
-    /// left, and another place to start from.
-    fn plan_wanted_route(&mut self)
-    {
-        let is_settled = !self.load.is_running();
-        if let Some(map) = self.map.clone().filter(|_| return self.route_wanted && is_settled)
-        {
-            self.route_wanted = false;
-            if let Some(start) = self.route_start.take().or(map.model.players.first().map(|player| return player.world))
-            {
-                self.plan_route(&map, start);
-            }
-        }
+        self.plan_wanted_route(None);
     }
 
     pub(crate) fn is_loading(&self) -> bool
@@ -858,32 +845,6 @@ impl MapPanelState
         self.notice = Some(if is_finished { "Nothing on the route is missing any more.".to_string() } else { count });
     }
 
-    /// Plan the way from `start` through every marker that is shown and
-    /// missing, or through the places that were asked for, and go to its first stop.
-    pub(crate) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
-    {
-        let places = self.route_through.take();
-        let is_closed = |marker: &MapMarker| return !self.through_closed && self.is_in_closed_area(map, marker);
-        let is_wanted = |marker: &MapMarker| return match &places
-        {
-            Some(places) => places.contains(&MarkerKey::of(marker)),
-            None => self.shows(map, marker),
-        };
-        let shown = map.model.markers.iter().filter(|marker| return is_wanted(marker) && self.pins.hiding(marker).is_none());
-        let choice = RouteChoice::among(shown, is_closed);
-        let left = choice.closed.len();
-        let route = MapRoute::plan(&map.model, (self.travel, self.order), start, choice.open.into_iter());
-        self.route = route.map(|route| return route.without(choice.closed.into_iter(), choice.beyond.into_iter(), choice.in_vain.len()));
-        self.listing = MapListing::Stops;
-        self.look_at_stop(map);
-        self.notice = match (&self.route, left)
-        {
-            (Some(route), _) => route.leaves_out(),
-            (None, 0) => Some("None of the shown markers is missing and can be done now.".to_string()),
-            (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now. \u{201c}Routes into closed areas\u{201d} under the eye goes there all the same.")),
-        };
-    }
-
     /// Go to this item from where the game goes on. A route that is planned goes there
     /// first, and on from there.
     pub(crate) fn go_there(&mut self, map: &ShownMap, key: &MarkerKey)
@@ -910,20 +871,6 @@ impl MapPanelState
     pub(crate) fn is_in_closed_area(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
         return marker.world.is_some_and(|world| return is_closed_at(map, world));
-    }
-
-    /// Travel routes this way and in this order from now on, the one that is
-    /// planned as well, and go to its next stop.
-    pub(crate) fn travel_by(&mut self, map: &ShownMap, travel: Travel, order: StopOrder)
-    {
-        (self.travel, self.order) = (travel, order);
-        let goes_anywhere = self.through_closed;
-        if let Some(route) = &mut self.route
-        {
-            route.go_on_by(&map.model, (travel, order), |world| return !goes_anywhere && is_closed_at(map, world));
-            self.look_at_stop(map);
-            self.notice = self.route.as_ref().and_then(MapRoute::leaves_out);
-        }
     }
 
     /// Go on with this stop of the route. One where nothing is left to do is

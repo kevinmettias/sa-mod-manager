@@ -440,7 +440,11 @@ impl ManagerWindow
                 }
             }
             MapAction::TurnGoal(category) => self.completion.turn_goal(category),
-            MapAction::PlanRoute(start) => self.map_panel.want_route(start),
+            MapAction::PlanRoute(start) =>
+            {
+                self.map_panel.want_route(start);
+                context.request_repaint();
+            }
             MapAction::GoThere(key) => self.map_panel.go_there(map, &key),
             MapAction::StepRoute(forward) =>
             {
@@ -461,6 +465,7 @@ impl ManagerWindow
             MapAction::TravelBy(travel, order) =>
             {
                 self.map_panel.travel_by(map, travel, order);
+                context.request_repaint();
             }
             MapAction::Hide(keys, hiding) =>
             {

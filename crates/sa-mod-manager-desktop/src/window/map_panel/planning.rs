@@ -1,0 +1,286 @@
+//! Planning a route. A short one is there at once. To find a short way through hundreds of
+//! places takes as long as a few dozen frames, so that is done beside the window.
+
+use eframe::egui;
+use super::{MapPanelState, MarkerKey, ShownMap, is_closed_at};
+use super::super::map_route::MapRoute;
+use super::super::panel_load::PanelLoad;
+use crate::capabilities::world_map::{MapMarker, WorldMapModel};
+use crate::capabilities::world_map::route::{RouteChoice, StopOrder, Travel};
+use std::sync::Arc;
+
+/// A route through no more places than this is planned within a frame.
+const PLANNED_AT_ONCE: usize = 60;
+
+/// What a route is to lead through, and how.
+pub(super) struct RouteWish
+{
+    start: [f64; 2],
+    by: (Travel, StopOrder),
+    open: Vec<MapMarker>,
+    /// What lies where the player is hunted, and what lies beyond the picture.
+    closed: Vec<MapMarker>,
+    beyond: Vec<MapMarker>,
+    in_vain: usize,
+}
+
+impl RouteWish
+{
+    fn plan(&self, model: &WorldMapModel) -> Option<MapRoute>
+    {
+        let route = MapRoute::plan(model, self.by, self.start, self.open.iter())?;
+        return Some(route.without(self.closed.iter(), self.beyond.iter(), self.in_vain));
+    }
+}
+
+/// What came of it.
+enum Planned
+{
+    /// A new route, and how many places were closed.
+    Route(Option<MapRoute>, usize),
+    /// The same one travelled otherwise.
+    Again(MapRoute),
+}
+
+/// The planning that goes on beside the window.
+#[derive(Default)]
+pub(super) struct RoutePlanning
+{
+    load: PanelLoad<Planned>,
+    /// The map that it is about. With another one the places are other ones too.
+    map: Option<Arc<ShownMap>>,
+    /// What was asked for, to ask it of another map.
+    asked: Option<([f64; 2], Option<Vec<MarkerKey>>)>,
+    /// The route is to be travelled another way as soon as there is a frame for it.
+    is_travel_wanted: bool,
+}
+
+impl MapPanelState
+{
+    /// Whether a route is being planned beside the window.
+    pub(crate) fn is_planning(&self) -> bool
+    {
+        return self.planning.load.is_running() || self.planning.is_travel_wanted;
+    }
+
+    /// Take in a route that is planned, and plan what waits for it. The map calls this
+    /// with every frame.
+    pub(super) fn follow_planning(&mut self, context: &egui::Context)
+    {
+        if let Some(result) = self.planning.load.take_finished()
+        {
+            let is_same_map = match (&self.map, &self.planning.map)
+            {
+                (Some(shown), Some(asked)) => Arc::ptr_eq(shown, asked),
+                _ => false,
+            };
+            let asked = self.planning.asked.take();
+            match (result, self.map.clone(), asked)
+            {
+                (Ok(planned), Some(map), _) if is_same_map => self.take_planned(&map, planned),
+                // Another save was read meanwhile, in which other things are left.
+                (Ok(_), Some(_), Some((start, places))) => (self.route_wanted, self.route_start, self.route_through) = (true, Some(start), places),
+                _ => {}
+            }
+        }
+        self.plan_wanted_route(Some(context));
+        if !self.planning.is_travel_wanted || self.planning.load.is_running()
+        {
+            return;
+        }
+        self.planning.is_travel_wanted = false;
+        if let Some((mut route, map)) = self.route.clone().zip(self.map.clone())
+        {
+            let (by, goes_anywhere) = ((self.travel, self.order), self.through_closed);
+            self.plan_beside(context, &map.clone(), move || {
+                route.go_on_by(&map.model, by, |world| return !goes_anywhere && is_closed_at(&map, world));
+                return Planned::Again(route);
+            });
+        }
+    }
+
+    fn plan_beside(&mut self, context: &egui::Context, map: &Arc<ShownMap>, plan: impl FnOnce() -> Planned + Send + 'static)
+    {
+        self.planning.map = Some(map.clone());
+        self.planning.load.forget();
+        self.planning.load.start_if_behind(context, 0, move || return Ok(plan()));
+    }
+
+    /// Plan the route that was asked for. The save being read may have other things
+    /// left, and another place to start from. A long route waits for the frame's `context`.
+    pub(super) fn plan_wanted_route(&mut self, context: Option<&egui::Context>)
+    {
+        let is_settled = self.route_wanted && !self.load.is_running() && !self.planning.load.is_running();
+        let Some(map) = self.map.clone().filter(|_| return is_settled) else
+        {
+            return;
+        };
+        let Some(start) = self.route_start.or(map.model.players.first().map(|player| return player.world)) else
+        {
+            (self.route_wanted, self.route_start) = (false, None);
+            return;
+        };
+        let wish = self.route_wish(&map, start);
+        if wish.open.len() > PLANNED_AT_ONCE
+        {
+            let Some(context) = context else
+            {
+                return;
+            };
+            let places = self.route_through.take();
+            (self.route_wanted, self.route_start) = (false, None);
+            self.planning.asked = Some((start, places));
+            let model = map.clone();
+            self.plan_beside(context, &map, move || return Planned::Route(wish.plan(&model.model), wish.closed.len()));
+            return;
+        }
+        (self.route_wanted, self.route_start) = (false, None);
+        self.plan_route(&map, start);
+    }
+
+    /// Everything that is shown and missing, or the places that were asked for.
+    fn route_wish(&self, map: &ShownMap, start: [f64; 2]) -> RouteWish
+    {
+        let is_closed = |marker: &MapMarker| return !self.through_closed && self.is_in_closed_area(map, marker);
+        let is_wanted = |marker: &MapMarker| return match &self.route_through
+        {
+            Some(places) => places.contains(&MarkerKey::of(marker)),
+            None => self.shows(map, marker),
+        };
+        let shown = map.model.markers.iter().filter(|marker| return is_wanted(marker) && self.pins.hiding(marker).is_none());
+        let choice = RouteChoice::among(shown, is_closed);
+        let own = |markers: Vec<&MapMarker>| return markers.into_iter().cloned().collect::<Vec<_>>();
+        return RouteWish {
+            start,
+            by: (self.travel, self.order),
+            in_vain: choice.in_vain.len(),
+            open: own(choice.open),
+            closed: own(choice.closed),
+            beyond: own(choice.beyond),
+        };
+    }
+
+    /// Plan the way from `start` through every marker that is shown and
+    /// missing, or through the places that were asked for, and go to its first stop.
+    pub(crate) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
+    {
+        let wish = self.route_wish(map, start);
+        self.route_through = None;
+        self.take_planned(map, Planned::Route(wish.plan(&map.model), wish.closed.len()));
+    }
+
+    fn take_planned(&mut self, map: &ShownMap, planned: Planned)
+    {
+        match planned
+        {
+            Planned::Again(route) =>
+            {
+                self.notice = route.leaves_out();
+                self.route = Some(route);
+                self.look_at_stop(map);
+            }
+            Planned::Route(route, left) =>
+            {
+                self.route = route;
+                self.listing = super::MapListing::Stops;
+                self.look_at_stop(map);
+                self.notice = match (&self.route, left)
+                {
+                    (Some(route), _) => route.leaves_out(),
+                    (None, 0) => Some("None of the shown markers is missing and can be done now.".to_string()),
+                    (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now. \u{201c}Routes into closed areas\u{201d} under the eye goes there all the same.")),
+                };
+            }
+        }
+    }
+
+    /// Travel routes this way and in this order from now on, the one that is
+    /// planned as well, and go to its next stop.
+    pub(crate) fn travel_by(&mut self, map: &ShownMap, travel: Travel, order: StopOrder)
+    {
+        (self.travel, self.order) = (travel, order);
+        let goes_anywhere = self.through_closed;
+        let Some(route) = &mut self.route else
+        {
+            return;
+        };
+        if route.way_ahead().count() > PLANNED_AT_ONCE
+        {
+            self.planning.is_travel_wanted = true;
+            return;
+        }
+        route.go_on_by(&map.model, (travel, order), |world| return !goes_anywhere && is_closed_at(map, world));
+        self.look_at_stop(map);
+        self.notice = self.route.as_ref().and_then(MapRoute::leaves_out);
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::tests::sample_map;
+    use crate::capabilities::world_map::{MarkerState, PlayerPlace};
+    use std::time::{Duration, Instant};
+
+    /// The player at `start`, and so many things that are missing in a long row.
+    fn map_with(count: usize, start: [f64; 2]) -> ShownMap
+    {
+        let mut map = sample_map();
+        let first = map.model.markers.iter().find(|marker| return marker.state == MarkerState::Missing && marker.world.is_some()).expect("something is missing").clone();
+        let numbers = 0..u32::try_from(count).expect("a few hundred");
+        map.model.markers = numbers.map(|number| return MapMarker { item_id: format!("tag-{number}"), world: Some([f64::from(number), 0.0]), ..first.clone() }).collect();
+        map.model.players = vec![PlayerPlace { name: None, world: start, area: None, is_start: false, is_home: false, is_played: true, is_live: false }];
+        return map;
+    }
+
+    fn plan_to_the_end(panel: &mut MapPanelState, context: &egui::Context)
+    {
+        let started = Instant::now();
+        panel.follow_planning(context);
+        while panel.is_planning() || panel.route_wanted
+        {
+            assert!(started.elapsed() < Duration::from_secs(60), "it never ended");
+            std::thread::sleep(Duration::from_millis(2));
+            panel.follow_planning(context);
+        }
+    }
+
+    #[test]
+    fn a_long_route_is_planned_beside_the_window_and_a_short_one_at_once()
+    {
+        let context = egui::Context::default();
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(map_with(PLANNED_AT_ONCE, [0.0, 0.0])));
+        panel.want_route(None);
+        assert!(panel.route.is_some(), "a short one is there with the click");
+
+        (panel.route, panel.map) = (None, None);
+        panel.show(Ok(map_with(100, [0.0, 0.0])));
+        panel.want_route(None);
+        assert!(panel.route.is_none() && panel.route_wanted, "it waits for a frame");
+        plan_to_the_end(&mut panel, &context);
+        let stops = |panel: &MapPanelState| return panel.route.as_ref().map(|route| return route.stops().len());
+        assert_eq!(stops(&panel), Some(100));
+
+        let map = panel.map.clone().expect("a map is shown");
+        panel.travel_by(&map, Travel::Air, StopOrder::Mixed);
+        assert!(panel.is_planning(), "another way through so many is looked for beside the window as well");
+        plan_to_the_end(&mut panel, &context);
+        assert_eq!((stops(&panel), panel.route.as_ref().map(MapRoute::travel)), (Some(100), Some(Travel::Air)));
+    }
+
+    #[test]
+    fn a_save_that_comes_meanwhile_has_a_route_of_its_own()
+    {
+        let context = egui::Context::default();
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(map_with(100, [0.0, 0.0])));
+        panel.want_route(None);
+        panel.follow_planning(&context);
+        assert!(panel.is_planning());
+        panel.show(Ok(map_with(80, [0.0, 0.0])));
+        plan_to_the_end(&mut panel, &context);
+        assert_eq!(panel.route.as_ref().map(|route| return route.stops().len()), Some(80), "the way through what is left now");
+    }
+}

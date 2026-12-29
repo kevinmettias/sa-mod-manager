@@ -553,6 +553,7 @@ impl ManagerWindow
             || self.completion.history.is_loading()
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
+            || self.map_panel.is_planning()
             || self.art.is_loading()
             || self.shelf.is_loading()
             || self.map_panel.is_sharpening()

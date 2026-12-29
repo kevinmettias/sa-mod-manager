@@ -628,7 +628,7 @@ fn a_route_asked_for_while_a_save_is_read_starts_from_that_save()
         std::thread::sleep(std::time::Duration::from_millis(5));
     };
     panel.show(result);
-    panel.plan_wanted_route();
+    panel.plan_wanted_route(None);
     assert_eq!(panel.route.as_ref().map(MapRoute::here), Some(now));
 }
 

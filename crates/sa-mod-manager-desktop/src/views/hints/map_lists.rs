@@ -66,6 +66,11 @@ hints! {
         why: "You need not think about what comes next, and drive no way twice.",
         when: "When you want to do many things on one trip, after you hid the categories that should stay out of it.",
     }
+    PLANNING = "The route is being planned" {
+        what: "The shortest way through all of these places is looked for. With hundreds of them that takes a moment, and the map can be used meanwhile.",
+        why: "A good order saves you many kilometres.",
+        when: "Just go on. The way appears by itself, and the map goes to its first stop.",
+    }
     ROUTE_FROM = "Start with this one" {
         what: "Plans the route from the place where this person of the save is.",
         why: "The way begins where you will really stand.",

@@ -5,7 +5,7 @@ mod order;
 
 use self::order::{Costs, cheapest_order, order_kind_by_kind};
 use super::MapMarker;
-use super::at_once::each_of;
+use sa_mod_manager_foundation::at_once::each_of;
 use crate::progress::ItemStanding;
 use super::roads::{Aim, Leg, RoadWays};
 

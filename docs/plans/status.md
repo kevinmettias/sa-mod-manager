@@ -5569,3 +5569,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - The prototype tank and the STAG N-Forcer are no longer promised: the missions that name them are done in both late
   saves, and neither was given. The gimps, and the gangs and cars that come with three of the cribs, are named.
+
+### 2026-12-28 — a long route is planned beside the window
+
+- With the better order a route through 390 places takes about 0.4 seconds, and the window stood still for it. More than
+  60 places are planned on a thread of their own now, also when the way to travel is changed; "Planning..." stands where
+  the button was. A save that comes meanwhile gets a route of its own.

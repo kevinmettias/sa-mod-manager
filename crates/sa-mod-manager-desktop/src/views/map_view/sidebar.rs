@@ -199,6 +199,16 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
 /// Plan a route, or take the planned one off the map.
 fn route_choice(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
+    if panel.is_planning()
+    {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            let turning = ui.add(egui::Spinner::new().size(14.0));
+            let words = ui.label(theme::muted(ui, "Planning..."));
+            turning.union(words).explained(hints::PLANNING.now(""));
+        });
+        return None;
+    }
     if panel.route.is_none()
     {
         return map.can_place_markers().then(|| return route_button(ui, map)).flatten();
