@@ -5695,3 +5695,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The Save button names a save by what the game calls it, how far it is and when it was written, also one that its menu
   does not list: an older save of the save set and a file from another folder. Saints Row 2 gives its saves names of
   thirty digits, and those stood there.
+
+### 2026-12-29 — Next up knows the nearest shop
+
+- "To buy nearby" stands below the nearest things of each kind: the nearest shop with something of the checklist that can
+  be bought now, how many things that are and what they cost: "On the Rag, 26 to buy, $3,495, 240 m". A click opens it on
+  the map. It is left out while the list is narrowed to a region, to one character or to what the game counts.
