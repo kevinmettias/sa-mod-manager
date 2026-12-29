@@ -2776,7 +2776,8 @@ after = ["activities/fight_pr-6"]
 
 [[available]]
 items = ["homies/legal-lee"]
-after = ["activities/fight_pr-3"]
+after_any = ["activities/fight_pr-3", "missions/ss03"]
+note = "With Gentlemen of the Row the mission brings him, else the Fight Club."
 
 [[available]]
 items = ["homies/jane-valderama"]
@@ -2797,6 +2798,7 @@ after = ["missions/dlc04"]
 
 [[available]]
 items = ["homies/carlos"]
+after_any = ["missions/rn07", "missions/dlc05"]
 
 [[available]]
 items = ["homies/luz"]

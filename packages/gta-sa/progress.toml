@@ -1594,7 +1594,7 @@ item = [
     { id = "represent", name = "A Grove Street tattoo", state = { sum = ["shopping.flag[476]", "shopping.flag[496]", "shopping.flag[497]", "shopping.flag[498]"], at_least = 1 } },
     { id = "territories-taken", name = "30 territories taken over", state = { field = "stats.int[114]", at_least = 30 }, amount = { called = "territories" } },
     { id = "all-dated", name = "A date with every girlfriend", state = { field = "stats.int[66]", at_least = 6 }, amount = { called = "girlfriends" } },
-    { id = "million", name = "$1,000,000 in hand", state = { field = "player_info.money", at_least = 1000000 }, amount = { called = "dollars" } },
+    { id = "million", name = "$1,000,000 in hand", state = { field = "player_info.money", at_least = 1000000 }, amount = { called = "dollars" }, mark = { never = "change the money itself in the save editor", by_hand = "note" } },
     { id = "weight", name = "Fat at the maximum", state = { field = "stats.float[21]", at_least = 1000 }, amount = { called = "points" } },
 ]
 

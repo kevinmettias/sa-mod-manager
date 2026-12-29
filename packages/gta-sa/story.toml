@@ -1587,6 +1587,10 @@ note = "All 50 oysters bring her back when you lose her."
 
 # The script opens the doors: `SWITCH_ENTRY_EXIT` for each kind of shop, `ACTIVATE_GARAGE` for the garages.
 
+# What CJ wears when the game begins.
+[[available]]
+items = ["clothes/binco-white-tank", "clothes/binco-blue-jeans", "clothes/binco-black-low-tops", "haircuts/cesar"]
+
 [[available]]
 items = [
     "clothes/binco-white-tank", "clothes/binco-black-tank", "clothes/binco-green-hoody",

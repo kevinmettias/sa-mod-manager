@@ -163,7 +163,9 @@ pub fn gay_tony_friend_activities<S: FileSource>(
 /// Feats of the base game that belong to a place.
 pub fn feats<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
 {
-    return named("feats", placed(&WorldTables::read(scripts)?, &[("darts-180", &[MapIcon::Darts])]));
+    const FEATS: &[(&str, &[MapIcon])] =
+        &[("darts-180", &[MapIcon::Darts]), ("bowling-300", &[MapIcon::Bowling]), ("pool-cleared", &[MapIcon::Pool])];
+    return named("feats", placed(&WorldTables::read(scripts)?, FEATS));
 }
 
 pub fn lost_and_damned_feats<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>

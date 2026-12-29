@@ -34,7 +34,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("stunt jumps", 50, script_positions::stunt_jumps),
             ("helicopter tours", 5, script_positions::helicopter_tours),
             ("bridges", 14, script_positions::bridges),
-            ("feats", 1, activities::feats),
+            ("feats", 3, activities::feats),
             ("pigeons", 200, script_positions::pigeons),
             ("most wanted", 30, script_positions::most_wanted),
         ],
