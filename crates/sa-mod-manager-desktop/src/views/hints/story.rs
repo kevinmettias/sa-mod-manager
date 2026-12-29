@@ -73,7 +73,7 @@ hints! {
         when: "When a distance looks wrong: you may have moved since this save was written.",
     }
     NEXT_SHOP = "To buy nearby" {
-        what: "A shop close by that has something of the checklist which you can buy now, with how many things that are and what all of them cost. Of shops about equally near the one with the most to buy comes first. A click shows it on the map with the whole list.",
+        what: "A shop close by that has something of the checklist which you can buy now, with how many things that are and what all of them cost. Of shops about equally near the one where your money is enough for the most comes first. A click shows it on the map with the whole list.",
         why: "What is sold has no place of its own, so it would never stand among the nearest things.",
         when: "When you have money to spend and pass by anyway.",
     }

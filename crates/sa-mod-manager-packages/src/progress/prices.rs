@@ -76,8 +76,9 @@ pub struct Price
     /// Who has it, in a game with several characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holder: Option<String>,
+    /// What stands before an amount: `$`.
     #[serde(skip)]
-    pub(super) sign: String,
+    pub sign: String,
 }
 
 /// What everything of one category that is still for sale costs.
@@ -244,6 +245,14 @@ impl ShoppingList
         });
     }
 
+    /// How many of those that can be bought now the money is enough for, the cheapest
+    /// first; nothing where nobody knows how much there is.
+    #[must_use]
+    pub fn within_reach(&self) -> Option<usize>
+    {
+        return self.held.map(|_| return self.affordable);
+    }
+
     /// What all of it costs: `$1,033,000`.
     pub fn sum_in_words(&self) -> String
     {
@@ -335,6 +344,7 @@ mod tests
                 .map(|(costs, is_now)| return (Price { costs: *costs, held: Some(held), stashed: None, holder: None, sign: "$".to_string() }, *is_now))
                 .collect();
             let list = ShoppingList::of(prices.iter().map(|(price, is_now)| return (price, *is_now)))?;
+            assert_eq!(list.within_reach(), Some(list.affordable));
             return list.in_words().split_once(": ").map(|(_, reach)| return reach.to_string());
         };
         let houses = [(50, true), (10, true), (20, true), (5, false)];

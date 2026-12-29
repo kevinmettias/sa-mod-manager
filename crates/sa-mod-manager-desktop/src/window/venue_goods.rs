@@ -30,14 +30,14 @@ struct NearVenue
 const SHORT_DETOUR: f64 = 300.0;
 
 /// So many of these shops, the first of which is worth a visit most: of those that are
-/// about equally near the one with the most to buy.
+/// about equally near the one where the money is enough for the most.
 pub(crate) fn worth_a_visit(mut open: Vec<OpenVenue<'_>>, most: usize) -> Vec<OpenVenue<'_>>
 {
     let mut chosen = Vec::new();
     while let Some(nearest) = open.first().map(|shop| return shop.away).filter(|_| return chosen.len() < most)
     {
         let near = open.iter().enumerate().take_while(|(_, shop)| return shop.away <= nearest + SHORT_DETOUR);
-        let best = near.max_by_key(|(at, shop)| return (shop.things, std::cmp::Reverse(*at))).map_or(0, |(at, _)| return at);
+        let best = near.max_by_key(|(at, shop)| return (shop.within_reach(), std::cmp::Reverse(*at))).map_or(0, |(at, _)| return at);
         chosen.push(open.remove(best));
     }
     return chosen;
@@ -57,6 +57,20 @@ pub(crate) struct OpenVenue<'c>
     /// Where the nearest one is, and how far.
     pub(crate) place: &'c str,
     pub(crate) away: f64,
+}
+
+impl OpenVenue<'_>
+{
+    /// How many of its things the money is enough for. What has no price, or is paid with
+    /// money that nobody knows of, counts as if it were.
+    pub(crate) fn within_reach(&self) -> usize
+    {
+        let Some((list, reach)) = self.costs.as_ref().and_then(|list| return Some((list, list.within_reach()?))) else
+        {
+            return self.things;
+        };
+        return self.things.saturating_sub(list.things).saturating_add(reach);
+    }
 }
 
 impl VenueGoods
@@ -166,6 +180,7 @@ impl VenueGoods
 pub(crate) mod tests
 {
     use super::*;
+    use crate::capabilities::progress::Price;
 
     /// Shops that have these items of the category `clothes`.
     pub(crate) fn shops(goods: &[(&str, &[&str])]) -> VenueGoods
@@ -206,5 +221,12 @@ pub(crate) mod tests
         assert_eq!(names(1), ["Binco"], "of two alike the nearer one");
         assert_eq!(names(2), ["Binco", "Zip"]);
         assert_eq!(names(9), ["Binco", "Zip", "Snack", "Victim"], "a long way is no detour");
+        // Everything is dear in one of them.
+        let price = |costs: u64| return Price { costs, held: Some(100), stashed: None, holder: None, sign: "$".to_string() };
+        let prices = [price(90), price(500), price(700)];
+        let dear = OpenVenue { costs: ShoppingList::of(prices.iter().map(|price| return (price, true))), ..shop("Dear", 4, 210.0) };
+        assert_eq!(dear.within_reach(), 2, "one of the three with a price, and the one without");
+        let cheap = shop("Cheap", 3, 220.0);
+        assert_eq!(worth_a_visit(vec![dear, cheap], 1).first().map(|shop| return shop.name), Some("Cheap"));
     }
 }

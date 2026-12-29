@@ -5722,8 +5722,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   be bought now, of each name to the nearest one, and says at every stop how many things that are and what they cost, and
   over the list what all of it costs beside the money of the save. It can be reordered, shortened and followed like every
   other route, also in the small window beside the game.
-- "To buy nearby" in Next up prefers the shop with the most to buy among those about equally near, and shows a second one
-  where there is room.
+- "To buy nearby" in Next up prefers the shop where the money is enough for the most among those about equally near, and
+  shows a second one where there is room.
 - "What changed" passes over a save from which nothing differs: whoever saves twice in a row sees what was done before
   that, and not "Nothing on the checklist changed".
 - On the map of the Overview a spot with several things of one name writes that name once.

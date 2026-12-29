@@ -291,7 +291,13 @@ fn shop_row(ui: &mut egui::Ui, checklist: &Checklist, shop: &OpenVenue<'_>) -> e
     let away = distance_in_words(shop.away, checklist.is_in_metres);
     let costs = shop.costs.as_ref().map(ShoppingList::sum_in_words);
     let things = format!("{} to buy", thousands(shop.things));
-    let below = [Some(things), costs.clone()].into_iter().flatten().map(|words| return Piece::new(words, &small, colors.muted));
+    let reach = match shop.within_reach()
+    {
+        reach if reach >= shop.things => None,
+        0 => Some("too dear now".to_string()),
+        reach => Some(format!("money for {}", thousands(reach))),
+    };
+    let below = [Some(things), costs.clone(), reach].into_iter().flatten().map(|words| return Piece::new(words, &small, colors.muted));
     let row = ItemRow {
         sign: sign_of_item(checklist, category, item, When::Now),
         name: shop.name,
