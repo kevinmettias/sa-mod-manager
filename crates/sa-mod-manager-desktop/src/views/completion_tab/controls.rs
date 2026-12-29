@@ -14,7 +14,7 @@ use crate::capabilities::world_map::regions::Tally;
 use std::collections::BTreeSet;
 
 /// The search takes what the other controls leave it, between these widths.
-const NARROWEST_SEARCH: f32 = 200.0;
+const NARROWEST_SEARCH: f32 = 148.0;
 const WIDEST_SEARCH: f32 = 420.0;
 
 /// What the field takes beside the width of its text: the glass, the cross, and
@@ -29,8 +29,10 @@ const GROUPING_WIDTHS: [f32; 2] = [176.0, 146.0];
 const PICKER_GAP: f32 = 10.0;
 const ICONS_WIDTH: f32 = 156.0;
 
-/// From this width on the search has the room to say all that it looks through.
+/// From this width on the search has the room to say all that it looks through, and from this
+/// one on what it is for.
 const WIDE_SEARCH: f32 = 265.0;
+const USUAL_SEARCH: f32 = 170.0;
 
 /// What was clicked beside the filters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -377,7 +379,12 @@ fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
 {
     let width = (ui.available_width() - ICONS_WIDTH - taken - SEARCH_MARGINS).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
     let said = Said::from(&hints::completion::SEARCH);
-    let said = if width < WIDE_SEARCH { said.named("Search the checklist") } else { said };
+    let said = match width
+    {
+        width if width < USUAL_SEARCH => said.named("Search"),
+        width if width < WIDE_SEARCH => said.named("Search the checklist"),
+        _ => said,
+    };
     let field = egui::TextEdit::singleline(search)
         .desired_width(width)
         .margin(egui::Margin { left: 32, right: 32, top: 6, bottom: 6 })
@@ -514,9 +521,10 @@ mod tests
         let all = [REGION_WIDTHS, CHARACTER_WIDTHS, GROUPING_WIDTHS];
         assert_eq!(beside_search(1000.0, &all), (3, false));
         assert_eq!(beside_search(860.0, &all), (3, true), "narrower ones, rather than one in a line of its own");
-        assert_eq!(beside_search(660.0, &all), (1, false), "in a small window the others stand with the filters");
+        assert_eq!(beside_search(660.0, &all), (2, true), "in a small window the last one stands with the filters");
+        assert_eq!(beside_search(600.0, &all), (1, false));
         assert_eq!(beside_search(660.0, &[GROUPING_WIDTHS]), (1, false));
-        assert_eq!(beside_search(717.0, &[REGION_WIDTHS, GROUPING_WIDTHS]), (2, true));
+        assert_eq!(beside_search(665.0, &[REGION_WIDTHS, GROUPING_WIDTHS]), (2, true), "a short search, rather than a line for one picker");
         assert_eq!(beside_search(400.0, &all), (0, false));
     }
 

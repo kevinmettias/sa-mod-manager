@@ -5947,3 +5947,5 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - On a light page the first card of the Overview takes the dark colours when the picture of the game is mostly dark. Its
   black edge lay in the light card like a smear. A bright picture leaves the card light.
+- In a window of medium width the search of the checklist gives way, so that "By category" stands beside it and not alone
+  on a third line.
