@@ -105,6 +105,14 @@ impl ControlPlates
         return [self.fold, self.subjects, self.places, self.zoom].into_iter().chain(self.ground).collect();
     }
 
+    /// Above the column of buttons on the right: the middle of what stands there, for something
+    /// so high.
+    pub(super) fn above_column(&self, high: f32) -> egui::Pos2
+    {
+        let top = self.ground.map_or(self.places.top(), |ground| return ground.top());
+        return pos2(self.places.center().x, top - PLATE_GAP - high / 2.0);
+    }
+
     /// Where something may stand beside the buttons in the upper left corner.
     pub(super) fn beside_upper_left(&self) -> egui::Pos2
     {

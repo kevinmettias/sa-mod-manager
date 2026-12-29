@@ -14,7 +14,7 @@ use super::next_places::next_on_map;
 use super::next_tag::NEXT_COLOR;
 use super::person_names::PersonNames;
 use super::venue_marks::look_of_places;
-use super::super::state_marks::{CategoryLook, Standing, ending_ring};
+use super::super::state_marks::{CategoryLook, Standing, ending_ring, says_what_waits};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, ShownMap, VenueKind};
 use crate::capabilities::world_map::tally::Tally;
@@ -387,6 +387,8 @@ impl Marks
             }
         }
         spots.sort_by(|(one, _), (other, _)| return one.total_cmp(other));
+        // Far away what has to wait is left out where it would only be an empty ring.
+        spots.retain(|(away, spot)| return *away <= IN_THE_DISTANCE || !spot.is_waiting || kept_anyway.contains(&spot.at) || says_what_waits(self.radius * spot.size));
         self.spots = spots.into_iter().filter(|(away, spot)| return has_room(spot.at, *away, (spot.is_done, spot.is_waiting))).map(|(_, spot)| return spot).collect();
         // What is near is drawn last, over the rest.
         self.spots.reverse();
@@ -1313,6 +1315,24 @@ mod tests
         assert!(sizes.is_sorted_by(|near, far| return near >= far) && sizes[0] > sizes[3], "{sizes:?}");
         assert!((sizes[1] - 1.0).abs() < 1e-6 && size_in_the_distance(2.0, true) < sizes[2]);
         assert!((size_in_the_distance(0.8, true) - size_in_the_distance(0.8, false)).abs() < 1e-6, "close by nothing steps back");
+    }
+
+    #[test]
+    fn an_empty_ring_in_the_distance_is_left_out()
+    {
+        let canvas = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 1000.0));
+        let marks = |radius: f32| {
+            let spots = vec![Spot::sample(pos2(0.5, 0.1), 0, true), Spot::sample(pos2(0.5, 0.9), 1, true), Spot::sample(pos2(0.1, 0.1), 2, false)];
+            let map = sample_map();
+            let marks = Marks { radius, spots, bubbles: Vec::new(), chosen: None, next: None, ..Marks::lay_out(&MapPanelState::default(), &map, canvas, 1.0) };
+            // What lies further up is further away.
+            let seen = marks.seen_through(canvas, |at| return Some((at, if at.y < 0.5 { 3.0 } else { 1.0 })));
+            let mut fronts: Vec<usize> = seen.spots.iter().map(|spot| return spot.front).collect();
+            fronts.sort_unstable();
+            return fronts;
+        };
+        assert_eq!(marks(8.0), [1, 2], "from high up only what can be done is seen far away");
+        assert_eq!(marks(16.0), [0, 1, 2], "it is large enough to say what it is");
     }
 
     #[test]

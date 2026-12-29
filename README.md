@@ -213,17 +213,20 @@ would want it. The search finds these explanations as well, under "What things d
   "Satellite" in the corner, or `V`, shows the world of San Andreas, GTA IV, Saints Row 2 or Saints Row: The Third Remastered itself from above instead: every house, road and
   tree of your own game files, down to about 10 cm a point, with shadows and water, and your markers, routes and areas
   where they were. The first time it is painted, which takes a little while and shows how far it is; after that it is there at
-  once, until the game's files change. "Save as a picture" under the eye writes what you see, the drawn map or the
-  world from above, to a PNG or JPEG file in 4K, 8K or 16K.
+  once, until the game's files change. "Save as a picture" under the button with the layers writes what you see, the drawn map, the
+  world from above or the 3D view from where the camera stands, to a PNG or JPEG file in 4K, 8K or 16K.
   The button with the block, or `T`, shows the same world in three dimensions, with your markers and pins, the names, a planned
   route and the edges of picked districts in it, and the colours of gang territory, closed areas and unexplored parts on its
   streets and roofs. Drag to go somewhere, drag with the right button or with Shift held to turn and
-  lean, scroll to come closer to what the pointer is on, and turn with `Q` and `E`; the needle turns north up again. The world
+  lean, scroll to come closer to what the pointer is on, and turn with `Q` and `E`; the needle turns north up again. A small
+  map in the corner shows which way you look and how much of the ground you see. "Done in each district" shades the streets
+  and houses themselves, "Land area" lays another game over the hills, and a click on a name picks that place, as on the map.
+  The map stays until there is something to see, and then leans over into the world, which
   is read from the game's files each time it is opened, what is near first. It needs a graphics card that knows packed
   textures, as those of the last fifteen years do.
   Close up, a small map in the
   corner shows which part of the whole you see, with where you saved, the planned route and what your filters
-  still look for: click in it to go there, or drag the frame. `O`, or the switch under the eye, turns it off.
+  still look for: click in it to go there, or drag the frame. `O`, or the switch under the layers, turns it off.
   "Land area", the button with the arrow or `A`, measures how much land the map has and each of its cities and counties, in
   square kilometres. It takes the place of the list, or lies over a map that has the whole width, which then moves beside it.
   Click some in the list or on the map to add them up, such as the three cities of San Andreas, and see
@@ -236,7 +239,7 @@ would want it. The search finds these explanations as well, under "What things d
   were at one. Your save still says what is done. The button with the cross hairs,
   or `F`, lets the map go along with you until you look at something else. For this the manager reads your place out of the running
   game several times a second while the map, the checklist or the small window is open; it never writes there. "Where you are while you play" under
-  the eye turns it off. GTA V has none of this: it runs with an anti-cheat program, which such a look could upset.
+  the layers turns it off. GTA V has none of this: it runs with an anti-cheat program, which such a look could upset.
   `Ctrl+B`, the button in the top bar, or "Small window" on the Overview while a game runs, turns the manager into
   a small window beside the game: how far your save is, the map around you, what lies nearest of each kind, and the
   story. Click a line and the map leads there along the streets, with how far it still is; click it again to let it
@@ -251,7 +254,7 @@ would want it. The search finds these explanations as well, under "What things d
   When you save in the game while the map is open, a card in its corner lists what that save finished, what it
   brought further along and what can be done since. The places are marked with a green tick, or a blue ring that
   is filled as far as you are, until you close the card. Several
-  saves add up. "Show what changed" under the eye, or "Show on the map" at "What changed" on the checklist, shows
+  saves add up. "Show what changed" under the layers, or "Show on the map" at "What changed" on the checklist, shows
   the same since the save before.
   The clock beside the button of the list, or the S key, shows your sessions: what each time you played brought, and
   where. Each one is a bar as high as much was done; click or drag over them, or press Page Up and Page Down, to
@@ -270,14 +273,14 @@ would want it. The search finds these explanations as well, under "What things d
   says how much of it is done; a second click, or `Esc`, takes it away. `Ctrl` with a click anywhere on the map
   adds the neighborhood under the pointer to those that are outlined, or takes it out, and `Ctrl+Shift` does so
   for the whole city. A neighborhood inside an outlined city has the stronger tint of the two. `B`, or the
-  switch under the eye, draws the boundaries of all of them at once.
+  switch under the layers, draws the boundaries of all of them at once.
   The button beside the clock, or the D key, shades every neighborhood by how much is done there: dark where nothing
   is, bright where all is, with the count under its name. It counts what the list shows, so leaving one category
   there shows where the most of that is left. Rest the pointer on a neighborhood to read what is left there by
   kind, and click it to go there: the marks come back up close.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible; the list "Hidden", which is there once something is, keeps all of those and brings them back.
-  Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang
+  Three things can be laid over the map, each with its own switch under the button with the layers at the right edge. Gang
   territory has the color of the gang that holds it, a shade calmer than in the game, and a border where its
   ground ends; the number each gang has is at the foot of the map while any of it is in view (San Andreas,
   Saints Row 2 and the Remastered of Saints Row: The Third). Once all of it is yours only the outline stays, and
@@ -298,8 +301,8 @@ would want it. The search finds these explanations as well, under "What things d
   The marks are the icons of the game's own map, such as the one of the person who gives a mission. They are
   read from your installed game and redrawn sharp, and the checklist and the search show the same ones. Those of San
   Andreas have only 16 pixels a side, so the manager has its own drawings of them, unless a mod brings larger ones.
-  "Icons of the game" under the eye at the right edge changes them for plain symbols. The eye also turns the
-  bubbles and the names of the districts off, dims the picture, and explains the signs.
+  "Icons of the game" under the layers at the right edge changes them for plain symbols. The layers also turn the
+  bubbles and the names of the districts off, dim the picture, and explain the signs.
   The map of GTA V is drawn from the shapes that the game draws its own radar from, so roads and buildings
   are sharp at every zoom, and it can be looked at from three times as close as the maps made of pixels.
 

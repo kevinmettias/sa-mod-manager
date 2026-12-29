@@ -212,16 +212,9 @@ impl DistrictShares
         }
         painter.rect_filled(painter.clip_rect(), 0.0, VEIL.gamma_multiply(VEIL_DENSITY * self.out * (1.0 - self.near)));
         let density = egui::lerp(DENSITY[0]..=DENSITY[1], self.near) * self.out;
-        // A county lies below the villages in it.
-        let of_kind = |is_region: bool| return map.boundaries().iter().filter(move |area| return area.is_region == is_region);
-        let shaded: Vec<(&OutlinedArea, Option<Share>)> = of_kind(true)
-            .chain(of_kind(false))
-            .map(|area| return (area, self.in_place.get(&area.name).copied()))
-            .filter(|(area, share)| return share.is_some() || self.lies_on_a_shade(map, area))
-            .collect();
-        for (area, share) in &shaded
+        let shaded = self.shades(map);
+        for (area, color) in &shaded
         {
-            let color = share.map_or(NOTHING_HERE, Share::color);
             draw_ground(painter, area, placed, color.gamma_multiply(density));
         }
         let outline = |area: &OutlinedArea, stroke: Stroke| {
@@ -238,6 +231,24 @@ impl DistrictShares
             outline(area, Stroke::new(POINTED.width + 3.0, BETWEEN.color));
             outline(area, POINTED);
         }
+    }
+
+    /// The places that have a shade, each with its own, in the order in which they are painted.
+    /// There are none while the view is not shown.
+    pub(super) fn shades<'m>(&self, map: &'m ShownMap) -> Vec<(&'m OutlinedArea, Color32)>
+    {
+        if self.out <= 0.0
+        {
+            return Vec::new();
+        }
+        // A county lies below the villages in it.
+        let of_kind = |is_region: bool| return map.boundaries().iter().filter(move |area| return area.is_region == is_region);
+        return of_kind(true)
+            .chain(of_kind(false))
+            .map(|area| return (area, self.in_place.get(&area.name).copied()))
+            .filter(|(area, share)| return share.is_some() || self.lies_on_a_shade(map, area))
+            .map(|(area, share)| return (area, share.map_or(NOTHING_HERE, Share::color)))
+            .collect();
     }
 
     /// Whether the shade of a city would show on a district that has nothing.

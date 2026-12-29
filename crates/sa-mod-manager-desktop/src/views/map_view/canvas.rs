@@ -46,7 +46,7 @@ use std::sync::Arc;
 
 mod place_note;
 mod players;
-use self::place_note::place_note;
+pub(super) use self::place_note::place_note;
 use self::players::dots_of_players;
 pub(super) use self::players::{PLAYER_COLOR, PLAYER_MARK, PlayerMarks, player_text};
 
@@ -57,6 +57,7 @@ const WHEEL_ZOOM: f32 = 0.0025;
 const LONGEST_STEP: f32 = 0.05;
 
 /// What is under the pointer.
+#[derive(Clone)]
 pub(super) enum Under
 {
     Pin(u32, String),
@@ -506,7 +507,7 @@ pub(super) fn glided_camera(ui: &egui::Ui, panel: &mut MapPanelState) -> MapCame
 }
 
 /// The district at a point of the picture, or the city or county around it.
-fn ground_at(map: &ShownMap, point: Pos2, is_whole: bool) -> Option<String>
+pub(super) fn ground_at(map: &ShownMap, point: Pos2, is_whole: bool) -> Option<String>
 {
     let world = map.world_at(point)?;
     let name = if is_whole { map.model.region_at(world) } else { map.model.district_at(world) };
@@ -722,7 +723,7 @@ pub(super) fn picture_point(placed: Rect, screen: Pos2) -> Pos2
 }
 
 /// The note in the upper left corner of the map, beside its card.
-struct TopNote
+pub(super) struct TopNote
 {
     corner: Pos2,
     widest: f32,
@@ -745,7 +746,7 @@ fn satellite_note(satellite: &SatelliteView) -> Option<String>
 impl TopNote
 {
     /// What is worth saying there, the most urgent first.
-    fn of(panel: &MapPanelState, map: &ShownMap, (canvas, corner): (Rect, Pos2), windows: &WindowsOverMap) -> Option<Self>
+    pub(super) fn of(panel: &MapPanelState, map: &ShownMap, (canvas, corner): (Rect, Pos2), windows: &WindowsOverMap) -> Option<Self>
     {
         let markers = &map.model.markers;
         let mut hint = None;
@@ -769,6 +770,10 @@ impl TopNote
         {
             hint = Some(&hints::map::START_ASKED);
             "Where are you in the game? Click there, and the route starts from it.".to_string()
+        }
+        else if let Some(words) = panel.flight.in_words()
+        {
+            words
         }
         else if !panel.outlined.is_empty() && !panel.land_shown
         {
@@ -797,17 +802,17 @@ impl TopNote
         return Some(Self { corner, widest: room.min(canvas.width() * 0.6), text, hint });
     }
 
-    fn sign_at(&self, painter: &egui::Painter, pointer: Pos2) -> Option<PaintedSign>
+    pub(super) fn sign_at(&self, painter: &egui::Painter, pointer: Pos2) -> Option<PaintedSign>
     {
         return PaintedSign::among(std::iter::once(self.plate(painter)), pointer, self.hint?);
     }
 
-    fn plate(&self, painter: &egui::Painter) -> Rect
+    pub(super) fn plate(&self, painter: &egui::Painter) -> Rect
     {
         return note_plate(painter, self.corner, Align2::LEFT_TOP, &self.text, self.widest);
     }
 
-    fn draw(&self, painter: &egui::Painter)
+    pub(super) fn draw(&self, painter: &egui::Painter)
     {
         note_within(painter, self.corner, Align2::LEFT_TOP, &self.text, self.widest);
     }

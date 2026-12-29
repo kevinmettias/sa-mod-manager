@@ -33,6 +33,10 @@ const PADDING: f32 = 4.0;
 /// The frame around what is in sight stays large enough to be taken hold of.
 const LEAST_FRAME: f32 = 12.0;
 
+/// What a camera that leans sees is held by its middle, and shines a little.
+const HELD: f32 = 30.0;
+const IN_VIEW: Color32 = Color32::from_rgba_premultiplied(46, 46, 46, 46);
+
 const FRAME_INK: Color32 = Color32::WHITE;
 const FRAME_EDGE: Color32 = Color32::from_black_alpha(150);
 /// What is not in sight is darker, and less so on a map that is dark itself: one whose
@@ -76,8 +80,10 @@ pub(super) struct SmallMap
     area: Rect,
     /// Where the whole picture of the game would lie, of which this is the land.
     placed: Rect,
-    /// Around what is in sight on the large map.
+    /// Around what is in sight on the large map, or around the middle of that.
     frame: Rect,
+    /// The corners of the ground that a camera over the world sees, one after the other.
+    in_view: Option<[Pos2; 4]>,
     /// How far it has come in.
     presence: f32,
 }
@@ -88,10 +94,30 @@ impl SmallMap
     /// and when the user does not want it. The large map lies at `placed`.
     pub(super) fn of(ui: &egui::Ui, panel: &MapPanelState, map: &ShownMap, (canvas, placed): (Rect, Rect), windows: &WindowsOverMap) -> Option<Self>
     {
+        let seen = Rect::from_min_max(picture_point(placed, canvas.min), picture_point(placed, canvas.max));
+        let small = Self::beside(ui, panel, map, (canvas, share_in_sight(seen, map.land()) < LITTLE), windows)?;
+        let on_it = |point: Pos2| return small.placed.lerp_inside(point.to_vec2());
+        let frame = Rect::from_min_max(on_it(seen.min), on_it(seen.max)).intersect(small.area);
+        let frame = Rect::from_center_size(frame.center(), vec2(frame.width().max(LEAST_FRAME), frame.height().max(LEAST_FRAME)));
+        return Some(Self { frame, ..small });
+    }
+
+    /// The one for a camera over the world, which sees the ground between these corners of the
+    /// map. It is always there: a world that can be turned leaves nobody a sense of north.
+    pub(super) fn over_ground(ui: &egui::Ui, panel: &MapPanelState, map: &ShownMap, (canvas, corners): (Rect, [Pos2; 4]), windows: &WindowsOverMap) -> Option<Self>
+    {
+        let small = Self::beside(ui, panel, map, (canvas, true), windows)?;
+        let on_it = |point: Pos2| return small.placed.lerp_inside(point.to_vec2());
+        let frame = Rect::from_center_size(on_it(panel.camera.center), Vec2::splat(HELD));
+        return Some(Self { frame, in_view: Some(corners.map(on_it)), ..small });
+    }
+
+    /// Where it lies, with nothing in sight on it yet.
+    fn beside(ui: &egui::Ui, panel: &MapPanelState, map: &ShownMap, (canvas, is_useful): (Rect, bool), windows: &WindowsOverMap) -> Option<Self>
+    {
         let picture = map.picture_size()?;
         let land = map.land();
         let inner = size_on(canvas.size(), land.width() * picture.x / (land.height() * picture.y).max(1.0))?;
-        let seen = Rect::from_min_max(picture_point(placed, canvas.min), picture_point(placed, canvas.max));
         let size = vec2(inner.x + 2.0 * PADDING, inner.y + 2.0 * PADDING);
         let standing_on = |floor: f32| return Rect::from_min_size(pos2(canvas.left() + OVERLAY_MARGIN, floor - OVERLAY_MARGIN - size.y), size);
         let is_covered = |plate: Rect| return windows.all().any(|window| return window.expand(PADDING).intersects(plate));
@@ -99,7 +125,7 @@ impl SmallMap
         let in_corner = standing_on(canvas.bottom());
         let plate = if is_covered(in_corner) { standing_on(windows.top_of_bar(canvas)) } else { in_corner };
         let is_free = !is_covered(plate);
-        let is_wanted = !panel.small_map_hidden && is_free && share_in_sight(seen, land) < LITTLE;
+        let is_wanted = !panel.small_map_hidden && is_free && is_useful;
         let presence = ui.ctx().animate_bool(ui.id().with("small_map"), is_wanted);
         if presence <= 0.0
         {
@@ -108,10 +134,7 @@ impl SmallMap
         let plate = plate.translate(vec2(0.0, RISE * (1.0 - presence)));
         let area = plate.shrink(PADDING);
         let small = map.view_around(area, None, 1.0)?.placed(area, picture);
-        let on_it = |point: Pos2| return small.lerp_inside(point.to_vec2());
-        let frame = Rect::from_min_max(on_it(seen.min), on_it(seen.max)).intersect(area);
-        let frame = Rect::from_center_size(frame.center(), vec2(frame.width().max(LEAST_FRAME), frame.height().max(LEAST_FRAME)));
-        return Some(Self { plate, area, placed: small, frame, presence });
+        return Some(Self { plate, area, placed: small, frame: area, in_view: None, presence });
     }
 
     pub(super) fn plate(&self) -> Rect
@@ -148,13 +171,31 @@ impl SmallMap
         draw_open_sea(&inner, picture, look, self.placed, colors.sunken);
         paint_tiles(&inner, &mut panel.textures, picture, self.placed);
         let is_dark = picture.edge().is_some_and(|sea| return sea.r().max(sea.g()).max(sea.b()) <= DARK_SEA);
-        for part in around(self.frame, self.area)
+        let out_of_sight = if is_dark { OUT_OF_SIGHT_ON_DARK } else { OUT_OF_SIGHT };
+        match self.in_view
         {
-            inner.rect_filled(part, CornerRadius::ZERO, if is_dark { OUT_OF_SIGHT_ON_DARK } else { OUT_OF_SIGHT });
+            Some(corners) =>
+            {
+                inner.rect_filled(self.area, CornerRadius::ZERO, out_of_sight);
+                inner.add(egui::Shape::convex_polygon(corners.to_vec(), IN_VIEW, Stroke::NONE));
+            }
+            None =>
+            {
+                for part in around(self.frame, self.area)
+                {
+                    inner.rect_filled(part, CornerRadius::ZERO, out_of_sight);
+                }
+            }
         }
         self.draw_places(ui, &inner, (panel, map), asked);
-        inner.rect_stroke(self.frame, CornerRadius::same(2), Stroke::new(3.5_f32, FRAME_EDGE), StrokeKind::Middle);
-        inner.rect_stroke(self.frame, CornerRadius::same(2), Stroke::new(1.5_f32, FRAME_INK), StrokeKind::Middle);
+        for (width, ink) in [(3.5_f32, FRAME_EDGE), (1.5_f32, FRAME_INK)]
+        {
+            match self.in_view
+            {
+                Some(corners) => inner.add(egui::Shape::closed_line(corners.to_vec(), Stroke::new(width, ink))),
+                None => inner.rect_stroke(self.frame, CornerRadius::same(2), Stroke::new(width, ink), StrokeKind::Middle),
+            };
+        }
         // The picture ends square; its plate covers the corners.
         painter.rect_stroke(self.area, CornerRadius::same(theme::CONTROL_CORNER), Stroke::new(PADDING - 1.0, colors.surface), StrokeKind::Outside);
     }

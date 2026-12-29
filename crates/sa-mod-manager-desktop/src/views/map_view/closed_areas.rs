@@ -201,6 +201,43 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
     return labels;
 }
 
+/// The same over a world that is seen from the side, and only one for each area: its words
+/// stand on the ground that is seen of it. `on_screen` says where a place of the map is.
+pub(super) fn closed_labels_where(painter: &egui::Painter, shapes: &[ClosedShape], on_screen: impl Fn(Pos2) -> Option<Pos2>, obstacles: &Obstacles) -> Vec<ClosedLabel>
+{
+    let canvas = painter.clip_rect().shrink(LABEL_ROOM);
+    let mut labels: Vec<ClosedLabel> = Vec::new();
+    for shape in shapes
+    {
+        let places = shape.parts.iter().flat_map(|part| return &part.name_places);
+        let places: Vec<Pos2> = places.filter_map(|place| return on_screen(*place)).filter(|point| return canvas.contains(*point)).collect();
+        let ground = Rect::from_points(&places);
+        if ground.width() < NARROWEST_NAMED
+        {
+            continue;
+        }
+        let taken: Vec<Rect> = labels.iter().map(|label| return label.plate).chain(obstacles.plates.iter().copied()).collect();
+        let placed_in = |is_folded: bool| {
+            let letters = lettered(painter, &shape.area, is_folded);
+            let size = vec2(letters.size().x + PLATE_ROOM[0], letters.size().y + PLATE_ROOM[1]);
+            let weigh = |point: &Pos2| {
+                let plate = Rect::from_center_size(*point, size);
+                let is_free = canvas.contains_rect(plate) && !taken.iter().any(|other| return other.intersects(plate));
+                let away = point.distance(ground.center()) / ground.size().length().max(1.0);
+                return is_free.then(|| return (covered_share(plate, &obstacles.marks) * COVERED_WEIGHT + away, plate));
+            };
+            let (weight, plate) = places.iter().filter_map(weigh).min_by(|(one, _), (other, _)| return one.total_cmp(other))?;
+            return Some((if is_folded { weight + TWO_LINES_WEIGHT } else { weight }, plate, letters));
+        };
+        let forms = [Some(false), shape.area.until.as_ref().map(|_| return true)];
+        if let Some((_, plate, letters)) = forms.into_iter().flatten().filter_map(placed_in).min_by(|one, other| return one.0.total_cmp(&other.0))
+        {
+            labels.push(ClosedLabel { plate, letters, color: closed_color(&shape.area), area: Arc::clone(&shape.area) });
+        }
+    }
+    return labels;
+}
+
 /// The words on a plate: what is closed, and after it or below it until when.
 fn lettered(painter: &egui::Painter, area: &ClosedArea, is_folded: bool) -> Arc<egui::Galley>
 {
@@ -284,16 +321,20 @@ pub(super) fn barrier_marks(shapes: &[ClosedShape], placed: Rect) -> impl Iterat
 /// The word or the barrier that the pointer is on, with what waits in its area.
 pub(super) fn closed_sign_at(labels: &[ClosedLabel], shapes: &[ClosedShape], placed: Rect, pointer: Pos2) -> Option<PaintedSign>
 {
+    let barriers = shapes.iter().flat_map(|shape| return shape.barriers.iter().map(move |barrier| return (placed.lerp_inside(barrier.to_vec2()), &*shape.area)));
+    return closed_sign_among(labels, barriers, pointer);
+}
+
+/// The same for barriers whose points on the screen are known, each with its area.
+pub(super) fn closed_sign_among<'a>(labels: &[ClosedLabel], mut barriers: impl Iterator<Item = (Pos2, &'a ClosedArea)>, pointer: Pos2) -> Option<PaintedSign>
+{
     if let Some(label) = labels.iter().find(|label| return label.plate.contains(pointer))
     {
         let said = Said::from(&hints::map::CLOSED_AREA).named(label_of(&label.area)).now(what_waits_in(&label.area));
         return Some(PaintedSign::new(label.plate, said));
     }
-    let barred = |shape: &ClosedShape| {
-        let mut marks = barrier_marks(std::slice::from_ref(shape), placed).map(|mark| return mark.expand(BARRIER_REACH));
-        return marks.find(|mark| return mark.contains(pointer));
-    };
-    let (mark, area) = shapes.iter().find_map(|shape| return Some((barred(shape)?, &shape.area)))?;
+    let reach = Vec2::splat((BARRIER + BARRIER_REACH) * 2.0);
+    let (mark, area) = barriers.map(|(point, area)| return (Rect::from_center_size(point, reach), area)).find(|(mark, _)| return mark.contains(pointer))?;
     return Some(PaintedSign::new(mark, Said::from(&hints::map::BARRED_ROAD).now(label_of(area))));
 }
 

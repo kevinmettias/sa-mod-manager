@@ -116,10 +116,16 @@ impl ChangedPlaces
     /// `radius` is that of the markers.
     pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &ShownMap, placed: Rect, radius: f32) -> Self
     {
+        return Self::lay_out_where(canvas, panel, map, |at| return Some(placed.lerp_inside(at.to_vec2())), radius);
+    }
+
+    /// The same where `on_screen` says at which point of the screen a place of the map is seen.
+    pub(super) fn lay_out_where(canvas: Rect, panel: &MapPanelState, map: &ShownMap, on_screen: impl Fn(Pos2) -> Option<Pos2>, radius: f32) -> Self
+    {
         let places = changed_places(panel, map);
         let news = places.iter().map(|(_, place)| return (place.done, place.left.map(|(marker, _)| return marker))).collect();
         let in_sight = canvas.expand(WAVE);
-        let points = places.into_iter().map(|(at, place)| return (placed.lerp_inside(at.to_vec2()), place));
+        let points = places.into_iter().filter_map(|(at, place)| return Some((on_screen(at)?, place)));
         let mut points: Vec<(Pos2, ChangedPlace)> = points.filter(|(point, _)| return in_sight.contains(*point)).collect();
         // What was done lies above what is left.
         points.sort_by_key(|(_, place)| return place.done > 0);

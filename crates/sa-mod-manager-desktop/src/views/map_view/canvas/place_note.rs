@@ -43,7 +43,7 @@ struct Line
 
 /// It stands between the small map and the legend at the foot of the map, where those
 /// are.
-pub(super) fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, (place, share): ([f64; 2], Option<(Option<Color32>, String)>), [small_map, legend]: [Option<Rect>; 2])
+pub(in super::super) fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, (place, share): ([f64; 2], Option<(Option<Color32>, String)>), [small_map, legend]: [Option<Rect>; 2])
 {
     let style = painter.ctx().style();
     let small = |text: String| return egui::text::LayoutJob::simple(text, FontId::proportional(theme::SMALL_SIZE), PLATE_TEXT, f32::INFINITY);

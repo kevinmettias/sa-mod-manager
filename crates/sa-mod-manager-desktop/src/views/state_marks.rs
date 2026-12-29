@@ -317,6 +317,12 @@ impl CategoryMark
 /// From this radius on, a marker has room for the sign of its category.
 const SIGN_RADIUS: f32 = 7.0;
 
+/// Whether a mark that waits for something says what it is, or is only a ring.
+pub(super) fn says_what_waits(radius: f32) -> bool
+{
+    return radius >= SIGN_RADIUS;
+}
+
 /// What lies behind the sign of a marker that is not bright.
 const DARK_GROUND: Color32 = Color32::from_rgb(28, 34, 43);
 

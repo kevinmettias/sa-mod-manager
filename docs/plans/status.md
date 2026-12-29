@@ -5798,8 +5798,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   codecs that paint the satellite view, and stay on the PC.
 - Gang territory, closed areas and what nobody has explored are painted into one picture that the graphics card lays over
   the ground, so they follow hills and roofs. Barriers, the player's own pins and the menu of the right button are there as
-  on the flat map. Marks far away are smaller, and what is done lies below the names. Open: the shapes of the land
-  comparison, the small map and the names of closed areas are only on the flat map.
+  on the flat map. Marks far away are smaller, and what is done lies below the names.
+- The rest of what the map can do is there as well: the small map, with the ground that the camera sees, the shades of
+  what is done in each district, the land of another game, the notices of closed areas, what a time of playing brought,
+  and a click on a name or, with Ctrl, on the ground. The map stays until the world can be seen. Open: the ring that a
+  group of marks opens, shops and useful places are only on the flat map.
+- "Save as a picture" writes the world from where the camera stands, in 4K, 8K or 16K. It is drawn in parts, so it needs
+  little memory, and a test compares them with the picture of the window where there is a graphics card.
 
 ### 2026-12-29 — a search does without apostrophes
 

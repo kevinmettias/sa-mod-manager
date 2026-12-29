@@ -1,8 +1,10 @@
 //! The colours that lie on the ground of the world: who holds which part of a city, what is
-//! closed, and what nobody has been to. They are painted anew only when one of them changes.
+//! closed, what nobody has been to, and how much is done in each place. They are painted anew
+//! only when one of them changes.
 
 use std::sync::Arc;
 
+use eframe::egui::Color32;
 use sa_mod_manager_world_flight::GroundPaint;
 
 use super::super::map_closed::ClosedShape;
@@ -15,6 +17,10 @@ pub(crate) struct GroundColors
     pub(crate) turf: Option<Arc<Vec<TurfShape>>>,
     pub(crate) closed: Option<Arc<Vec<ClosedShape>>>,
     pub(crate) unseen: Option<Arc<UnseenGround>>,
+    /// Places by their names with the shade of each.
+    pub(crate) shades: Vec<(String, Color32)>,
+    /// The lines around all places.
+    pub(crate) has_boundaries: bool,
 }
 
 #[derive(Default)]
@@ -37,7 +43,8 @@ impl GroundColors
 {
     fn is_as(&self, other: &Self) -> bool
     {
-        return is_same(self.turf.as_ref(), other.turf.as_ref()) && is_same(self.closed.as_ref(), other.closed.as_ref()) && is_same(self.unseen.as_ref(), other.unseen.as_ref());
+        let are_same = is_same(self.turf.as_ref(), other.turf.as_ref()) && is_same(self.closed.as_ref(), other.closed.as_ref()) && is_same(self.unseen.as_ref(), other.unseen.as_ref());
+        return are_same && self.shades == other.shades && self.has_boundaries == other.has_boundaries;
     }
 
     fn is_empty(&self) -> bool
@@ -82,7 +89,11 @@ mod tests
         assert!(Arc::ptr_eq(&first, &paint(&colors).expect("it is there")));
         let others = GroundColors { turf: Some(Arc::default()), ..GroundColors::default() };
         assert!(!Arc::ptr_eq(&first, &paint(&others).expect("another save has other ground")));
+        let shaded = |color: Color32| return GroundColors { shades: vec![("Downtown".to_string(), color)], ..GroundColors::default() };
+        let green = paint(&shaded(Color32::GREEN)).expect("a shade");
+        assert!(Arc::ptr_eq(&green, &paint(&shaded(Color32::GREEN)).expect("the same shade")));
+        assert!(!Arc::ptr_eq(&green, &paint(&shaded(Color32::RED)).expect("something was done there")));
         assert!(paint(&GroundColors::default()).is_none());
-        assert_eq!(times, 2);
+        assert_eq!(times, 4);
     }
 }

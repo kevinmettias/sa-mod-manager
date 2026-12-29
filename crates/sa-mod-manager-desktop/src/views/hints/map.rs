@@ -423,7 +423,7 @@ hints! {
         when: "After every save, and when you come back to the game after a while.",
     }
     CLOSE_NEWS = "Close" {
-        what: "Puts this card away, and the ticks and rings on the map with it. Your saves and the checklist stay as they are. To see it again, open the list of the button with the eye and click Show what changed.",
+        what: "Puts this card away, and the ticks and rings on the map with it. Your saves and the checklist stay as they are. To see it again, open the list of the button with the layers and click Show what changed.",
         why: "The map is free again for what is left to do.",
         when: "When you have seen what the last save brought.",
     }

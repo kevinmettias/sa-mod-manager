@@ -99,6 +99,17 @@ pub(super) fn draw_outlines_on_ground(painter: &egui::Painter, picked: &[Outline
     }
 }
 
+/// The place whose ground the pointer is on, with a finer line than one that is picked.
+pub(super) fn draw_pointed_on_ground(painter: &egui::Painter, map: &ShownMap, pointed: Option<&str>, sight: &Sight<'_>)
+{
+    let area = pointed.and_then(|name| return map.boundaries().iter().find(|area| return area.name == name));
+    for part in area.iter().flat_map(|area| return &area.lines).flat_map(|line| return on_screen(sight, line.iter().copied()))
+    {
+        painter.add(egui::Shape::line(part.clone(), Stroke::new(4.0_f32, EDGE)));
+        painter.add(egui::Shape::line(part, Stroke::new(1.6_f32, Color32::WHITE)));
+    }
+}
+
 #[cfg(test)]
 mod tests
 {

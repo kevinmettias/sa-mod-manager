@@ -182,6 +182,39 @@ impl Flight
         };
     }
 
+    /// Whether there is so much of it that it can take the place of the map.
+    pub(crate) fn is_ready(&self) -> bool
+    {
+        return self.world().is_some() && self.failure().is_none() && !matches!(self.progress(), Some(Progress::FromAfar(_)));
+    }
+
+    /// Take what was read of the world while the map is still shown over this area.
+    pub(crate) fn take_unseen(&mut self, context: &egui::Context, area: egui::Rect) -> Option<egui::PaintCallback>
+    {
+        let taking = self.world().filter(|_| return self.failure().is_none())?.taking(context, area);
+        self.is_drawn = true;
+        return Some(taking);
+    }
+
+    /// How far it is, or why there is none, while somebody waits for it.
+    pub(crate) fn in_words(&self) -> Option<String>
+    {
+        if !self.is_wanted
+        {
+            return None;
+        }
+        if let Some(reason) = self.failure()
+        {
+            return Some(format!("There is no 3D view: {reason}"));
+        }
+        return match self.progress()?
+        {
+            Progress::FromAfar(share) => Some(format!("The 3D view comes as soon as the world is read from the game's files: {:.0}%", share * 100.0)),
+            Progress::Near => Some("Reading what is near\u{2026}".to_string()),
+            Progress::Done => None,
+        };
+    }
+
     /// The view that is shown now, for a picture of it.
     pub(crate) fn still(&self) -> Option<&StillView>
     {
@@ -401,6 +434,26 @@ mod tests
         assert!(flown.on_map([250.0, 750.0]).distance(pos2(0.25, 0.25)) < 1e-5);
         assert!((flown.on_top(pos2(0.5, 0.5))[2] - 10.0).abs() < 0.1 && (flown.on_street(pos2(0.5, 0.5))[2] - 10.0).abs() < 0.1);
         assert!(!matches!(flight.progress(), Some(Progress::FromAfar(_))), "there is nothing to read");
+    }
+
+    #[test]
+    fn the_map_stays_until_the_world_is_there()
+    {
+        let context = egui::Context::default();
+        let area = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+        let mut flight = Flight { is_wanted: true, ..Flight::default() };
+        assert!(!flight.is_ready() && flight.take_unseen(&context, area).is_none() && flight.in_words().is_none());
+        let (_sender, receiver) = channel();
+        flight.state = State::Opening(receiver);
+        assert!(!flight.is_ready());
+        assert_eq!(flight.in_words().as_deref(), Some("The 3D view comes as soon as the world is read from the game's files: 0%"));
+        flight.state = State::Failed("torn".to_string());
+        assert!(!flight.is_ready());
+        assert_eq!(flight.in_words().as_deref(), Some("There is no 3D view: torn"));
+        let mut flight = Flight::over_a_plain(1000.0);
+        assert!(flight.is_ready() && flight.take_unseen(&context, area).is_some());
+        flight.is_wanted = false;
+        assert!(!flight.is_ready() && flight.in_words().is_none(), "nobody waits for it");
     }
 
     #[test]

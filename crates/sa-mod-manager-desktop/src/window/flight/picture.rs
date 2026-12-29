@@ -13,7 +13,8 @@ use crate::graphics::ShownAs;
 struct FlightPicture
 {
     flown: Arc<Flown>,
-    camera: Camera,
+    /// Without one the world only comes, and nothing is drawn.
+    camera: Option<Camera>,
     paint: Option<Arc<GroundPaint>>,
     /// The sides of the part of the window in points.
     sides: egui::Vec2,
@@ -25,7 +26,13 @@ impl Flown
     /// What draws the world into this part of the window, with these colours on its ground.
     pub(crate) fn picture(self: &Arc<Self>, context: &egui::Context, area: Rect, camera: Camera, paint: Option<Arc<GroundPaint>>) -> egui::PaintCallback
     {
-        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera, paint, sides: area.size(), context: context.clone() });
+        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera: Some(camera), paint, sides: area.size(), context: context.clone() });
+    }
+
+    /// What takes what was read of the world, behind something else that is shown there.
+    pub(super) fn taking(self: &Arc<Self>, context: &egui::Context, area: Rect) -> egui::PaintCallback
+    {
+        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera: None, paint: None, sides: area.size(), context: context.clone() });
     }
 }
 
@@ -47,22 +54,26 @@ impl CallbackTrait for FlightPicture
         };
         let mut drawing = locked(&self.flown.drawing);
         let drawing = drawing.get_or_insert_with(|| return Drawing::new(device, queue, &self.flown.scene, form));
-        drawing.paint(self.paint.as_ref());
         let loading = locked(&self.flown.loading);
         if drawing.take(&loading)
         {
             // More may wait already.
             self.context.request_repaint();
         }
+        let Some(camera) = &self.camera else
+        {
+            return Vec::new();
+        };
+        drawing.paint(self.paint.as_ref());
         // cast: allow a window has some thousand points a side
         let size = [self.sides.x, self.sides.y].map(|side| return (side * screen.pixels_per_point).round().max(1.0) as u32);
-        drawing.draw(encoder, (&self.camera, size), &loading);
+        drawing.draw(encoder, (camera, size), &loading);
         return Vec::new();
     }
 
     fn paint(&self, _: egui::PaintCallbackInfo, pass: &mut wgpu::RenderPass<'static>, _: &CallbackResources)
     {
-        if let Some(drawing) = locked(&self.flown.drawing).as_ref()
+        if let Some(drawing) = locked(&self.flown.drawing).as_ref().filter(|_| return self.camera.is_some())
         {
             drawing.show(pass);
         }

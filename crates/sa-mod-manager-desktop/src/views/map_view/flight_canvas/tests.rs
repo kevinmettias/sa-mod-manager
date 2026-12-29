@@ -119,7 +119,7 @@ fn the_other_button_turns_and_leans_and_leaves_the_place()
     assert!(panel.flight.wanted.heading > 0.1 && panel.flight.wanted.tilt > 0.55, "{:?}", panel.flight.wanted);
     assert_eq!(panel.camera.center, before);
     // The compass turns north up again, and leaves it leaning.
-    let compass = SCREEN.right_bottom() - COMPASS_PLACE;
+    let compass = compass_plate(&ControlPlates::on(SCREEN, &map)).center();
     click(&context, &mut panel, &map, compass);
     assert!(panel.flight.wanted.heading.abs() < 1e-6 && panel.flight.wanted.tilt > 0.55);
 }
@@ -151,4 +151,71 @@ fn a_route_asks_for_its_start_here_too()
     };
     let point = map.place_of(place).expect("it is on the map");
     assert!(point.distance(pos2(0.4, 0.6)) < 0.01, "{point:?}");
+}
+
+#[test]
+fn the_ground_in_view_is_that_of_the_picture_and_ends_in_the_distance()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_world();
+    let corners = |pose: Pose| {
+        let mut panel = panel_in_flight(pose);
+        frame(&context, &mut panel, &map, Vec::new());
+        let flown = Arc::clone(panel.flight.world().expect("it is there"));
+        let (camera, _) = panel.flight.camera(pos2(0.5, 0.5), 400.0, 0.0).expect("a camera");
+        return Sight { flown: &flown, camera, seen: camera.seen(1.0), canvas: SCREEN }.ground_in_view();
+    };
+    let above = corners(Pose::default());
+    for (corner, wanted) in above.iter().zip([pos2(0.4, 0.6), pos2(0.6, 0.6), pos2(0.6, 0.4), pos2(0.4, 0.4)])
+    {
+        assert!(corner.distance(wanted) < 1e-3, "{above:?}");
+    }
+    let [near_left, near_right, far_right, far_left] = corners(Pose { heading: 0.0, tilt: 1.4 });
+    assert!(far_right.distance(far_left) > 2.0 * near_right.distance(near_left), "it opens into the distance");
+    assert!(far_left.y < near_left.y && far_left.is_finite() && far_left.distance(near_left) < 6.0, "over the horizon there is an end to it");
+}
+
+#[test]
+fn the_small_map_leads_through_the_world()
+{
+    let context = egui::Context::default();
+    context.all_styles_mut(|style| style.animation_time = 0.0);
+    let map = map_with_a_world();
+    let mut panel = panel_in_flight(Pose { heading: 0.0, tilt: 0.6 });
+    let large = Rect::from_min_max(pos2(0.0, 0.0), pos2(1200.0, 800.0));
+    let mut in_large = |panel: &mut MapPanelState, events: Vec<egui::Event>| {
+        let input = egui::RawInput { screen_rect: Some(large), events, ..Default::default() };
+        let _ = context.run(input, |context| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| {
+                flight_canvas(ui, panel, &map);
+            });
+        });
+    };
+    in_large(&mut panel, Vec::new());
+    let before = panel.camera.center;
+    // Its middle is that of the land, and this is to the lower left of it.
+    let at = pos2(50.0, 750.0);
+    for event in [egui::Event::PointerMoved(at), press(at, egui::PointerButton::Primary, true), press(at, egui::PointerButton::Primary, false)]
+    {
+        in_large(&mut panel, vec![event]);
+    }
+    assert!(panel.camera.center.x < before.x && panel.camera.center.y > before.y, "{before:?} {:?}", panel.camera.center);
+}
+
+#[test]
+fn a_shaded_world_has_the_shades_on_its_ground_and_no_marks_to_click()
+{
+    let context = egui::Context::default();
+    context.all_styles_mut(|style| style.animation_time = 0.0);
+    let map = map_with_a_world();
+    let mut panel = panel_in_flight(Pose::default());
+    frame(&context, &mut panel, &map, Vec::new());
+    let marker = from_above(&panel, SECOND_MARKER);
+    assert!(matches!(click(&context, &mut panel, &map, marker), Some(MapAction::Select(1))));
+    panel.turn_shares();
+    for _ in 0..40
+    {
+        frame(&context, &mut panel, &map, Vec::new());
+    }
+    assert!(!matches!(click(&context, &mut panel, &map, marker), Some(MapAction::Select(_))), "from afar the shades stand for the marks");
 }

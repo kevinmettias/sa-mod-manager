@@ -104,9 +104,9 @@ mod tests
         let world = World { water: square(500.0, 0.0).to_vec(), ..World::default() };
         let water = Water::of(&world, [0.0; 2], [1000.0; 2]);
         let is_wet = |[x, y]: [f32; 2]| {
-            return water.corners.chunks(3).any(|face| {
+            return water.corners.as_chunks::<3>().0.iter().any(|[one, two, three]| {
                 let edge = |one: [f32; 3], other: [f32; 3]| return (other[0] - one[0]) * (y - one[1]) - (other[1] - one[1]) * (x - one[0]);
-                let sides = [edge(face[0], face[1]), edge(face[1], face[2]), edge(face[2], face[0])];
+                let sides = [edge(*one, *two), edge(*two, *three), edge(*three, *one)];
                 return sides.iter().all(|side| return *side >= 0.0) || sides.iter().all(|side| return *side <= 0.0);
             });
         };
