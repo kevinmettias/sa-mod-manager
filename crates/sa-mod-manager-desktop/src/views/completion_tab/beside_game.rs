@@ -16,6 +16,7 @@ use super::super::icons::{Icon, icon_button, icon_toggle};
 use super::super::map_view::land_around::{LEAST_LAND, LandCard};
 use super::super::map_view::pickup_note::{NoteClick, note_lines};
 use super::super::progress_marks::{progress_bar, share_of};
+use super::super::save_picker::told_beside;
 use super::super::scroll_fade::{FadedEnds, show_faded_at};
 use super::super::super::state::UiTab;
 use super::super::super::theme;
@@ -167,6 +168,12 @@ impl ManagerWindow
         let (done, total) = item_totals(report);
         let of_all = format!("{} of {} things on the checklist are done.", thousands(done), thousands(total));
         ui.label(theme::strong(ui, percent, theme::TITLE_SIZE)).explained(hints::map::HOW_FAR.now(of_all));
+        // What would be lost now goes before the name of the save.
+        if let Some(beside) = checklist.beside
+        {
+            let words = egui::RichText::new(told_beside(beside)).size(theme::SMALL_SIZE).color(theme::ink(ui, theme::colors(ui).accent));
+            ui.label(words).explained(&hints::saves::COUNTED_ALONG);
+        }
         let save = self.name_of_shown(&checklist.save);
         let whole = format!("{save}, of {game}.");
         ui.add(egui::Label::new(theme::muted(ui, save)).truncate()).explained(hints::map::SHOWN_SAVE.now(whole));

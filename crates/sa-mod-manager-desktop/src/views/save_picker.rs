@@ -540,7 +540,7 @@ fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], 
 }
 
 /// How the running game stands beside its save: `3 not saved yet`.
-fn told_beside(beside: BesideSave) -> String
+pub(super) fn told_beside(beside: BesideSave) -> String
 {
     return if beside.only_saved == 0 { format!("{} not saved yet", beside.not_saved) } else { "As the game stands now".to_string() };
 }
