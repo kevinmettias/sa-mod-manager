@@ -5388,3 +5388,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - 28 of the vehicles and 34 of the targets are on the map: at the point where the game puts them, or in the
   middle of the hood they drive around in or are drawn out in.
 - Every category of the checklist has a symbol of its own.
+
+### 2026-12-28 — Saints Row 2 says where the vehicles for the chop shops are
+
+- Each of the 40 names the district it drives about in, its cash and its respect. They had one sentence for
+  all, and the map marks only the shop. The table of the game and its descriptions agree on all 40.

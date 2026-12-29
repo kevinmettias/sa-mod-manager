@@ -1321,11 +1321,288 @@ note = "Gold brings more cash and respect than third place, and nothing else."
 
 # --- Chop shops ---
 
+# Where each drives about is told by the game's table of the chop shops, sr2_city_chop_diversion.xtbl,
+# and by the descriptions that the game shows. The mark on the map is that of the shop.
+
 [[available]]
-items = ["chop_shops/*"]
+items = ["chop_shops/chop01-1"]
 after = ["missions/tss02"]
-reward = "One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
-note = "Get the list of its chop shop first, then bring in the vehicle."
+place = "Drives about in the Suburbs District"
+reward = "$1,000 and 200 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop01-2"]
+after = ["missions/tss02"]
+place = "Drives about in the Suburbs Expansion District"
+reward = "$1,250 and 250 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop01-3"]
+after = ["missions/tss02"]
+place = "Drives about in the Downtown District"
+reward = "$1,500 and 300 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop01-4"]
+after = ["missions/tss02"]
+place = "Drives about in the Museum District"
+reward = "$1,750 and 400 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop01-5"]
+after = ["missions/tss02"]
+place = "Drives about in the Hotels and Marina District"
+reward = "$2,000 and 500 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop01-6"]
+after = ["missions/tss02"]
+place = "Drives about in the High End Retail District"
+reward = "$2,500 and 600 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop01-7"]
+after = ["missions/tss02"]
+place = "Drives about in the Suburbs District"
+reward = "$3,000 and 700 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop01-8"]
+after = ["missions/tss02"]
+place = "Drives about in the Suburbs Expansion District"
+reward = "$3,500 and 800 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-1"]
+after = ["missions/tss02"]
+place = "Drives about in the Trailer Park District"
+reward = "$1,000 and 200 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-2"]
+after = ["missions/tss02"]
+place = "Drives about in the Suburbs Expansion District"
+reward = "$1,250 and 150 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-3"]
+after = ["missions/tss02"]
+place = "Drives about in the Downtown District"
+reward = "$1,500 and 300 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-4"]
+after = ["missions/tss02"]
+place = "Drives about in the Hotels and Marina District"
+reward = "$1,750 and 400 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-5"]
+after = ["missions/tss02"]
+place = "Drives about in the Downtown District"
+reward = "$2,000 and 500 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-6"]
+after = ["missions/tss02"]
+place = "Drives about in the Hotels and Marina District"
+reward = "$2,500 and 600 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-7"]
+after = ["missions/tss02"]
+place = "Drives about in the Suburbs Expansion District"
+reward = "$3,000 and 700 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop02-8"]
+after = ["missions/tss02"]
+place = "Drives about in the Downtown District"
+reward = "$3,500 and 800 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-1"]
+after = ["missions/tss02"]
+place = "Drives about in the University District"
+reward = "$1,000 and 200 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-2"]
+after = ["missions/tss02"]
+place = "Drives about in the Arena District"
+reward = "$1,250 and 250 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-3"]
+after = ["missions/tss02"]
+place = "Drives about in the Barrio District"
+reward = "$1,500 and 300 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-4"]
+after = ["missions/tss02"]
+place = "Drives about in the Chinatown District"
+reward = "$1,750 and 400 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-5"]
+after = ["missions/tss02"]
+place = "Drives about in the Airport District"
+reward = "$2,000 and 500 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-6"]
+after = ["missions/tss02"]
+place = "Drives about in the Apartments District"
+reward = "$2,500 and 600 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-7"]
+after = ["missions/tss02"]
+place = "Drives about in the Projects District"
+reward = "$3,000 and 700 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop03-8"]
+after = ["missions/tss02"]
+place = "Drives about in the Red Light District"
+reward = "$3,500 and 800 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-1"]
+after = ["missions/tss02"]
+place = "Drives about in the Barrio District"
+reward = "$1,000 and 200 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-2"]
+after = ["missions/tss02"]
+place = "Drives about in the Projects District"
+reward = "$1,250 and 250 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-3"]
+after = ["missions/tss02"]
+place = "Drives about in the Red Light District"
+reward = "$1,500 and 300 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-4"]
+after = ["missions/tss02"]
+place = "Drives about in the Airport District"
+reward = "$1,750 and 400 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-5"]
+after = ["missions/tss02"]
+place = "Drives about in the Chinatown District"
+reward = "$2,000 and 500 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-6"]
+after = ["missions/tss02"]
+place = "Drives about in the Saints Row District"
+reward = "$2,500 and 600 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-7"]
+after = ["missions/tss02"]
+place = "Drives about in the Apartments District"
+reward = "$3,000 and 700 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop04-8"]
+after = ["missions/tss02"]
+place = "Drives about in the Saints Row District. The police also bring it to their roadblocks"
+reward = "$3,500 and 800 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-1"]
+after = ["missions/tss02"]
+place = "Drives about in the Docks District"
+reward = "$1,000 and 200 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-2"]
+after = ["missions/tss02"]
+place = "Drives about in the Truck Yard District"
+reward = "$1,250 and 250 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-3"]
+after = ["missions/tss02"]
+place = "Drives about in the Projects District"
+reward = "$1,500 and 300 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-4"]
+after = ["missions/tss02"]
+place = "Drives about in the Airport District"
+reward = "$1,750 and 400 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-5"]
+after = ["missions/tss02"]
+place = "Drives about in the Barrio District"
+reward = "$2,000 and 500 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-6"]
+after = ["missions/tss02"]
+place = "Drives about in the Factories District"
+reward = "$2,500 and 600 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-7"]
+after = ["missions/tss02"]
+place = "Drives about in the Saints Row District"
+reward = "$3,000 and 700 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
+
+[[available]]
+items = ["chop_shops/chop05-8"]
+after = ["missions/tss02"]
+place = "Drives about in the Red Light District"
+reward = "$3,500 and 800 respect. One full list: a buggy. Two: a combine harvester. All five: the mechanic 75% cheaper"
+note = "Get the list of its chop shop first, then bring the vehicle to the shop."
 
 # --- Hitman lists. Targets only come once their list is picked up. ---
 
