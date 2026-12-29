@@ -199,7 +199,12 @@ fn paint(ui: &egui::Ui, panel: &BytesPanelState, places: &Places, font: &FontId,
     let fields: Vec<_> = match panel.templates.run.as_ref().filter(|_| return panel.side == BytesSide::Template)
     {
         Some(run) => run.fields_in(&(start..until)),
-        None => open.fields.iter().map(|field| return (place_of(field), None)).filter(|(place, _)| return place.start < until && place.end > start).collect(),
+        None => {
+            // What the person noted goes before what the package says about the same place.
+            let noted = open.notes.iter().map(|note| return note.place());
+            let known = open.fields.iter().map(place_of);
+            noted.chain(known).filter(|place| return place.start < until && place.end > start).map(|place| return (place, None)).collect()
+        }
     };
     let marked = panel.marked();
     for row in 0..shown

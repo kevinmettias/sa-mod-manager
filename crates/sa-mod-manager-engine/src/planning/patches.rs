@@ -9,7 +9,7 @@ mod key_operations;
 mod set_key_batch;
 
 pub use self::profile_parsing::parse_profile_patches;
-pub use self::byte_operations::{ByteEdit, BytePatchOutcome, apply_byte_patches, byte_patches_between};
+pub use self::byte_operations::{ByteEdit, apply_byte_patches, byte_patches_between};
 pub use self::key_line::key_value_of_line;
 use self::dispatch::apply_line_patches_to_unmarked_text;
 use self::line_operations::{replace_matching_lines, remove_matching_lines, insert_after_matching_lines};

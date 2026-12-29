@@ -39,6 +39,10 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             choice(ui, &mut panel.side, BytesSide::Compared, "Differences", None);
         }
         choice(ui, &mut panel.side, BytesSide::Template, "Template", None);
+        let noted = panel.open.as_ref().map(|open| return open.notes.len()).filter(|count| return *count > 0);
+        choice(ui, &mut panel.side, BytesSide::Notes, "Notes", noted);
+        choice(ui, &mut panel.side, BytesSide::Texts, "Texts", None);
+        choice(ui, &mut panel.side, BytesSide::Overview, "Overview", None);
         choice(ui, &mut panel.side, BytesSide::Checksums, "Checksums", None);
     });
     ui.add_space(4.0);
@@ -65,6 +69,9 @@ pub(super) fn show(ui: &mut egui::Ui, panel: &mut BytesPanelState) -> Result<(),
             }
             BytesSide::Checksums => checksums(ui, panel),
             BytesSide::Template => super::template_tree::show(ui, panel),
+            BytesSide::Notes => super::notes::notes(ui, panel),
+            BytesSide::Texts => super::notes::texts(ui, panel),
+            BytesSide::Overview => super::overview::show(ui, panel),
         };
     });
 }

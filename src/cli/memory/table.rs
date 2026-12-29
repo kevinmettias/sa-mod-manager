@@ -158,6 +158,24 @@ pub(super) fn hold(mut given: Given) -> Result<(), AppError>
     return Ok(());
 }
 
+/// Give an entry a key that switches it while the game is played, `none` takes it away.
+pub(super) fn key(mut given: Given) -> Result<(), AppError>
+{
+    let id = given.word("id of an entry")?;
+    let key = given.word("key")?;
+    given.nothing_more()?;
+    let root = given.game_root();
+    let mut own = own_table(&root)?;
+    own.set_key(&id, Some(key.as_str()).filter(|key| return !key.eq_ignore_ascii_case("none")))?;
+    keep_own_table(&root, &own)?;
+    match own.keys.get(&id)
+    {
+        Some(key) => println!("{key} switches `{id}` while the game is played and the window of the manager is open"),
+        None => println!("`{id}` has no key"),
+    }
+    return Ok(());
+}
+
 pub(super) fn add(mut given: Given) -> Result<(), AppError>
 {
     let at = given.next_word();

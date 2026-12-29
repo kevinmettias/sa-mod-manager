@@ -78,3 +78,19 @@ fn a_game_that_does_not_run_is_said_so_and_has_no_search()
     assert!(why.contains("does not run"), "{why}");
     assert!(kept_scan(&root, Run { process_id: 1, started: 1 }).is_err());
 }
+
+#[test]
+fn a_key_belongs_to_one_entry_and_goes_with_it()
+{
+    let mut own = super::OwnTable::default();
+    let entry = Entry { name: "Gold".to_string(), at: Some("main+10".to_string()), kind: Some("i32".to_string()), ..Entry::default() };
+    let gold = own.put(entry).expect("an entry");
+    own.set_key(&gold, Some("ctrl+num1")).expect("a key");
+    assert_eq!(own.keys.get(&gold).map(String::as_str), Some("Ctrl+Num1"));
+    assert!(own.set_key("health", Some("Ctrl+Num1")).is_err(), "it is taken");
+    own.set_key("health", Some("F6")).expect("an entry that a package knows can have one too");
+    assert_eq!(own.hotkeys().count(), 2);
+    own.set_key("health", None).expect("it can be taken away");
+    own.remove(&gold).expect("the entry goes");
+    assert!(own.keys.is_empty(), "and its key with it");
+}

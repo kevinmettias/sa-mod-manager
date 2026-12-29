@@ -525,7 +525,7 @@ impl ManagerWindow
             || self.map_panel.glide.is_moving(self.map_panel.camera)
             || self.save_editor.comparison.is_loading()
             || (self.tab == UiTab::Memory && self.memory.is_loading())
-            || (self.tab == UiTab::Bytes && self.bytes.templates.is_busy());
+            || (self.tab == UiTab::Bytes && (self.bytes.templates.is_busy() || self.bytes.texts.is_busy() || self.bytes.survey.is_busy()));
         let Some(capture) = &mut self.capture else
         {
             return;

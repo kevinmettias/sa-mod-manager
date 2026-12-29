@@ -126,3 +126,57 @@ fn the_fields_of_a_save_become_a_template_of_either_language()
     assert!(binary.contains("LittleEndian();") && binary.contains("FSeek(0x4); int f_player_money <name=\"player.money\""), "{binary}");
     assert!(exported_template(&layout(), "xml").is_err());
 }
+
+/// Two numbers, one of them with its highest byte first, a text and a number that a layout has no type for.
+fn notes() -> Vec<crate::workspace::byte_files::ByteNote>
+{
+    let noted = |name: &str, at: u64, kind: &str, length: Option<u64>| {
+        return crate::workspace::byte_files::ByteNote::new(name, at, kind, length).expect("a note");
+    };
+    return vec![noted("money", 0, "i32", None), noted("rank \"big\"", 4, "u16be", None), noted("name", 6, "text", Some(4)), noted("time", 10, "u64", None)];
+}
+
+#[test]
+fn notes_go_out_as_templates_that_find_the_same_values()
+{
+    use crate::workspace::byte_tools::exported_notes;
+    use sa_mod_manager_byte_templates::{Dialect, NoIncludes, RunOptions, Template};
+    let bytes = [&1500_i32.to_le_bytes()[..], &7_u16.to_be_bytes(), b"Carl", &99_u64.to_le_bytes()].concat();
+    for (format, dialect) in [("hexpat", Dialect::Pattern), ("bt", Dialect::Template)]
+    {
+        let text = exported_notes(&notes(), format).expect("a template");
+        let template = Template::parse(&text, dialect, &NoIncludes).unwrap_or_else(|why| panic!("{why}\n{text}"));
+        let outcome = template.run(&bytes, &RunOptions::default());
+        assert!(outcome.fault.is_none(), "{format}: {:?}\n{text}", outcome.fault);
+        let found: Vec<_> = outcome.fields.iter().map(|field| return (field.at, field.shown_value(&bytes))).collect();
+        let found: Vec<_> = found.iter().map(|(at, value)| return (*at, value.trim_matches('"'))).collect();
+        assert_eq!(found, [(0, "1500"), (4, "7"), (6, "Carl"), (10, "99")], "{format}\n{text}");
+    }
+    assert!(exported_notes(&notes(), "xml").is_err());
+}
+
+#[test]
+fn notes_go_out_as_fields_that_a_package_can_have()
+{
+    use crate::capabilities::save_layout::parse_save_layout;
+    let fields = crate::workspace::byte_tools::exported_notes(&notes(), "layout").expect("fields");
+    let text = format!("[[format]]\nid = \"made-up\"\nmatch = {{ name_glob = \"*.sav\", size = 18 }}\nendian = \"little\"\n\n{fields}");
+    let layout = parse_save_layout(&text).unwrap_or_else(|why| panic!("{why}\n{text}"));
+    let bytes = [&1500_i32.to_le_bytes()[..], &7_u16.to_be_bytes(), b"Carl", &99_u64.to_le_bytes()].concat();
+    let read = layout.formats()[0].interpret(&bytes).expect("the save is read");
+    let read: Vec<_> = read.fields.iter().map(|field| return (field.path.as_str(), field.offset, field.length)).collect();
+    assert_eq!(read, [("money", 0, 4), ("rank 'big'", 4, 2), ("name", 6, 4), ("time", 10, 8)]);
+}
+
+#[test]
+fn a_note_is_as_long_as_what_it_is_read_as()
+{
+    use crate::workspace::byte_files::ByteNote;
+    assert_eq!(ByteNote::new("money", 8, "f32", Some(100)).expect("a note").place(), 8..12, "a number has its own length");
+    assert!(ByteNote::new("name", 8, "text", None).is_err(), "a text has none");
+    assert!(ByteNote::new(" ", 8, "i32", None).is_err() && ByteNote::new("x", 8, "i33", None).is_err());
+    let bytes = vec![b'a'; 100];
+    let long = ByteNote::new("name", 0, "text", Some(100)).expect("a note").value(&bytes).expect("it is there");
+    assert!(long.ends_with('…') && long.len() < 80, "{long}");
+    assert_eq!(ByteNote::new("money", 98, "i32", None).expect("a note").value(&bytes), None, "behind the end");
+}

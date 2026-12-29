@@ -15,7 +15,7 @@ use crate::live_memory::structure::{Likely, members};
 use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions, starts_before};
 use crate::prelude::AppError;
-use crate::workspace::game_memory::kept::{keep_ways, kept_ways};
+use crate::workspace::game_memory::kept::{keep_ways, kept_ways, own_table};
 use crate::workspace::game_memory::{GameMemory, Purpose, Run};
 
 use super::own_thread::Job;
@@ -100,6 +100,8 @@ pub(crate) struct MemoryPanelState
     pub(crate) answer: Option<PlaceAnswer>,
     /// The entry that is being added by hand.
     pub(crate) draft: Option<EntryDraft>,
+    /// The game whose table was looked at for keys.
+    listens_for: Option<PathBuf>,
 }
 
 /// An entry as it is typed.
@@ -115,16 +117,36 @@ pub(crate) struct EntryDraft
 
 impl MemoryPanelState
 {
+    /// Listen for the keys of this game's table, also while the page was never opened.
+    pub(crate) fn listen(&mut self, context: &egui::Context, root: &Path)
+    {
+        if self.listens_for.as_deref() == Some(root)
+        {
+            return;
+        }
+        let has_keys = own_table(root).is_ok_and(|own| return !own.keys.is_empty());
+        if has_keys && self.keeper.as_ref().is_none_or(|keeper| return keeper.game_root() != root)
+        {
+            self.begin(context, root);
+        }
+        self.listens_for = Some(root.to_path_buf());
+    }
+
+    fn begin(&mut self, context: &egui::Context, root: &Path)
+    {
+        *self = Self {
+            keeper: Some(Keeper::begin(context, root)),
+            search_kind: if self.search_kind.is_empty() { "i32".to_string() } else { std::mem::take(&mut self.search_kind) },
+            ..Self::default()
+        };
+    }
+
     /// Keep up with the game in this folder, and take in what was finished. Returns what went wrong.
     pub(crate) fn follow(&mut self, context: &egui::Context, root: &Path) -> Option<AppError>
     {
         if self.keeper.as_ref().is_none_or(|keeper| return keeper.game_root() != root)
         {
-            *self = Self {
-                keeper: Some(Keeper::begin(context, root)),
-                search_kind: if self.search_kind.is_empty() { "i32".to_string() } else { std::mem::take(&mut self.search_kind) },
-                ..Self::default()
-            };
+            self.begin(context, root);
         }
         if let Some(keeper) = &self.keeper
         {

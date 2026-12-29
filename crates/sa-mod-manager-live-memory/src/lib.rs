@@ -5,6 +5,7 @@
 //! Nothing here decides which program may be opened or changed. That is the caller's
 //! part, who knows what a game is and whether it is being played online.
 
+pub mod hotkey;
 pub mod place;
 pub mod pointer_search;
 pub mod scan;

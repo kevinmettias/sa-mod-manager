@@ -13,7 +13,7 @@ mod looking;
 mod searching;
 mod table;
 
-const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, found, forget, show, code, structure, pointers, watch, speed, import, export, open";
+const SUBCOMMANDS: &str = "programs, table, get, set, hold, add, remove, on, off, scan, next, found, forget, show, code, structure, pointers, watch, speed, key, import, export, open";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
@@ -51,6 +51,7 @@ pub(super) fn handle_memory_command(arguments: Vec<String>) -> Result<(), AppErr
         "structure" => looking::structure(given),
         "watch" => looking::watch_place(given),
         "speed" => speed(given),
+        "key" => table::key(given),
         other => Err(usage_error(&format!("unknown memory subcommand `{other}`; expected {SUBCOMMANDS}"))),
     };
 }

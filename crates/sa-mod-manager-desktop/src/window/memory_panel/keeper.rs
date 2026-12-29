@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use crate::byte_editing::values::ValueKind;
 use crate::game_launch::is_program_running_as;
+use crate::live_memory::hotkey::{Hotkey, KeysDown};
+use crate::live_memory::system::keys;
 use crate::live_memory::table::{Entry, Hold, Holding, Reading};
 use crate::prelude::AppError;
 use crate::workspace::game_memory::kept::{keep_own_table, own_table};
@@ -47,6 +49,8 @@ pub(crate) struct ShownEntry
     pub(crate) reading: Reading,
     pub(crate) is_on: bool,
     pub(crate) hold: Option<Hold>,
+    /// The key that switches it while the game is played.
+    pub(crate) key: Option<String>,
     /// The person added it, so it can be removed.
     pub(crate) is_own: bool,
 }
@@ -70,6 +74,8 @@ pub(crate) enum KeeperAsk
     Hold { id: String, hold: Hold },
     Release(String),
     Speed(f64),
+    /// Give an entry a key, or take it away.
+    Key { id: String, key: Option<String> },
     Switch { id: String, is_on: bool },
     Put(Entry),
     Remove(String),
@@ -109,10 +115,13 @@ impl Keeper
             root: root.to_path_buf(),
             context: context.clone(),
             shared: Arc::clone(&shared),
+            connection: Connection::Unknown,
             memory: None,
             only_looking: None,
             holding: Holding::default(),
             looked: None,
+            hotkeys: hotkeys_of(root),
+            keys_down: KeysDown::default(),
         };
         std::thread::spawn(move || work.go_on(&asked));
         return Self { root: root.to_path_buf(), asks, shared };
@@ -151,10 +160,20 @@ struct Work
     root: PathBuf,
     context: egui::Context,
     shared: Arc<Shared>,
+    connection: Connection,
     memory: Option<GameMemory>,
     only_looking: Option<String>,
     holding: Holding,
     looked: Option<(Vec<u64>, ValueKind)>,
+    /// Which entry each key switches.
+    hotkeys: Vec<(Hotkey, String)>,
+    keys_down: KeysDown,
+}
+
+fn hotkeys_of(root: &Path) -> Vec<(Hotkey, String)>
+{
+    let own = own_table(root).unwrap_or_default();
+    return own.hotkeys().map(|(id, key)| return (key, id.to_string())).collect();
 }
 
 impl Work
@@ -166,7 +185,8 @@ impl Work
         let is_due = |last: Option<Instant>, every: Duration| return last.is_none_or(|last| return last.elapsed() >= every);
         loop
         {
-            let wait = if self.holding.is_empty() { LOOK_EVERY } else { HOLD_EVERY };
+            let is_listening = self.memory.is_some() && !self.hotkeys.is_empty();
+            let wait = if self.holding.is_empty() && !is_listening { LOOK_EVERY } else { HOLD_EVERY };
             match asked.recv_timeout(wait)
             {
                 Ok(ask) => {
@@ -180,7 +200,7 @@ impl Work
                 Err(RecvTimeoutError::Disconnected) => return,
             }
             let is_watched = locked(&self.shared.watched).elapsed() < UNWATCHED_AFTER;
-            if !is_watched && self.holding.is_empty()
+            if !is_watched && self.holding.is_empty() && self.hotkeys.is_empty()
             {
                 // Nobody looks, so the game is let go.
                 self.memory = None;
@@ -197,8 +217,11 @@ impl Work
             if self.memory.is_none() && is_due(tried_last, TRY_EVERY)
             {
                 tried_last = Some(Instant::now());
-                let connection = self.connect();
-                locked(&self.shared.shown).connection = connection;
+                self.connection = self.connect();
+                looked_last = None;
+            }
+            if self.switch_by_keys()
+            {
                 looked_last = None;
             }
             self.keep_holding();
@@ -229,6 +252,45 @@ impl Work
         };
     }
 
+    /// Do what the keys are for that were pressed in the game. Returns whether there were any.
+    fn switch_by_keys(&mut self) -> bool
+    {
+        let Some(process_id) = self.memory.as_ref().map(|memory| return memory.run.process_id) else
+        {
+            return false;
+        };
+        let is_in_game = keys::is_in_front(process_id);
+        let pressed = self.keys_down.pressed(self.hotkeys.iter().map(|(key, _)| return *key), |key| return is_in_game && keys::is_down(key));
+        for key in &pressed
+        {
+            let Some(id) = self.hotkeys.iter().find(|(own, _)| return own == key).map(|(_, id)| return id.clone()) else
+            {
+                continue;
+            };
+            match self.turn(id)
+            {
+                Ok(is_on) => keys::sound(is_on),
+                Err(why) => *locked(&self.shared.problem) = Some(why),
+            }
+        }
+        return !pressed.is_empty();
+    }
+
+    /// Switch a script, or hold a value or let it go. Returns whether it is on now.
+    fn turn(&mut self, id: String) -> Result<bool, AppError>
+    {
+        let memory = self.changing()?;
+        let is_script = memory.entry(&id)?.script.is_some();
+        let is_on = if is_script { memory.switched_on.contains_key(&id) } else { self.holding.of(&id).is_some() };
+        self.answer(match (is_script, is_on)
+        {
+            (true, _) => KeeperAsk::Switch { id, is_on: !is_on },
+            (false, true) => KeeperAsk::Release(id),
+            (false, false) => KeeperAsk::Hold { id, hold: Hold::Still },
+        })?;
+        return Ok(!is_on);
+    }
+
     fn keep_holding(&mut self)
     {
         let Some(memory) = self.memory.as_ref().filter(|_| return !self.holding.is_empty()) else
@@ -246,6 +308,7 @@ impl Work
     fn look(&self)
     {
         let nothing = Reading { at: None, text: None, choice: None };
+        let key_of = |id: &str| return self.hotkeys.iter().find(|(_, own)| return own == id).map(|(key, _)| return key.to_string());
         let (rows, looked_at) = match &self.memory
         {
             Some(memory) => {
@@ -256,6 +319,7 @@ impl Work
                     return ShownEntry {
                         is_on: memory.switched_on.contains_key(&entry.id),
                         hold: self.holding.of(&entry.id),
+                        key: key_of(&entry.id),
                         is_own: is_own(&entry.id),
                         reading,
                         entry,
@@ -266,11 +330,13 @@ impl Work
             }
             None => {
                 let own = own_table(&self.root).unwrap_or_default().table.entries;
-                (own.into_iter().map(|entry| return ShownEntry { entry, reading: nothing.clone(), is_on: false, hold: None, is_own: true }).collect(), Vec::new())
+                (own.into_iter().map(|entry| return ShownEntry { key: key_of(&entry.id), entry, reading: nothing.clone(), is_on: false, hold: None, is_own: true }).collect(), Vec::new())
             }
         };
         let speed = self.memory.as_ref().map(GameMemory::speed);
+        // All at once: a game that runs without values would be told to have none.
         let mut shown = locked(&self.shared.shown);
+        shown.connection = self.connection.clone();
         shown.speed = speed;
         shown.rows = rows;
         shown.looked_at = looked_at;
@@ -308,6 +374,12 @@ impl Work
                 self.holding.hold(&id, hold, &now);
             }
             KeeperAsk::Release(id) => self.holding.release(&id),
+            KeeperAsk::Key { id, key } => {
+                let mut own = own_table(&self.root)?;
+                own.set_key(&id, key.as_deref())?;
+                keep_own_table(&self.root, &own)?;
+                return self.reload();
+            }
             KeeperAsk::Speed(factor) => return self.changing()?.set_speed(factor),
             KeeperAsk::Switch { id, is_on } => {
                 let memory = self.changing()?;
@@ -338,6 +410,7 @@ impl Work
 
     fn reload(&mut self) -> Result<(), AppError>
     {
+        self.hotkeys = hotkeys_of(&self.root);
         if let Some(memory) = &mut self.memory
         {
             memory.own = own_table(&self.root)?;

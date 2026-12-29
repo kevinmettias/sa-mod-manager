@@ -4,6 +4,7 @@
 use eframe::egui::{self, Label, RichText, vec2};
 use super::super::cards::card;
 use super::super::chips::badge;
+use super::super::kinds::kind_picker;
 use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::page_parts::{card_group, nothing_here, text_field, titled_card, told};
 use super::super::search_field::search_field;
@@ -15,22 +16,10 @@ use crate::theme::{self, colors};
 const ROW_HEIGHT: f32 = 30.0;
 const VALUE_WIDTH: f32 = 130.0;
 
-/// The kinds that an entry is offered as.
-pub(super) const KINDS: [(&str, &str); 10] = [
-    ("i32", "Whole number"), ("u32", "Whole number, never below 0"), ("i16", "Short number"), ("u16", "Short number, never below 0"), ("u8", "One byte"),
-    ("i64", "Long number"), ("f32", "Real number"), ("f64", "Long real number"), ("text", "Text"), ("hex", "Bytes"),
+/// Keys that few games use. Any other can be chosen with `memory key`.
+const KEYS: [&str; 18] = [
+    "Num1", "Num2", "Num3", "Num4", "Num5", "Num6", "Num7", "Num8", "Num9", "F1", "F2", "F3", "F4", "F6", "F7", "F8", "F10", "F11",
 ];
-
-pub(super) fn kind_picker(ui: &mut egui::Ui, id: &str, kind: &mut String)
-{
-    let words = KINDS.iter().find(|(own, _)| return *own == kind.as_str()).map_or(kind.as_str(), |(_, words)| return *words);
-    egui::ComboBox::from_id_salt(id).selected_text(words).show_ui(ui, |ui| {
-        for (own, words) in KINDS
-        {
-            ui.selectable_value(kind, own.to_string(), words);
-        }
-    });
-}
 
 pub(super) fn table_cards(ui: &mut egui::Ui, panel: &mut MemoryPanelState, shown: &ShownMemory, can_change: bool)
 {
@@ -128,6 +117,10 @@ fn entry_row(ui: &mut egui::Ui, row: &ShownEntry, can_change: bool, asks: &mut V
                     Some(Hold::MayFall) => drop(badge(ui, "may fall", colors(ui).accent)),
                     _ => {}
                 }
+                if let Some(key) = &row.key
+                {
+                    badge(ui, key, colors(ui).muted);
+                }
             });
         });
     });
@@ -195,6 +188,19 @@ fn row_menu(ui: &mut egui::Ui, row: &ShownEntry, asks: &mut Vec<KeeperAsk>, goes
                 *goes_to = Some(at.clone());
             }
         }
+        ui.separator();
+        told(ui, if row.entry.script.is_some() { "A key that switches it in the game" } else { "A key that holds it in the game, and lets it go" });
+        ui.horizontal_wrapped(|ui| {
+            for key in KEYS
+            {
+                let is_own = row.key.as_deref() == Some(key);
+                if ui.selectable_label(is_own, key).clicked()
+                {
+                    asks.push(KeeperAsk::Key { id: row.entry.id.clone(), key: Some(key.to_string()).filter(|_| return !is_own) });
+                }
+            }
+        });
+        ui.separator();
         if row.is_own && ui.button("Remove from the table").clicked()
         {
             asks.push(KeeperAsk::Remove(row.entry.id.clone()));

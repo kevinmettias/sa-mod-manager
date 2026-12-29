@@ -2,6 +2,7 @@
 //! program that runs now the last search and the scripts that are on.
 
 use crate::prelude::{AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, fs, log_warn, state_directory, write_bytes_atomic};
+use sa_mod_manager_live_memory::hotkey::Hotkey;
 use sa_mod_manager_live_memory::place::{Names, Place};
 use sa_mod_manager_live_memory::scan::Scan;
 use sa_mod_manager_live_memory::script::Applied;
@@ -22,6 +23,10 @@ pub struct OwnTable
 {
     pub table: Table,
     pub names: Names,
+    /// The key that switches an entry while the game is played, by the id of the entry. That can also be
+    /// one that a package knows.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub keys: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -106,10 +111,34 @@ impl OwnTable
         return Ok(count);
     }
 
+    /// Give an entry a key, or take it away.
+    pub fn set_key(&mut self, id: &str, key: Option<&str>) -> Result<(), AppError>
+    {
+        let Some(key) = key else
+        {
+            self.keys.remove(id);
+            return Ok(());
+        };
+        let key = Hotkey::parse(key).map_err(AppError::Usage)?.to_string();
+        if let Some((other, _)) = self.keys.iter().find(|(other, taken)| return **taken == key && *other != id)
+        {
+            return Err(AppError::Usage(format!("{key} is the key of `{other}` already")));
+        }
+        self.keys.insert(id.to_string(), key);
+        return Ok(());
+    }
+
+    /// The entries that have a key.
+    pub fn hotkeys(&self) -> impl Iterator<Item = (&str, Hotkey)>
+    {
+        return self.keys.iter().filter_map(|(id, key)| return Some((id.as_str(), Hotkey::parse(key).ok()?)));
+    }
+
     pub fn remove(&mut self, id: &str) -> Result<Entry, AppError>
     {
         let index = self.table.entries.iter().position(|entry| return entry.id == id);
         let index = index.ok_or_else(|| return AppError::Usage(format!("your table has no entry `{id}`")))?;
+        self.keys.remove(id);
         return Ok(self.table.entries.remove(index));
     }
 }

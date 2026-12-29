@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, Label};
 use super::super::super::window::{BytesPanelState, TemplateRow};
-use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{nothing_here, thousands, told};
 use super::beside::{LINE_HEIGHT, leading_line, mono};
 use crate::prelude::AppError;
@@ -76,7 +76,7 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
     let mut goes_to = None;
     let mut turned = None;
     let area = egui::ScrollArea::vertical().id_salt("bytes_template").auto_shrink([false, false]);
-    area.show_rows(ui, LINE_HEIGHT, run.listed.len(), |ui, shown| {
+    area.show_rows(ui, ICON_BUTTON_SIDE, run.listed.len(), |ui, shown| {
         for index in run.listed.get(shown).unwrap_or_default()
         {
             let Some(row) = run.rows.get(*index) else
@@ -84,6 +84,7 @@ fn tree(ui: &mut egui::Ui, panel: &mut BytesPanelState)
                 continue;
             };
             ui.horizontal(|ui| {
+                ui.set_min_height(ICON_BUTTON_SIDE);
                 // cast: allow a tree is some dozen levels deep
                 ui.add_space(STEP * row.depth as f32);
                 if row.has_children

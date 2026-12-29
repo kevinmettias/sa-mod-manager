@@ -224,6 +224,11 @@ impl eframe::App for ManagerWindow
         }
         give_focus_back(context);
         self.follow_game_icons(context);
+        if self.capture.is_none()
+        {
+            let root = self.game_root();
+            self.memory.listen(context, &root);
+        }
         self.follow_where_the_player_is(context);
         self.leave_beside_game_when_needed(context);
         if self.beside_game.is_open()

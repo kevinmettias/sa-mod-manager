@@ -14,6 +14,8 @@ use crate::workspace::byte_tools::{ToolRequest, found_tools, open_in_tool};
 
 mod beside;
 mod hex_view;
+mod notes;
+mod overview;
 mod template_tree;
 mod typing;
 
@@ -290,9 +292,7 @@ impl ManagerWindow
     {
         let written = self.bytes.write();
         let is_written = written.is_ok();
-        self.tell_bytes(written.map(|written| {
-            return written.map_or_else(|| return "nothing to write".to_string(), |written| return format!("written; the file from before is {}", written.backup));
-        }));
+        self.tell_bytes(written.map(|told| return told.unwrap_or_else(|| return "nothing to write".to_string())));
         return is_written;
     }
 

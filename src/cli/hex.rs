@@ -12,6 +12,7 @@ use std::ops::Range;
 mod changing;
 mod code;
 mod finding;
+mod notes;
 mod patching;
 mod showing;
 mod templates;
@@ -20,15 +21,15 @@ mod tools;
 pub(super) use self::code::print_code;
 pub(super) use self::tools::print_started;
 
-const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, assemble, patch, template, templates, open, tools";
+const SUBCOMMANDS: &str = "show, read, fields, find, set, replace, remove, change, undo, compare, strings, digest, survey, copy, code, assemble, patch, template, templates, note, notes, open, tools";
 
 const FLAGS: KnownFlags = KnownFlags {
     with_value: &[
         super::GAME_FLAG, "--profile",
         "--at", "--length", "--columns", "--type", "--limit", "--from", "--shortest", "--search", "--kind", "--as", "--bits", "--address",
-        "--out", "--with", "--in", "--set", "--step", "--export", "--depth",
+        "--out", "--with", "--in", "--set", "--step", "--export", "--depth", "--note",
     ],
-    without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields"],
+    without: &["--json", "--big", "--any-case", "--insert", "--all", "--dry-run", "--moves", "--fields", "--exact", "--delete"],
 };
 
 pub(super) fn told(why: String) -> AppError
@@ -61,6 +62,8 @@ pub(super) fn handle_hex_command(arguments: Vec<String>) -> Result<(), AppError>
         "assemble" => code::assemble(given),
         "template" => templates::run(given),
         "templates" => templates::list(given),
+        "note" => notes::note(given),
+        "notes" => notes::notes(given),
         "open" => tools::open(given),
         "tools" => tools::tools(given),
         other => Err(usage_error(&format!("unknown hex subcommand `{other}`; expected {SUBCOMMANDS}"))),
@@ -95,6 +98,7 @@ fn held(file: &ByteFile, range: &Range<u64>) -> Result<Vec<u8>, AppError>
 /// Write what was changed: into the file, or to the new one that `--out` names.
 fn finish(given: &Given, mut file: ByteFile, reason: &str) -> Result<(), AppError>
 {
+    let has_new_checksum = !given.has("--exact") && file.mend_checksum()?;
     let changed = file.document.changed_stretches();
     if !file.document.is_changed() || changed.is_empty() && file.document.keeps_places()
     {
@@ -120,6 +124,10 @@ fn finish(given: &Given, mut file: ByteFile, reason: &str) -> Result<(), AppErro
     else
     {
         println!("the file has {} bytes, it had {}", file.document.end(), file.document.original().end());
+    }
+    if has_new_checksum
+    {
+        println!("the checksum of the save is set to what it needs; --exact leaves it");
     }
     if given.has("--dry-run")
     {

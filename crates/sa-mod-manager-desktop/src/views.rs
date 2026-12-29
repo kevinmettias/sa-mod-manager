@@ -14,6 +14,7 @@ mod navigation;
 mod game_facts;
 mod minimized_game;
 mod icons;
+mod kinds;
 mod cards;
 mod chips;
 mod progress_marks;

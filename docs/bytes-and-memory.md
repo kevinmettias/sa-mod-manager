@@ -37,6 +37,8 @@ A place in a file is a number, `4660` or `0x1234`.
 | Write machine code | `hex assemble "mov eax, 1; ret"` |
 | Make a patch | `hex patch make <before> <after> --out change.bps`; the ending chooses `bps`, `ips`, `ips32` or `1337` |
 | Apply a patch | `hex patch apply <file> change.bps` |
+| Note what a place is | `hex note <file> money --at 0x1E030 --type i32 --note "what you know"`, `hex notes <file>`, `hex note <file> money --delete` |
+| Use the notes for other files | `hex notes <file> --export hexpat --out money.hexpat`; `bt` for 010 Editor, `layout` for a package |
 | Keep a patch in a profile | `hex patch keep <game file> change.bps`; or a changed copy of the file in place of the patch |
 
 The kinds for `--type` and before a `:` are `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, each with `be` behind it
@@ -50,7 +52,8 @@ make the list shorter. `hex templates` lists the ones that are on this computer:
 
 A command that writes shows each place with what was there and what is there now. `--dry-run` stops there, and
 `--out <new file>` leaves the file as it is. Otherwise the file from before is kept and named, and
-`hex undo` puts it back. Of a file above 128 MiB only the changed bytes are kept and written. A save that a
+`hex undo` puts it back. A game does not load a save whose checksum is wrong, so the checksum of a changed save is
+set to what its bytes need, on the Bytes page as well; `--exact` leaves it, and so does changing it by hand. Of a file above 128 MiB only the changed bytes are kept and written. A save that a
 running game plays from is not written, as with the save editor.
 
 **Edits that belong to a profile.** `hex patch keep`, and **Keep in the profile** on the Bytes page, leave the
@@ -81,6 +84,7 @@ the table stands for its place too.
 | See what is around a place | `memory show <place>`, `memory structure <place>`, `memory code <place>` |
 | See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
+| Switch an entry while playing | `memory key money Num1`, `memory key money none` |
 | Switch a script on and off | `memory add --script <file> --name "No reload"`, `memory on no-reload`, `memory off no-reload` |
 
 Scripts are in the language of Cheat Engine's auto assembler: `[ENABLE]`, `[DISABLE]`, `aobscan`, `alloc`,
@@ -89,6 +93,10 @@ Scripts are in the language of Cheat Engine's auto assembler: `[ENABLE]`, `[DISA
 
 The speed is changed at the clocks that the files of the game ask for the time. A game that finds its clocks in
 another way says so and stays as it is, and one that counts pictures and not time does not change.
+
+A key works while the game is in front and the window of the manager is open, on any page and also as the small
+window. It switches a script, or holds a value as it is and lets it go again. A high sound says on, a low one off.
+Only the keys that you chose are looked at.
 
 Your own entries, the last search and the scripts that are on are in `<game>\.sa-mod-manager\memory\`.
 
@@ -106,7 +114,9 @@ What each command prints with `--json` is in `docs/api/bytes_and_memory_json.md`
 type over it; `Tab` changes the half, `Insert` whether typing puts bytes in between. `Ctrl+Z` and `Ctrl+Y` undo
 and redo, `Ctrl+C` and `Ctrl+V` copy and paste, `Ctrl+F` goes to the search and `F3` to the next place that was
 found. Beside the bytes are the values at the cursor, each to be typed over, the named places of a save, what was
-found, the machine code, the fields a template finds as a tree, the differences to another file, and checksums.
+found, the machine code, the fields a template finds as a tree, your notes, the texts in the file, how full
+each part of it is, the differences to another file, and checksums. To note something, mark it, name it and say what it is; it is there again whenever
+you open the file, and **Write out** turns the notes into a template or into fields for a package.
 Nothing is written before **Write**; **Keep in the profile** keeps the changes for a profile instead.
 
 **Memory** (`Ctrl+E`) follows the running game: its table, with each value to be typed over or held and each script to be

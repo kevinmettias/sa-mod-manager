@@ -1,5 +1,6 @@
 //! Programs that run on this computer, opened through Windows.
 
+pub mod keys;
 mod regions;
 mod threads;
 pub mod watch;

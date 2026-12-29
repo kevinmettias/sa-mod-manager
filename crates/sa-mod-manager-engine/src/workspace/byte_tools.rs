@@ -8,11 +8,13 @@ use crate::prelude::{AppError, BTreeMap, Path, PathBuf, fs, write_bytes_atomic};
 use crate::reporting::absolute_path;
 use crate::settings::manager_config_directory;
 
+mod exported_notes;
 mod exported_template;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub use self::exported_notes::exported_notes;
 pub use self::exported_template::exported_template;
 
 const CHOSEN_FILE: &str = "byte-tools.json";

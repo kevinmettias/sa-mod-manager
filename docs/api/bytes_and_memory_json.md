@@ -20,6 +20,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `hex survey` | `size`, `entropy`, `counts` (how often each of the 256 bytes is there), `blocks` with `at`, `entropy` |
 | `hex code` | `instructions` with `at`, `bytes`, `text`, `target`, `memory`; and `pattern`, which finds them in another version |
 | `hex template` | `template`, `count`, `fields` with `depth`, `name`, `type`, `at`, `length`, `value`, `comment`; `messages` with `level`, `text`; `outputs`; `fault` |
+| `hex notes` | a list of `name`, `at`, `length`, `type`, `value`, `note` |
 | `hex templates` | a list of `name`, `path` |
 | `hex tools` | a list of `id`, `name`, `program`, `website`, `opens_files`, `goes_to_places`, `template_format`, `opens_tables` |
 | `memory programs` | `programs` with `id`, `name`; `not_changed_because` |

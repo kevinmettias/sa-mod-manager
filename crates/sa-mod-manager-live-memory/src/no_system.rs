@@ -117,3 +117,23 @@ pub mod watch
         match *program {}
     }
 }
+
+/// The keyboard is not asked here, as there is no game to play.
+pub mod keys
+{
+    use crate::hotkey::Hotkey;
+
+    #[must_use]
+    pub fn is_down(_key: Hotkey) -> bool
+    {
+        return false;
+    }
+
+    #[must_use]
+    pub fn is_in_front(_process_id: u32) -> bool
+    {
+        return false;
+    }
+
+    pub fn sound(_is_on: bool) {}
+}

@@ -5,7 +5,7 @@ use crate::prelude::{AppError, BTreeSet};
 use std::fmt::Write;
 
 /// `player.money` as a name of a program, and one that is not taken yet.
-fn identifier(path: &str, taken: &mut BTreeSet<String>) -> String
+pub(super) fn identifier(path: &str, taken: &mut BTreeSet<String>) -> String
 {
     let mut name: String = path.chars().map(|letter| return if letter.is_ascii_alphanumeric() { letter } else { '_' }).collect();
     if !name.starts_with(|first: char| return first.is_ascii_alphabetic())
@@ -19,7 +19,7 @@ fn identifier(path: &str, taken: &mut BTreeSet<String>) -> String
 }
 
 /// `text` between quotes, on one line.
-fn quoted(text: &str) -> String
+pub(super) fn quoted(text: &str) -> String
 {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     return format!("\"{}\"", line.replace('\\', "\\\\").replace('"', "'"));

@@ -5,7 +5,7 @@ use eframe::egui::{self, Label, RichText, Sense};
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::page_parts::{text_field, thousands, titled_card, told};
 use super::super::super::window::{EntryDraft, MOST_LISTED, MemoryPanelState, ShownMemory};
-use super::known::kind_picker;
+use super::super::kinds::kind_picker;
 use crate::theme;
 
 const LIST_HEIGHT: f32 = 260.0;

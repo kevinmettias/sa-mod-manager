@@ -135,6 +135,28 @@ fn the_tools_of_other_makers_are_listed_and_one_can_be_named()
     assert!(refusal(&root, &["hex", "tools", "--set", "nobody", "editor.exe"]).contains("no package describes"));
 }
 
+/// The command is done when the other program has begun, also for a script that reads what it says.
+#[cfg(windows)]
+#[test]
+fn the_other_program_goes_on_alone()
+{
+    let root = temp_root("hex-tool-alone");
+    let (still, program) = (root.join("still-open"), root.join("editor.cmd"));
+    fs::write(&still, b"").expect("a mark");
+    // It is open as long as the mark is there, and at the most for a minute.
+    let script = "@for /l %%n in (1,1,60) do @if exist \"%~dp0still-open\" ping -n 2 127.0.0.1 >nul\r\n";
+    fs::write(&program, script).expect("the other program");
+    // Another tool than the one that the test beside this one points somewhere: they share their settings.
+    let ids = json(&root, &["hex", "tools"]);
+    let tool = ids[1]["id"].as_str().expect("a tool");
+    out(&root, &["hex", "tools", "--set", tool, program.to_str().expect("a plain path")]);
+    let begun = std::time::Instant::now();
+    out(&root, &["hex", "open", program.to_str().expect("a plain path"), "--in", tool]);
+    let taken = begun.elapsed();
+    fs::remove_file(&still).expect("the mark goes");
+    assert!(taken < std::time::Duration::from_secs(40), "the command waited for the program: {taken:?}");
+}
+
 #[test]
 fn a_file_is_read_with_a_template_and_says_where_each_field_is()
 {
@@ -191,4 +213,57 @@ fn the_named_places_of_a_save_go_out_as_a_template_and_come_back()
         };
         assert_eq!(places(found["fields"].as_array().expect("fields"), "at"), places(known, "offset"), "{format}");
     }
+}
+
+/// A game does not load a save whose checksum is wrong, so an edit of its bytes brings the right one along.
+#[test]
+fn a_changed_save_keeps_a_checksum_that_fits()
+{
+    let root = temp_root("hex-checksum");
+    let packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let path = root.join("sr2save_00.bbsave");
+    fs::copy(packages.join("saints-row-2").join("fixtures").join("progress_fixture.bbsave"), &path).expect("a copy of the sample save");
+    let save = path.to_str().expect("a plain path");
+    let packages = packages.display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str())];
+    let first = fs::read(&path).expect("the save");
+    let changed_places = || {
+        let now = fs::read(&path).expect("the save");
+        return first.iter().zip(&now).enumerate().filter(|(_, (old, new))| return old != new).map(|(at, _)| return at).collect::<Vec<_>>();
+    };
+    let set = |byte: u8, more: &[&str]| {
+        let value = format!("u8:{byte}");
+        let args: Vec<&str> = ["hex", "set", save, value.as_str(), "--at", "0x4000"].into_iter().chain(more.iter().copied()).collect();
+        return String::from_utf8_lossy(&run_with_env(&root, &args, &env).stdout).into_owned();
+    };
+    let other = first[0x4000].wrapping_add(1);
+    assert!(!set(other, &["--exact"]).contains("the checksum of the save"));
+    assert_eq!(changed_places(), [0x4000], "only the byte that was asked for");
+    set(first[0x4000], &["--exact"]);
+    assert!(set(other, &[]).contains("the checksum of the save is set"));
+    assert!(changed_places().len() > 1, "the checksum changed with it");
+    set(first[0x4000], &[]);
+    assert_eq!(changed_places(), [0_usize; 0], "the same bytes have the same checksum as the game gave them");
+}
+
+/// What was found out about one file is of use for the next one.
+#[test]
+fn a_place_is_noted_and_the_notes_read_another_file()
+{
+    let root = temp_root("hex-notes");
+    let [first, second, template] = ["first.bin", "second.bin", "gold.hexpat"].map(|name| return root.join(name).to_str().expect("a plain path").to_string());
+    fs::write(&first, [&[0; 4][..], &1500_i32.to_le_bytes(), b"Carl"].concat()).expect("a file");
+    fs::write(&second, [&[0; 4][..], &72_i32.to_le_bytes(), b"Gash"].concat()).expect("another file");
+    assert!(out(&root, &["hex", "note", &first, "gold", "--at", "4", "--type", "i32", "--note", "what he has"]).contains("gold = 1500"));
+    out(&root, &["hex", "note", &first, "name", "--at", "8", "--type", "text", "--length", "4"]);
+    assert!(refusal(&root, &["hex", "note", &first, "far", "--at", "100", "--type", "i32"]).contains("no 4 bytes"));
+    let noted = json(&root, &["hex", "notes", &first]);
+    assert_eq!((noted[0]["name"].as_str(), noted[0]["value"].as_str(), noted[0]["note"].as_str()), (Some("gold"), Some("1500"), Some("what he has")), "{noted}");
+    assert_eq!(json(&root, &["hex", "notes", &second]), serde_json::json!([]), "the notes are about one file");
+    out(&root, &["hex", "notes", &first, "--export", "hexpat", "--out", &template]);
+    let read = json(&root, &["hex", "template", &second, "--with", &template]);
+    let values: Vec<_> = read["fields"].as_array().expect("fields").iter().filter_map(|field| return field["value"].as_str()).collect();
+    assert_eq!(values, ["72", "Gash"], "{read}");
+    out(&root, &["hex", "note", &first, "gold", "--delete"]);
+    assert_eq!(json(&root, &["hex", "notes", &first]).as_array().map(Vec::len), Some(1));
 }

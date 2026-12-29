@@ -32,6 +32,25 @@ unsafe extern "system" {
     fn GetProcAddress(module: Handle, proc_name: *const u8) -> *const c_void;
 }
 
+unsafe extern "system" {
+    fn SetHandleInformation(object: Handle, mask: Dword, flags: Dword) -> Bool;
+}
+
+const INHERITED: Dword = Dword(1);
+
+/// Do not let programs that are started from here inherit what this one prints to. They would hold on to
+/// it, and whoever reads the words of a command would wait until they end. A program that is to print to
+/// the same place still gets that when it is started.
+pub(super) fn keep_own_output()
+{
+    use std::os::windows::io::AsRawHandle;
+    for handle in [std::io::stdin().as_raw_handle(), std::io::stdout().as_raw_handle(), std::io::stderr().as_raw_handle()]
+    {
+        // SAFETY: the handle is one of this program, or null, which is refused without harm.
+        unsafe { SetHandleInformation(handle.cast(), INHERITED, Dword(0)) };
+    }
+}
+
 type GetProgramTimesFn = unsafe extern "system" fn(
     Handle,
     *mut Filetime,

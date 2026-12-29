@@ -140,7 +140,8 @@ impl TemplatesOfFile
     }
 }
 
-fn content(open: &OpenBytes) -> Result<HeldBytes, AppError>
+/// The bytes of the open file as they are now, for a thread to read.
+pub(super) fn content(open: &OpenBytes) -> Result<HeldBytes, AppError>
 {
     let document = &open.file.document;
     if document.end() <= MOST_COPIED

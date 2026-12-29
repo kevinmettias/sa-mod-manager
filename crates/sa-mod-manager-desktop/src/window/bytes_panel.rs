@@ -9,13 +9,17 @@ use crate::byte_editing::source::ByteSource;
 use crate::byte_editing::values::{ValueKind, parse_place};
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::AppError;
-use crate::workspace::byte_files::{ByteFile, KeptEdits, WrittenBytes, take_back_edit};
+use crate::workspace::byte_files::{ByteFile, ByteNote, KeptEdits, notes_of, take_back_edit};
 
+mod notes;
+mod overview;
 mod template_run;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;
 
+pub(crate) use self::notes::{NoteDraft, TextsOfFile};
+pub(crate) use self::overview::{SurveyOfFile, SurveyedFile};
 pub(crate) use self::template_run::{TemplateRow, TemplatesOfFile};
 
 /// The bytes in a line of the view.
@@ -40,6 +44,12 @@ pub(crate) enum BytesSide
     Checksums,
     /// The fields that a template finds.
     Template,
+    /// What a person noted about places.
+    Notes,
+    /// The runs of letters in it.
+    Texts,
+    /// How full it is.
+    Overview,
 }
 
 /// Which of the two halves of a line is typed into.
@@ -65,6 +75,8 @@ pub(crate) struct OpenBytes
     pub(crate) file: ByteFile,
     /// By their place.
     pub(crate) fields: Vec<AnnotatedField>,
+    /// By their place too.
+    pub(crate) notes: Vec<ByteNote>,
     pub(crate) compared: Option<ComparedFile>,
     pub(crate) checksums: Vec<(DigestKind, String)>,
 }
@@ -95,6 +107,10 @@ pub(crate) struct BytesPanelState
     pub(crate) field_search: String,
     pub(crate) wants_search: bool,
     pub(crate) templates: TemplatesOfFile,
+    /// The note that is being typed.
+    pub(crate) note: NoteDraft,
+    pub(crate) texts: TextsOfFile,
+    pub(crate) survey: SurveyOfFile,
     /// Closing or opening another file waits for an answer, because something is not written.
     pub(crate) waits_with: Option<Option<PathBuf>>,
 }
@@ -111,9 +127,10 @@ impl BytesPanelState
     {
         let file = ByteFile::open(path)?;
         let fields = named_places(&file);
+        let notes = notes_of(path)?;
         let side = if fields.is_empty() && self.side == BytesSide::Fields { BytesSide::Values } else { self.side };
         *self = Self {
-            open: Some(OpenBytes { file, fields, compared: None, checksums: Vec::new() }),
+            open: Some(OpenBytes { file, fields, notes, compared: None, checksums: Vec::new() }),
             side,
             is_big_endian: self.is_big_endian,
             search_kind: std::mem::take(&mut self.search_kind),
@@ -357,15 +374,17 @@ impl BytesPanelState
         return Ok(());
     }
 
-    pub(crate) fn write(&mut self) -> Result<Option<WrittenBytes>, AppError>
+    /// Write the changes, a save with the checksum it needs. Returns what was done, in words.
+    pub(crate) fn write(&mut self) -> Result<Option<String>, AppError>
     {
         let Some(open) = &mut self.open else
         {
             return Ok(None);
         };
+        let checksum = if open.file.mend_checksum()? { ", with the checksum that the save needs" } else { "" };
         let written = open.file.write("bytes edited by hand")?;
         open.fields = named_places(&open.file);
-        return Ok(Some(written));
+        return Ok(Some(format!("written{checksum}; the file from before is {}", written.backup)));
     }
 
     /// Keep the changes in the active profile of the game. The file goes back to what is on the disk.
@@ -428,6 +447,9 @@ impl BytesPanelState
                     "compared" => BytesSide::Compared,
                     "checksums" => BytesSide::Checksums,
                     "template" => BytesSide::Template,
+                    "notes" => BytesSide::Notes,
+                    "texts" => BytesSide::Texts,
+                    "overview" => BytesSide::Overview,
                     _ => BytesSide::Values,
                 };
             }
