@@ -6064,3 +6064,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   stood four metres above the street.
 - A place that is visited is looked at from a side where no house stands before it, and the round turns back at one. In
   a yard with walls all around the look is from above.
+
+### 2026-12-29 — the map of Saints Row 2 has Forgive and Forget, the casino and the ways underground
+
+- Five drive-thru confessionals, which take all notoriety away, the casino at the boardwalk, seven audio kiosks, the ways
+  into the Ultor Depot mall and the Pyramid, six elevators, and the hospitals and police stations where the game goes on.
+- They are told by what their triggers do (`docs/formats/saints-row-2-packfiles.md`, "Places in the city"), in the files of
+  the game with its mods. The seven train stations are there without Gentlemen of the Row alone, which takes them out.

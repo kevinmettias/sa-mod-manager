@@ -435,6 +435,54 @@ symbol = "🔫"
 position = { codec = "saints-row-2.pickup-positions" }
 note = "They lie in the Pyramid, the base of Ultor under the city, and are back about four minutes after you took them."
 
+# What no checklist has, by what the triggers of the city do.
+[[places]]
+name = "Casino"
+listed_under = "Things to do"
+symbol = "🎲"
+position = { codec = "saints-row-2.city-place-positions", named = ["casino"] }
+note = "Blackjack and poker."
+
+[[places]]
+name = "Audio kiosks"
+listed_under = "Things to do"
+symbol = "🎧"
+position = { codec = "saints-row-2.city-place-positions", named = ["audio-kiosk"] }
+
+[[places]]
+name = "Forgive and Forget"
+listed_under = "Services"
+symbol = "✝"
+position = { codec = "saints-row-2.city-place-positions", named = ["forgive-and-forget"] }
+note = "A drive-thru confessional: for a small price it takes the notoriety with every gang and the police away."
+
+[[places]]
+name = "Train stations"
+listed_under = "Services"
+symbol = "🚉"
+position = { codec = "saints-row-2.city-place-positions", named = ["train-station"] }
+note = "The train can be ridden from here."
+
+[[places]]
+name = "Hospitals"
+listed_under = "Services"
+symbol = "✚"
+position = { codec = "saints-row-2.city-place-positions", named = ["hospital"] }
+note = "The game goes on here after you lost all your health."
+
+[[places]]
+name = "Police stations"
+listed_under = "Services"
+symbol = "👮"
+position = { codec = "saints-row-2.city-place-positions", named = ["police-station"] }
+note = "The game goes on here after an arrest."
+
+[[places]]
+name = "Elevators and ways in"
+listed_under = "Doors"
+symbol = "⬆"
+position = { codec = "saints-row-2.city-place-positions", named = ["way-in"] }
+
 [symbols]
 cds = "💿"
 stunt_jumps = "🚗"

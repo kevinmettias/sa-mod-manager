@@ -333,6 +333,23 @@ is `AP_liq_own`.
 A stunt jump has no landing in the files: its trigger is a box around the ramp, and
 `stunt_jumping_diversion.xtbl` holds only what distance, height and turns pay.
 
+**Places in the city** (`saints-row-2.city-place-positions`) are what no checklist has. A `$Trigger` says with
+`$Trigger action` what it does and with `$Start nav` where. *Observed in all 69 files that `sr2_city.cts` includes:*
+
+| Kind | How it is told | File | Stock |
+|---|---|---|---|
+| `forgive-and-forget` | action `forgive and forget` | `apartments`, `docks`, `museum`, `saintsrow`, `suburbs` | 5 |
+| `train-station` | action `train station` | `train_stations` | 7, none with GOTR |
+| `audio-kiosk` | action `audio kiosk` | `julius_kiosk` | 7 |
+| `way-in` | action `warp` with a `+UseMessage` that ends with `_ENTER`; the other end has `_EXIT` | `airport`, `highend`, `hotels`, `redlight`, `saintsrow`, `university` | 8 |
+| `hospital`, `police-station` | a `$Respawn` with `+Death` or `+Busted`; the one at the nuclear plant is no hospital | `player_respawns` | 3, 3 |
+| `casino` | the sound of its lobby, `amb_hotels_casino_lobby_muzak` | `amb_hotels` | 1 |
+
+The names and what they are for are those of the game's texts: `USE_TRIGGER_UGMALL_ENTER` is "enter the Ultor Depot shopping
+mall", `USE_TRIGGER_ULTORBASE_ENTER` "enter The Pyramid", `USE_TRIGGER_HE_CRIB_ENTER` "take the elevator up". The points
+`sr2_city_blackjack`, `_roulette_01`, `_slots_01` and `_video_poker_01` in Encanto and `diversion_start_sr2_city_blackjack_02`
+belong to no trigger, and GOTR leaves the last one out while it changes the bets of blackjack; they are not used.
+
 **Diversions** (`saints-row-2.diversion-positions`) can be begun anywhere, so they are
 marked where the game itself puts what they need. An id comes once for each place, the
 best first.

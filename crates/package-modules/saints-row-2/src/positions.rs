@@ -7,8 +7,8 @@
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::volition::read_effective_file;
 use sa_mod_manager_volition_codecs::saints_row_2::{
-    CITY_FILE, DIVERSION_CODEC, DIVERSION_FILES, HOOD_TABLE, Navpoint, PICKUPS, PLACEMENT_FILES, PlacementFile, START_PLACES,
-    StartPlaces, TERRITORY_CODEC, diversion_places, territory_places,
+    CITY_FILE, CITY_PLACE_CODEC, CITY_PLACE_FILES, DIVERSION_CODEC, DIVERSION_FILES, HOOD_TABLE, Navpoint, PICKUPS, PLACEMENT_FILES, PlacementFile, START_PLACES,
+    StartPlaces, TERRITORY_CODEC, city_places, diversion_places, territory_places,
 };
 use serde_json::{Value, json};
 
@@ -55,7 +55,7 @@ impl Places
             .iter()
             .map(|source| return source.codec_id)
             .chain(START_PLACES.iter().map(|source| return source.codec_id))
-            .chain([TERRITORY_CODEC, DIVERSION_CODEC, PICKUPS.codec_id])
+            .chain([TERRITORY_CODEC, DIVERSION_CODEC, PICKUPS.codec_id, CITY_PLACE_CODEC])
             .collect();
         refuse(format!("codec `{codec_id}` knows no places; the known ones are {}", known.join(", ")));
     }
@@ -98,7 +98,8 @@ impl Places
 pub(crate) fn source_identity(codec_id: &str) -> Value
 {
     let mut bytes = Vec::new();
-    for file in Places::of(codec_id).files()
+    let files = if codec_id == CITY_PLACE_CODEC { CITY_PLACE_FILES.to_vec() } else { Places::of(codec_id).files() };
+    for file in files
     {
         bytes.extend(read_effective_file(file));
     }
@@ -110,6 +111,10 @@ pub(crate) fn source_identity(codec_id: &str) -> Value
 /// again has further places for the same item, the best first.
 pub(crate) fn marker_positions(codec_id: &str) -> Value
 {
+    if codec_id == CITY_PLACE_CODEC
+    {
+        return places_of_the_city();
+    }
     let source = Places::of(codec_id);
     let places = source.read();
     if places.is_empty()
@@ -128,4 +133,19 @@ pub(crate) fn marker_positions(codec_id: &str) -> Value
     };
     let heights: Vec<Option<f64>> = places.iter().map(|place| return has_heights.then_some(place.height)).collect();
     return json!({ "positions": positions, "ids": ids, "heights": heights });
+}
+
+/// What no checklist has, each with its kind for an id and with the name of the place.
+fn places_of_the_city() -> Value
+{
+    let places = city_places(read_effective_file);
+    if places.is_empty()
+    {
+        refuse(format!("codec `{CITY_PLACE_CODEC}` found no place in `{}`", CITY_PLACE_FILES.join("` and `")));
+    }
+    return json!({
+        "positions": places.iter().map(|place| return place.position).collect::<Vec<_>>(),
+        "ids": places.iter().map(|place| return place.kind).collect::<Vec<_>>(),
+        "names": places.iter().map(|place| return place.name).collect::<Vec<_>>(),
+    });
 }
