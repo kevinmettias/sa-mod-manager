@@ -5608,3 +5608,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - "Miscellaneous" and "Friend activities" add 1.25% for each entry, and most were only a name. Each says now how it is
   done, and that 25 stunt jumps, 25 flights under bridges and 8 knife flights are enough.
+
+### 2026-12-28 — the card of a mission names nothing twice
+
+- "Also opens" leaves out what the card says already: the mission itself on another list (its medal, its aims, playing
+  it together), the missions under "Leads to", and what the reward names. "Caida Libre" had eight entries and has two.
