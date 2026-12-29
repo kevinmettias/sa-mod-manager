@@ -13,6 +13,7 @@ use sa_mod_manager_live_memory::speed;
 use sa_mod_manager_live_memory::system::{Access, RunningProgram};
 use sa_mod_manager_live_memory::table::{Entry, Table};
 
+pub mod changed_code;
 pub mod kept;
 mod permission;
 #[cfg(test)]

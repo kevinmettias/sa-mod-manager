@@ -75,6 +75,23 @@ fn a_64_bit_program_has_its_own_forms()
 }
 
 #[test]
+fn a_leap_that_is_too_far_has_its_whole_address_behind_it()
+{
+    let naming = Naming { place_of: &|name| return (name == "hook.asi").then_some(0x7FFB_0000_0000), numbers: PlainNumbers::Hex };
+    let far = |text: &str, width: Width| return far_leap_bytes(text, width, &naming);
+    assert!(instruction_bytes("jmp hook.asi+10", AT, Width::Bits64, &naming).is_err());
+    let address = 0x7FFB_0000_0010_u64.to_le_bytes();
+    let jump = far("jmp hook.asi+10", Width::Bits64).expect("a jump");
+    assert_eq!((jump.len(), &jump[..6], &jump[6..]), (14, &[0xFF, 0x25, 0, 0, 0, 0][..], &address[..]));
+    let call = far("call hook.asi+10", Width::Bits64).expect("a call");
+    assert_eq!((call.len(), &call[8..]), (16, &address[..]));
+    for (other, width) in [("jmp rax", Width::Bits64), ("jmp [hook.asi]", Width::Bits64), ("je hook.asi", Width::Bits64), ("jmp none.asi", Width::Bits64), ("jmp hook.asi", Width::Bits32)]
+    {
+        assert_eq!(far(other, width), None, "{other}");
+    }
+}
+
+#[test]
 fn what_is_no_instruction_is_refused_in_words()
 {
     for (text, why) in [

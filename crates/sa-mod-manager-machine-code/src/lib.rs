@@ -15,6 +15,13 @@ pub enum Width
 
 impl Width
 {
+    /// The width whose addresses are `bytes` long.
+    #[must_use]
+    pub fn of_pointer(bytes: usize) -> Option<Self>
+    {
+        return [Self::Bits32, Self::Bits64].into_iter().find(|width| return width.pointer_bytes() == bytes);
+    }
+
     #[must_use]
     pub fn bits(self) -> u32
     {

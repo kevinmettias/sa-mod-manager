@@ -3,11 +3,18 @@
 
 use crate::Width;
 
+mod loading;
+
+pub use self::loading::{ImportSlot, Moved};
+
 const HEADER_POINTER: usize = 0x3C;
 const SIGNATURE: &[u8] = b"PE\0\0";
 const FILE_HEADER_BYTES: usize = 20;
 const SECTION_BYTES: usize = 40;
 const HOLDS_CODE: u32 = 0x2000_0020;
+const CAN_BE_WRITTEN: u32 = 0x8000_0000;
+/// No program has more tables than this.
+const MOST_TABLES: usize = 16;
 
 /// A part of a program with a name of its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,6 +28,8 @@ pub struct Section
     pub place: u64,
     pub held: u64,
     pub is_code: bool,
+    /// The program itself changes what stands there.
+    pub is_writable: bool,
 }
 
 /// How a Windows program is laid out.
@@ -33,6 +42,8 @@ pub struct Image
     /// Where it begins to run.
     pub entry: u64,
     pub sections: Vec<Section>,
+    /// Where its tables are, counted from its beginning, and how long each is.
+    tables: Vec<(u32, u32)>,
 }
 
 fn u16_at(bytes: &[u8], at: usize) -> Option<u16>
@@ -66,16 +77,17 @@ impl Image
         let count = usize::from(u16_at(header, 2)?);
         let optional_bytes = usize::from(u16_at(header, 16)?);
         let optional = header.get(FILE_HEADER_BYTES..)?;
-        let (width, base) = match u16_at(optional, 0)?
+        let (width, base, tables_at) = match u16_at(optional, 0)?
         {
-            0x10B => (Width::Bits32, u64::from(u32_at(optional, 28)?)),
-            0x20B => (Width::Bits64, u64_at(optional, 24)?),
+            0x10B => (Width::Bits32, u64::from(u32_at(optional, 28)?), 92),
+            0x20B => (Width::Bits64, u64_at(optional, 24)?, 108),
             _ => return None,
         };
         let entry = base.checked_add(u64::from(u32_at(optional, 16)?))?;
         let rows = optional.get(optional_bytes..)?.chunks_exact(SECTION_BYTES).take(count);
         let sections: Vec<Section> = rows.filter_map(|row| return section(row, base)).collect();
-        return (sections.len() == count).then_some(Self { width, base, entry, sections });
+        let tables = tables(optional.get(..optional_bytes).unwrap_or(optional), tables_at);
+        return (sections.len() == count).then_some(Self { width, base, entry, sections, tables });
     }
 
     /// The address at which the byte at `place` of the file stands in the running program.
@@ -107,8 +119,18 @@ impl Image
     }
 }
 
+/// The list of tables, which begins with how many there are.
+fn tables(optional: &[u8], at: usize) -> Vec<(u32, u32)>
+{
+    let rest = optional.get(at..).unwrap_or_default();
+    let count = u32_at(rest, 0).and_then(|count| return usize::try_from(count).ok()).unwrap_or(0).min(MOST_TABLES);
+    let rows = rest.get(4..).unwrap_or_default().chunks_exact(8).take(count);
+    return rows.filter_map(|row| return Some((u32_at(row, 0)?, u32_at(row, 4)?))).collect();
+}
+
 fn section(row: &[u8], base: u64) -> Option<Section>
 {
+    let marks = u32_at(row, 36)?;
     let name = row.get(..8)?.split(|byte| return *byte == 0).next()?;
     let held = u64::from(u32_at(row, 16)?);
     let size = u64::from(u32_at(row, 8)?);
@@ -119,7 +141,8 @@ fn section(row: &[u8], base: u64) -> Option<Section>
         size: if size == 0 { held } else { size },
         place: u64::from(u32_at(row, 20)?),
         held,
-        is_code: u32_at(row, 36)? & HOLDS_CODE != 0,
+        is_code: marks & HOLDS_CODE != 0,
+        is_writable: marks & CAN_BE_WRITTEN != 0,
     });
 }
 
@@ -131,7 +154,7 @@ mod tests
 
     /// A program of 32 bits at 0x400000: code from 0x401000, 0x400 on in the file, and data of which the
     /// file has only the first part.
-    fn program() -> Vec<u8>
+    pub(super) fn program() -> Vec<u8>
     {
         let mut file = vec![0; 0x800];
         file[..2].copy_from_slice(b"MZ");
@@ -143,6 +166,7 @@ mod tests
         put(0x98, &0x10Bu16.to_le_bytes());
         put(0x98 + 16, &0x1010u32.to_le_bytes());
         put(0x98 + 28, &0x40_0000u32.to_le_bytes());
+        put(0x98 + 92, &16u32.to_le_bytes());
         let table = 0x98 + 0xE0;
         for (index, (name, numbers)) in [
             (b".text\0\0\0", [0x180u32, 0x1000, 0x200, 0x400, 0, 0, 0, 0x6000_0020]),

@@ -144,6 +144,34 @@ pub fn instructions(bytes: &[u8], at: u64, width: Width, most: usize) -> Vec<Ins
     return found;
 }
 
+/// A jump or a call that says itself where it goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Leap
+{
+    pub at: u64,
+    pub length: usize,
+    pub leads_to: u64,
+}
+
+/// The jumps and calls in `bytes`, which stand at `at`, that go to a place `is_wanted` says yes to. This
+/// writes no text, so it is fast enough for the whole code of a game.
+#[must_use]
+pub fn leaps(bytes: &[u8], at: u64, width: Width, is_wanted: &dyn Fn(u64) -> bool) -> Vec<Leap>
+{
+    let mut decoder = Decoder::with_ip(width.bits(), bytes, at, DecoderOptions::NONE);
+    let mut instruction = iced_x86::Instruction::default();
+    let mut found = Vec::new();
+    while decoder.can_decode()
+    {
+        decoder.decode_out(&mut instruction);
+        if let Some(leads_to) = target_of(&instruction).filter(|leads_to| return is_wanted(*leads_to))
+        {
+            found.push(Leap { at: instruction.ip(), length: instruction.len(), leads_to });
+        }
+    }
+    return found;
+}
+
 /// Where the `count` instructions before the end of `before` begin. The length of an
 /// instruction can only be read forwards, so this takes the row of instructions that most
 /// beginnings lead to and that ends just there.

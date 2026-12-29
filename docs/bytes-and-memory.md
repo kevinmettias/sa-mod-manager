@@ -91,6 +91,7 @@ the table stands for its place too.
 | Read a structure with a template | `memory template <place> --with player.hexpat`; with `--absolute` the template sees addresses and can follow them |
 | Make a file of a part of the memory | `memory copy <place> --length 4096 --out part.bin`, for the Bytes page or another editor |
 | See which instruction changes a value | `memory watch <place> --for 10`; `--reads` for every use, `--runs` when the place is code |
+| See which mods changed the program | `memory changes`, and `memory changes --by <mod or file>` for the places of one |
 | Make the game slower or faster | `memory speed 0.5`, `memory speed 2`, `memory speed 1` |
 | Switch an entry while playing | `memory key money Num1`, `memory key money none` |
 | Switch a script on and off | `memory add --script <file> --name "No reload"`, `memory on no-reload`, `memory off no-reload` |
@@ -98,6 +99,13 @@ the table stands for its place too.
 Scripts are in the language of Cheat Engine's auto assembler: `[ENABLE]`, `[DISABLE]`, `aobscan`, `alloc`,
 `label`, `registersymbol`, `assert`, `db` and x86 instructions of 32 and 64 bits. Lua, `createthread` and
 `loadlibrary` are refused with their name.
+
+**Which mods changed the program.** A mod that comes as a library (`.asi`, `.dll`) changes the code of the game while
+it runs. `memory changes` compares the running program with its file, follows every jump that is new to the file it
+ends in, and says how many places each mod changed. Where two of them changed code right beside each other it names
+both, as that is where they may be in each other's way. A changed number, or code that was only taken out, leads
+nowhere, so nothing tells who did it. When the code is packed in the file, as in some games from Steam, only the
+jumps into other files are found. `--in <file>` looks at another file that the game loaded.
 
 The speed is changed at the clocks that the files of the game ask for the time. A game that finds its clocks in
 another way says so and stays as it is, and one that counts pictures and not time does not change.
@@ -128,7 +136,7 @@ you open the file, and **Write out** turns the notes into a template or into fie
 Nothing is written before **Write**; **Keep in the profile** keeps the changes for a profile instead.
 
 **Memory** (`Ctrl+E`) follows the running game: its table, with each value to be typed over or held and each script to be
-switched, how fast the game goes, a search that is narrowed down step by step, and what is known about one place. What is held stays held
+switched, how fast the game goes, a search that is narrowed down step by step, what is known about one place, and what mods changed in its code. What is held stays held
 while another page is open, until the window is closed.
 
 ## Other editors and memory tools

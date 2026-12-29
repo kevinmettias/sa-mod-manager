@@ -49,6 +49,8 @@ fn a_target_typed_from_the_game_folder_is_explained()
         assert_eq!(explanation.matches.len(), 1, "{query} names the deployed file");
         assert_eq!(explanation.matches.first().fixture("one match").winner, "m", "{query}");
     }
+    let mods = mods_of_files(&root, "default").fixture("the files of the profile");
+    assert_eq!(mods.get("shared.asi").map(String::as_str), Some("m"), "{mods:?}");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

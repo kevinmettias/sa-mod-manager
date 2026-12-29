@@ -1,6 +1,6 @@
 //! A profile's enabled, deployable mods and the game files a run of them deploys.
 
-use super::{BTreeSet, is_runtime_layer_file, Path, AppError, state_directory, read_profile_json, read_mod_config_json, build_content_index, IndexedMod};
+use super::{BTreeMap, BTreeSet, is_runtime_layer_file, Path, AppError, state_directory, read_profile_json, read_mod_config_json, build_content_index, IndexedMod};
 
 /// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
 /// (replaces the player's launch flags), a replaced `GTAIV.exe` (version swap),
@@ -57,6 +57,16 @@ pub(crate) fn profile_run_targets(game_root: &Path, profile_name: &str) -> Resul
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(game_root, &mods);
     return Ok(index.entries.iter().map(|entry| entry.target.to_ascii_lowercase()).collect());
+}
+
+/// The mod that each file is from which a run of the profile deploys. The files are relative to the game
+/// and lowercased.
+pub(crate) fn mods_of_files(game_root: &Path, profile_name: &str) -> Result<BTreeMap<String, String>, AppError>
+{
+    let mods = indexed_mods(game_root, profile_name)?;
+    let index = build_content_index(game_root, &mods);
+    let owned = index.entries.iter().filter_map(|entry| return Some((entry.target.replace('\\', "/").to_lowercase(), entry.deployed_winner()?.to_string())));
+    return Ok(owned.collect());
 }
 
 /// The mods a run of the profile deploys, in deployment order.

@@ -15,6 +15,7 @@ use crate::live_memory::structure::{Likely, members};
 use crate::live_memory::system::watch::{Hit, Use, WatchOptions, watch};
 use crate::machine_code::reading::{LONGEST, instructions, starts_before};
 use crate::prelude::AppError;
+use crate::workspace::game_memory::changed_code::{Author, ChangedCode};
 use crate::workspace::game_memory::kept::{keep_ways, kept_ways, own_table};
 use crate::workspace::game_memory::{GameMemory, Purpose, Run};
 
@@ -98,6 +99,10 @@ pub(crate) struct MemoryPanelState
     pub(crate) place_side: PlaceSide,
     pub(crate) asking: Option<Job<PlaceAnswer>>,
     pub(crate) answer: Option<PlaceAnswer>,
+    /// What mods changed in the program of the game, and whose changes are listed.
+    pub(crate) comparing: Option<Job<ChangedCode>>,
+    pub(crate) changed_code: Option<ChangedCode>,
+    pub(crate) chosen_author: Option<Author>,
     /// The entry that is being added by hand.
     pub(crate) draft: Option<EntryDraft>,
     /// The game whose table was looked at for keys.
@@ -177,13 +182,22 @@ impl MemoryPanelState
                 Err(why) => problem = Some(why),
             }
         }
+        if let Some(done) = self.comparing.as_ref().and_then(Job::take)
+        {
+            self.comparing = None;
+            match done
+            {
+                Ok(code) => self.changed_code = Some(code),
+                Err(why) => problem = Some(why),
+            }
+        }
         return problem;
     }
 
     /// Whether it is not known yet how the game stands, or something is still looked for.
     pub(crate) fn is_loading(&self) -> bool
     {
-        return self.shown().connection == Connection::Unknown || self.searching.is_some() || self.asking.is_some();
+        return self.shown().connection == Connection::Unknown || self.searching.is_some() || self.asking.is_some() || self.comparing.is_some();
     }
 
     pub(crate) fn shown(&self) -> ShownMemory
@@ -222,6 +236,15 @@ impl MemoryPanelState
                 None => first_step(&memory, kind, &text, is_everywhere, progress),
             };
         }));
+    }
+
+    /// Compare the running program with its file.
+    pub(crate) fn compare(&mut self, context: &egui::Context)
+    {
+        let root = self.game_root();
+        self.changed_code = None;
+        self.chosen_author = None;
+        self.comparing = Some(Job::begin(context, move |_| return GameMemory::open(&root, None, Purpose::Look)?.changed_code(None)));
     }
 
     /// Find out what is asked about the place.

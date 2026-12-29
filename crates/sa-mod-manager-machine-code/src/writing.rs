@@ -91,6 +91,26 @@ fn usual_word(word: &str) -> String
     return word.to_string();
 }
 
+/// A jump or a call in a 64-bit program to a place that the usual form does not reach, which is 2 GB away.
+/// The whole address stands behind it, so it takes 14 or 16 bytes. Nothing for any other instruction.
+#[must_use]
+pub fn far_leap_bytes(text: &str, width: Width, naming: &Naming) -> Option<Vec<u8>>
+{
+    /// `jmp [next]`
+    const JUMP: &[u8] = &[0xFF, 0x25, 0, 0, 0, 0];
+    /// `call [behind the jump]`, and a jump over the address
+    const CALL: &[u8] = &[0xFF, 0x15, 2, 0, 0, 0, 0xEB, 8];
+    let (word, goal) = text.trim().split_once(char::is_whitespace)?;
+    let start = [("jmp", JUMP), ("call", CALL)].into_iter().find(|(name, _)| return word.eq_ignore_ascii_case(name))?.1;
+    let goal = operands::parse(goal.trim(), width, naming).ok()?;
+    let [Operand::Number(place)] = goal[..] else
+    {
+        return None;
+    };
+    let place = u64::try_from(place).ok().filter(|_| return width == Width::Bits64)?;
+    return Some([start, &place.to_le_bytes()].concat());
+}
+
 /// The bytes of one instruction that will stand at `at`.
 ///
 /// # Errors

@@ -111,6 +111,31 @@ hints! {
         why: "It leads from a number to the part of the game that decides about it.",
         when: "When you found a value and want more than to change it once.",
     }
+    CHANGED_CODE = "What mods changed" {
+        what: "Compares the program of the running game with its file, and follows every jump that is new to the mod it leads to.",
+        why: "It tells which mod really works in the game, and where two of them are in each other's way.",
+        when: "When the game crashes or does something odd and you do not know which mod it is.",
+    }
+    COMPARE = "Compare" {
+        what: "Reads the code of the running game and of its file. It takes a few seconds, and nothing in the game is changed.",
+        why: "Mods change the code when the game starts, so only the running game can tell.",
+        when: "After the game has loaded and you are in it, as some mods wait until then.",
+    }
+    AN_AUTHOR = "Who changed it" {
+        what: "A file that the new jumps lead to, with its mod when it is from one, and how many places it changed. Click it to list the places.",
+        why: "A mod that is missing here did not load, or changes no code.",
+        when: "When a mod seems to do nothing, or you want to know how deep it goes.",
+    }
+    A_CHANGE = "A changed place" {
+        what: "Where the code was changed and what stands there now. Click it to see the code around it.",
+        why: "The place tells people who know the game what the mod changes.",
+        when: "When you report a problem to the author of a mod.",
+    }
+    SIDE_BY_SIDE = "Two at one place" {
+        what: "Two files changed code right beside each other. Click it to see the code there.",
+        why: "Most likely both change the same thing, and one of them may not work.",
+        when: "Switch one of the two mods off when the game misbehaves, and see whether that helps.",
+    }
     PLACE = "The place" {
         what: "An address in hex, a place counted from the start of the program, or the name of an entry of the table.",
         why: "You can paste what a guide or another tool says.",

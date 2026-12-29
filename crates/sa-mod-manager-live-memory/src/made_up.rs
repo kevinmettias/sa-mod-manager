@@ -10,6 +10,8 @@ pub struct MadeUp
     width: Width,
     modules: Vec<Module>,
     stretches: Mutex<Vec<(u64, Vec<u8>)>>,
+    /// Where code was loaded to, besides everything before the heap.
+    code: Vec<u64>,
 }
 
 /// Where memory is given out from.
@@ -22,7 +24,29 @@ impl MadeUp
     {
         let module = Module { name: "game.exe".to_string(), path: "C:/game/game.exe".to_string(), base: 0x40_0000, size: 0x1000 };
         let stretches = vec![(0x40_0000, vec![0; 0x1000]), (0x100_0000, vec![0; 0x4000])];
-        return Self { width, modules: vec![module], stretches: Mutex::new(stretches) };
+        return Self { width, modules: vec![module], stretches: Mutex::new(stretches), code: Vec::new() };
+    }
+
+    /// Memory with a file in it, in place of what was there. Without a name it belongs to no file.
+    pub fn load(&mut self, name: &str, base: u64, size: u64, is_code: bool)
+    {
+        if !name.is_empty()
+        {
+            self.modules.retain(|module| return module.name != name);
+            let module = Module { name: name.to_string(), path: format!("C:/game/{name}"), base, size };
+            // The program itself comes first.
+            let place = if name == "game.exe" { 0 } else { self.modules.len() };
+            self.modules.insert(place, module);
+        }
+        if is_code
+        {
+            self.code.push(base);
+        }
+        let bytes = vec![0; usize::try_from(size).expect("small")];
+        let mut stretches = self.stretches.lock().expect("not poisoned");
+        stretches.retain(|(at, _)| return *at != base);
+        stretches.push((base, bytes));
+        stretches.sort_by_key(|(at, _)| return *at);
     }
 
     pub fn put(&self, at: u64, bytes: &[u8])
@@ -67,7 +91,7 @@ impl Space for MadeUp
         let stretches = self.stretches.lock().expect("not poisoned");
         let region = |(at, bytes): &(u64, Vec<u8>)| {
             let size = u64::try_from(bytes.len()).expect("small");
-            return Region { at: *at, size, is_writable: true, is_executable: *at < 0x100_0000, is_mapped: false };
+            return Region { at: *at, size, is_writable: true, is_executable: *at < 0x100_0000 || self.code.contains(at), is_mapped: false };
         };
         return stretches.iter().map(region).collect();
     }

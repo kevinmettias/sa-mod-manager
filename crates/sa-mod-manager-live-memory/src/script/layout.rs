@@ -7,7 +7,7 @@ use super::reading::{Command, Datum, Line};
 use crate::place::Names;
 use crate::space::Space;
 use sa_mod_manager_machine_code::Width;
-use sa_mod_manager_machine_code::writing::{Naming, PlainNumbers, instruction_bytes};
+use sa_mod_manager_machine_code::writing::{Naming, PlainNumbers, far_leap_bytes, instruction_bytes};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MOST_ROUNDS: usize = 32;
@@ -120,7 +120,8 @@ fn written(text: &str, at: u64, width: Width, naming: &Naming) -> Result<Vec<u8>
     let is_jump = words.next().is_some_and(|word| return word.to_ascii_lowercase().starts_with('j'));
     let length = words.next().filter(|word| return is_jump && ["far", "short", "long", "near"].iter().any(|length| return word.eq_ignore_ascii_case(length)));
     let text = length.map_or_else(|| return text.to_string(), |length| return text.replacen(length, "", 1));
-    return instruction_bytes(&text, at, width, naming);
+    let usual = instruction_bytes(&text, at, width, naming);
+    return usual.or_else(|why| return far_leap_bytes(&text, width, naming).ok_or(why));
 }
 
 fn datum_bytes(datum: &Datum, naming: &Naming) -> Result<Vec<u8>, String>

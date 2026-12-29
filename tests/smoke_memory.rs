@@ -62,7 +62,11 @@ impl Game
 {
     fn begin(name: &str) -> Self
     {
-        let root = temp_root(name);
+        return Self::begin_in(temp_root(name));
+    }
+
+    fn begin_in(root: PathBuf) -> Self
+    {
         let program = root.join("gta_sa.exe");
         fs::copy(std::env::current_exe().expect("this program"), &program).expect("the game");
         let mut child = Command::new(&program)
@@ -203,6 +207,45 @@ fn a_script_is_switched_on_by_one_command_and_off_by_another()
     game.out(&["memory", "off", "much-gold"]);
     assert_eq!(game.tell(""), 1111);
     assert!(refusal(&game.root, &["memory", "off", "much-gold"]).contains("is not on"));
+}
+
+/// Where the program in this file begins, counted from its first byte in memory. It never comes there again.
+fn beginning_of(program: &Path) -> u32
+{
+    let file = fs::read(program).expect("the game");
+    let number = |at: usize| return u32::from_le_bytes(file[at..at + 4].try_into().expect("four bytes"));
+    let header = usize::try_from(number(0x3C)).expect("a small number");
+    return number(header + 0x28);
+}
+
+#[test]
+fn a_mod_that_changed_the_running_program_is_named()
+{
+    let root = temp_root("memory-changes");
+    // The game asks for this file of the system, and takes the one in its own folder: that one plays the mod.
+    let system = std::env::var_os("SystemRoot").map(PathBuf::from).expect("Windows");
+    fs::copy(system.join("System32").join("userenv.dll"), root.join("USERENV.dll")).expect("the mod");
+    let game = Game::begin_in(root);
+    let before = game.json(&["memory", "changes"]);
+    let code = |report: &serde_json::Value| return report["places"].as_array().expect("places").iter().filter(|place| return place["is_code"] == true).count();
+    assert_eq!(code(&before), 0, "{before}");
+
+    let script = game.root.join("hook.txt");
+    let begins = beginning_of(&game.root.join("gta_sa.exe"));
+    fs::write(&script, format!("[ENABLE]\nmain+{begins:X}:\njmp USERENV.dll+1000\n[DISABLE]\nmain+{begins:X}:\ndb 90 90 90 90 90\n")).expect("the script");
+    game.out(&["memory", "add", "--script", script.to_str().expect("a plain path"), "--name", "Hook"]);
+    game.out(&["memory", "on", "hook"]);
+    let after = game.json(&["memory", "changes"]);
+    assert_eq!(code(&after), 1, "{after}");
+    let hook = after["places"].as_array().expect("places").iter().find(|place| return place["is_code"] == true).expect("the hook");
+    assert_eq!((&hook["author"]["kind"], &hook["author"]["file"]), (&"game".into(), &"USERENV.dll".into()), "{hook}");
+    assert_eq!(hook["text_now"], "jmp USERENV.dll+0x1000", "{hook}");
+
+    let told = game.out(&["memory", "changes"]);
+    assert!(told.contains("USERENV.dll") && told.contains("was changed at"), "{told}");
+    let of_one = game.out(&["memory", "changes", "--by", "userenv"]);
+    assert!(of_one.contains("jmp USERENV.dll+0x1000") && of_one.contains("1 places"), "{of_one}");
+    assert!(refusal(&game.root, &["memory", "changes", "--in", "none.dll"]).contains("loaded no `none.dll`"));
 }
 
 #[test]

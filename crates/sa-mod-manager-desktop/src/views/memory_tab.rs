@@ -15,6 +15,7 @@ use crate::workspace::byte_tools::{ToolRequest, found_tools, open_in_tool};
 use crate::workspace::game_memory::kept::{keep_own_table, own_table};
 use crate::workspace::game_memory::program_name;
 
+mod changed_code;
 mod known;
 mod one_place;
 mod searching;
@@ -97,6 +98,9 @@ impl ManagerWindow
             PageColumn::new(1.0, |window, ui| {
                 self::searching::card(ui, &mut window.memory, &shown, is_open);
                 self::one_place::card(ui, &mut window.memory, is_open, can_change);
+                let mut memory = std::mem::take(&mut window.memory);
+                self::changed_code::card(ui, &mut memory, is_open, &|id| return window.title_of_mod(id));
+                window.memory = memory;
             }),
         ]);
     }

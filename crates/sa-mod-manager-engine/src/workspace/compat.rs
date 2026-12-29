@@ -37,7 +37,7 @@ pub use self::manual_steps::{
 pub(crate) use self::content_hazards::collect_spec_warnings;
 pub use self::explain::{DifferenceDetail, explain_target_with_diff};
 pub(crate) use self::explain::Explanation;
-pub(crate) use self::profile_content::{is_deployed_by_run, profile_run_targets};
+pub(crate) use self::profile_content::{is_deployed_by_run, mods_of_files, profile_run_targets};
 use self::profile_content::{profile_ids, indexed_mods};
 use self::folder_loader_ignore_files::{has_profile_file_ignore, profile_ignore_entries};
 pub use self::mod_folder_conflicts::collect_profile_folder_loader_conflicts;

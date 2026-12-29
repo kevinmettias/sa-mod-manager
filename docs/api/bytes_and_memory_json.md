@@ -31,6 +31,7 @@ fraction arrives as it is. What is not there or not known is `null`.
 | `memory structure` | `at`, `members` with `offset`, `length`, `type`, `value` |
 | `memory template` | as `hex template` |
 | `memory watch` | a list of `at`, `place`, `text`, `count`, `registers` |
+| `memory changes` | `program`; `count` and `places` with `at`, `place`, `is_code`, `before`, `now`, `text_before`, `text_now`, `leads_to`, `author`; `authors` with `author`, `count`; `side_by_side` with `place`, `first`, `second`; `packed`. An author has `kind` (`game`, `outside`, `memory`, `unknown`), `file`, `mod` |
 | `memory speed` | `speed`, where 1 is as usual |
 
 A template that stops half way still gives the fields it found, and `fault` says why it stopped.
