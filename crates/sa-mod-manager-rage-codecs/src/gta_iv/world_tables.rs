@@ -29,6 +29,8 @@ pub(super) enum MapIcon
     Bowling,
     CageFight,
     Club,
+    /// The club of the one whom the player works for in The Ballad of Gay Tony.
+    ClubOfTheStory,
     Darts,
     AirHockey,
     ArmWrestling,
@@ -81,6 +83,7 @@ impl MapIcon
             Self::ArmWrestling => 110,
             Self::AirHockey => 113,
             Self::CageFight => 120,
+            Self::ClubOfTheStory => 121,
         };
     }
 }

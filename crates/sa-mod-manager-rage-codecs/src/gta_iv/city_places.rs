@@ -11,7 +11,7 @@ use super::scripts::Scripts;
 use super::world_tables::{MapIcon, WorldTables};
 
 /// Each icon with the id of its kind and what one such place is called.
-const KINDS: [(MapIcon, &str, &str); 21] = [
+const KINDS: [(MapIcon, &str, &str); 22] = [
     (MapIcon::Bowling, "bowling", "Bowling alley"),
     (MapIcon::Pool, "pool", "Pool"),
     (MapIcon::Darts, "darts", "Darts"),
@@ -21,6 +21,7 @@ const KINDS: [(MapIcon, &str, &str); 21] = [
     (MapIcon::CageFight, "cage-fight", "Cage fights"),
     (MapIcon::Bar, "bar", "Bar"),
     (MapIcon::Club, "club", "Club"),
+    (MapIcon::ClubOfTheStory, "club", "Maisonette 9"),
     (MapIcon::StripClub, "strip-club", "Strip club"),
     (MapIcon::Comedy, "show", "Comedy club"),
     (MapIcon::Cabaret, "show", "Cabaret"),

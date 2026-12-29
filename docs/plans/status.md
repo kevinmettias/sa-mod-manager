@@ -6211,3 +6211,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - While the map counts along with the running game, a slim note says what was picked up last, "Tags: 40 of 50, 3 not saved
   yet", with a bar that grows, and which of its kind comes next: an arrow, its name and how far it is. The whole card of
   the changes would lie over the map after every single thing; one click on the note opens it.
+
+### 2026-12-29 — Maisonette 9
+
+- The map of The Ballad of Gay Tony has its main club, which the game marks with an icon of its own.

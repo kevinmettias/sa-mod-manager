@@ -80,7 +80,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("feats", 7, activities::gay_tony_feats),
             ("booty calls", 10, activities::booty_calls),
             ("pickups", 216, pickups::pickups),
-            ("city places", 67, city_places::city_places),
+            ("city places", 68, city_places::city_places),
         ],
     ),
 ];
