@@ -237,6 +237,9 @@ impl ManagerWindow
         let mut choice = None;
         let shown_place = self.save_source.picked().or(status.shown.map(|save| return &save.place));
         let offered = shown_place.and_then(|place| return self.offered(place));
+        // The save tells its name a moment later. The name of its file would stand there for
+        // the blink of an eye until then.
+        let is_name_awaited = offered.as_ref().is_some_and(|save| return self.save_titles.of(&save.place, save.unix).is_none());
         let offered = offered.map(|save| return self.titled(save));
         ui.horizontal(|ui| {
             let name = offered.as_ref().map_or_else(|| return picked_text(self.save_source.picked(), status.shown), |save| {
@@ -244,7 +247,7 @@ impl ManagerWindow
                 return name;
             });
             let room = (ui.available_width() * SHARE_OF_NAME).clamp(NAME_WIDTH, LONGEST_NAME_WIDTH);
-            let title = bar_title(ui, "Save", &name, room);
+            let title = bar_title(ui, "Save", if is_name_awaited { "\u{2026}" } else { &name }, room);
             let menu = ui.menu_button(title, |ui| choice = self.save_menu(ui));
             menu.response.explained(hints::saves::PICKER.now(name));
             if let Some(campaign) = offered.as_ref().and_then(|save| return save.campaign.as_ref())

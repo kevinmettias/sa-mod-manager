@@ -5987,3 +5987,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   the world of the game and around it once. What stands between it and the camera is cut open, and the mark stands on
   the street there, also below a bridge. Dragging ends it, turning and coming closer only stop the round. A game
   without a world to show does not offer it.
+
+### 2026-12-29 — a save has its name at once
+
+- The picker of the save shows "…" until the save has told its name. It had the name of the file for the blink of an eye.
