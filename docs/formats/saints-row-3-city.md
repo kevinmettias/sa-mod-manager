@@ -1,8 +1,8 @@
 # Saints Row: The Third: the city, for the map
 
 Where everything the save counts is in Steelport, and what the parts of the city are
-called. The codecs `saints-row-3-saves.city-places`, `.areas` and `.outlines` rely on
-these facts. **Observed** means measured read-only on the owner's Steam install of Saints
+called. The codecs `saints-row-3-saves.city-places`, `.phone-places`, `.areas` and
+`.outlines` rely on these facts. **Observed** means measured read-only on the owner's Steam install of Saints
 Row: The Third Remastered on 2026-12-28. Nothing from the game is committed: the places
 are read from the installed game, and tests build synthetic files in these layouts.
 
@@ -83,6 +83,22 @@ The codec gives a place by the low 32 bits of the handle, which is what the chec
 compares (`where` in `progress.toml`), and an activity by the hash of its name as well.
 `ids = "records"` in `world-map.toml` joins the two. Four pairs among the 24,701 objects
 share these 32 bits; none of them is something the save counts.
+
+## What the phone lists
+
+The tables of the wanted vehicles and the targets (`sr3_city_chop_shop.xtbl` and
+`sr3_city_hitman.xtbl`) do not go by handles but by names:
+
+| Named by the table | Found in the zones | Used for |
+|---|---|---|
+| a point (`Navpoint_Name`, `Location_Name`) | a `navpoint` with that `ctg_object_name` | 14 parked vehicles, 15 targets |
+| the room of a shop | the `shop_object` with that `shop_interior_zone` | Kirsten, Tony and Dr. Wang |
+| a hood | the `hood` with that `hood_display_tag` | 14 vehicles that drive around, 16 targets |
+
+*Observed*: each of the 29 points is there exactly once. What has a hood only is put in the
+middle of that hood. For Dr. Wang the table names Loren Square, which has one surgeon. Lt. Gorshin
+and Blaize come in a whole district, and the Lockdown and the N-Forcer wherever the player
+is hunted, so those four have no place.
 
 ## Blocks
 

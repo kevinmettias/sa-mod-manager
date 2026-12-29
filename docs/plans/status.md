@@ -5383,4 +5383,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   tables of the game, which its messages confirm.
 - In a new game it no longer says that survivals, targets, vehicles and challenges can be done now. The mission
   that opens each is named, and which set of targets is open is read from the save.
-- Jake is in Salander and not in Camano Place, and Randall's hood is called Port Pryor.
+- Jake is in Salander and not in Camano Place, Ulysses in Salander and not in Henry Steel Mills, as the phone of
+  the game says of both, and Randall's hood is called Port Pryor.
+- 28 of the vehicles and 34 of the targets are on the map: at the point where the game puts them, or in the
+  middle of the hood they drive around in or are drawn out in.
+- Every category of the checklist has a symbol of its own.

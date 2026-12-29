@@ -148,7 +148,10 @@ done is inferred from the names of the fields; nothing in the three saves speaks
 place in the list before is that of Officer Dealy, while his message goes on from Chandler's, so the
 package names neither.
 
-The message about Jake gives Camano Place as his place in the list. Its text and the table both say Salander.
+Two of the 36 have a wrong place in the list of the phone. For Jake it says Camano Place, while the text
+of his message and the table both say Salander. For Ulysses it says Henry Steel Mills, while the point that
+the table names for him is in Salander. All other points lie in the hood that the list gives. *Verified* with
+the outlines of the hoods ([saints-row-3-city.md](saints-row-3-city.md)).
 
 ## Statistics
 

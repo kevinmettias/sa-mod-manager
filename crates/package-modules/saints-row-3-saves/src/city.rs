@@ -14,12 +14,12 @@ pub(crate) const AREAS_CODEC: &str = "saints-row-3-saves.areas";
 /// The hoods and the blocks by the numbers of the save.
 pub(crate) const OUTLINES_CODEC: &str = "saints-row-3-saves.outlines";
 
-fn files() -> CityFiles
+pub(crate) fn files() -> CityFiles
 {
     return CityFiles::find(&GameFolder).unwrap_or_else(|reason| refuse(reason));
 }
 
-fn city(files: CityFiles) -> City
+pub(crate) fn city(files: CityFiles) -> City
 {
     return read_city(&GameFolder, files).unwrap_or_else(|reason| refuse(reason));
 }

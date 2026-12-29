@@ -14,6 +14,13 @@ module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "marker_positions"]
 
+# Where the wanted vehicles and the targets are that the phone lists, by the ids of the checklist.
+[[codec]]
+id = "saints-row-3-saves.phone-places"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "marker_positions"]
+
 # The hoods, by the names the game shows.
 [[codec]]
 id = "saints-row-3-saves.areas"

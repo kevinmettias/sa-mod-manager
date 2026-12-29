@@ -650,7 +650,7 @@ item = [
     { id = "6-danny", name = "Danny (Yearwood)", state = { field = "assassinations[5].targets_4", equals = 7 } },
     { id = "7-barry", name = "Barry (Loren Square)", state = { field = "assassinations[6].targets_1", equals = 7 } },
     { id = "7-sgt-steiner", name = "Sgt. Steiner (Abandoned Memorial)", state = { field = "assassinations[6].targets_2", equals = 7 } },
-    { id = "7-ulysses", name = "Ulysses (Henry Steel Mills)", state = { field = "assassinations[6].targets_3", equals = 7 } },
+    { id = "7-ulysses", name = "Ulysses (Salander)", state = { field = "assassinations[6].targets_3", equals = 7 } },
 ]
 
 [[category]]

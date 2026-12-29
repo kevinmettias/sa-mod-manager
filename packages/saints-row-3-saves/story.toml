@@ -979,7 +979,7 @@ note = "Call him from the contacts of the phone at the big statue."
 [[available]]
 items = ["assassinations/7-ulysses"]
 after = ["missions/m10"]
-note = "Fly around his building in Henry Steel Mills."
+note = "Fly around his building in Salander."
 
 # Where the vehicles are is told by the game's table of the chop shops.
 [[available]]

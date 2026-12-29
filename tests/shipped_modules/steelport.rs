@@ -98,7 +98,7 @@ fn city() -> Vec<u8>
     let nowhere = floats(&[0.0; 3]);
     return zone(&[
         Object { handle: 0x1_0000_0001, parent: 0, kind: "district", properties: vec![(PLACE, floats(&[1.0; 3])), ("district_display_tag", text("ONE"))] },
-        Object { handle: 0x1_0000_0002, parent: 0x1_0000_0001, kind: "hood", properties: vec![(PLACE, nowhere.clone()), ("hood_display_tag", text("TWO"))] },
+        Object { handle: 0x1_0000_0002, parent: 0x1_0000_0001, kind: "hood", properties: vec![(PLACE, nowhere.clone()), ("hood_display_tag", text("HOOD_DT_02"))] },
         Object {
             handle: 0x1_0000_0003,
             parent: 0x1_0000_0002,
@@ -107,6 +107,12 @@ fn city() -> Vec<u8>
         },
         Object { handle: 0x1_0000_0004, parent: 0, kind: "shop_object", properties: vec![(PLACE, floats(&[12.5, 3.0, 14.5]))] },
         Object { handle: 0x1_0000_0005, parent: 0, kind: "photo_op", properties: vec![(PLACE, floats(&[-7.0, 3.0, 8.0]))] },
+        Object {
+            handle: 0x1_0000_0006,
+            parent: 0,
+            kind: "navpoint",
+            properties: vec![(PLACE, floats(&[21.0, 3.0, 22.0])), ("ctg_object_name", text("chop01_target3_spawn"))],
+        },
     ]);
 }
 
@@ -115,7 +121,7 @@ fn install(name: &str, zone: &[u8]) -> Install
     let install = Install::new(name);
     let container = pack_archive(&[("streets.czn_pc", zone)], true);
     install.write("cache/sr3_city_0.vpp_pc", &pack_archive(&[("streets.str2_pc", &container)], false));
-    let hood_texts = texts(&[("ONE", "DOWNTOWN"), ("TWO", "SUNSET PARK")]);
+    let hood_texts = texts(&[("ONE", "DOWNTOWN"), ("HOOD_DT_02", "SUNSET PARK")]);
     install.write("cache/misc.vpp_pc", &pack_archive(&[("hud_us.le_strings", &hood_texts)], false));
     return install;
 }
@@ -127,6 +133,15 @@ fn the_places_of_the_city_go_by_the_numbers_of_the_save()
     let places = shipped_codec("saints-row-3-saves.city-places").of(&install).marker_positions().expect("the zones are read").expect("places");
     let places: Vec<(Option<&str>, [f64; 2])> = places.iter().map(|place| return (place.id.as_deref(), place.world)).collect();
     assert_eq!(places, [(Some("2"), [30.0, 25.0]), (Some("3"), [12.5, 14.5]), (Some("5"), [-7.0, 8.0])], "a hood, a block at its store, a find");
+}
+
+#[test]
+fn what_the_phone_lists_is_at_its_point_or_in_the_middle_of_its_hood()
+{
+    let install = install("steelport-phone", &city());
+    let places = shipped_codec("saints-row-3-saves.phone-places").of(&install).marker_positions().expect("the zones are read").expect("places");
+    let places: Vec<(Option<&str>, [f64; 2])> = places.iter().map(|place| return (place.id.as_deref(), place.world)).collect();
+    assert_eq!(places, [(Some("status-quo"), [21.0, 22.0]), (Some("vortex"), [30.0, 25.0]), (Some("2-luther"), [30.0, 25.0])]);
 }
 
 #[test]

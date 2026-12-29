@@ -25,8 +25,11 @@ const ACTIVITY: u32 = name_hash("activity_start");
 const BLOCK: u32 = name_hash("city_takeover_region");
 const HOOD: u32 = name_hash("hood");
 const DISTRICT: u32 = name_hash("district");
+const NAVPOINT: u32 = name_hash("navpoint");
+const SHOP: u32 = name_hash("shop_object");
 
 const NAME: u32 = name_hash("ctg_object_name");
+const SHOP_ROOM: u32 = name_hash("shop_interior_zone");
 const BLOCK_BORDER: u32 = name_hash("city_takeover_points");
 const BLOCK_IS_FOR: u32 = name_hash("city_takeover_gameplay");
 const HOOD_TREE: u32 = name_hash("hood_bsp_tree");
@@ -74,6 +77,8 @@ pub struct City
     stands: BTreeMap<u64, [f64; 2]>,
     /// What the save counts, with the hash of the name of an activity.
     counted: BTreeMap<u64, Option<u32>>,
+    /// Where the points and shops are that the tables of the game name, by the hash of the name.
+    named: BTreeMap<u32, [f64; 2]>,
     blocks: BTreeMap<u64, Block>,
     hoods: BTreeMap<u64, Hood>,
     districts: BTreeMap<u64, District>,
@@ -102,6 +107,16 @@ impl City
             self.stands.entry(object.handle).or_insert(place);
         }
         let text = |name| return object.text(name).map(str::to_string);
+        let called = match object.kind
+        {
+            NAVPOINT => object.text(NAME),
+            SHOP => object.text(SHOP_ROOM),
+            _ => None,
+        };
+        if let Some((name, place)) = called.zip(object.place())
+        {
+            self.named.entry(name_hash(name)).or_insert(place);
+        }
         match object.kind
         {
             BLOCK =>
@@ -160,6 +175,17 @@ impl City
             }
         }
         return places.into_iter().map(|(number, position)| return CityPlace { number, position }).collect();
+    }
+
+    /// Where something is that the tables of the game call by a name: a point of the
+    /// city, a shop by its room, or a hood by the id of its text, which is in its middle.
+    #[must_use]
+    pub fn place_called(&self, name: &str) -> Option<[f64; 2]>
+    {
+        let is_called = |hood: &Hood| return hood.text.as_ref().is_some_and(|text| return text.eq_ignore_ascii_case(name));
+        let hood = || return self.hoods.iter().find(|(_, hood)| return is_called(hood));
+        let in_hood = || return hood().and_then(|(handle, hood)| return middle_of_all(&self.ground_of(*handle, hood)));
+        return self.named.get(&name_hash(name)).copied().or_else(in_hood);
     }
 
     /// The hoods by the names the game shows, each in its district. `texts` are
@@ -333,7 +359,9 @@ mod tests
             Placed { handle: 0xB_0000_0001, parent: 0, kind: "shop_object", properties: vec![place(3.0, 4.0)] },
             Placed { handle: 0xB_0000_0002, parent: 0, kind: "activity_start", properties: vec![place(5.0, 6.0), text("ctg_object_name", "_A_ES_01")] },
             Placed { handle: 0xB_0000_0003, parent: 0, kind: "crib", properties: vec![place(7.0, 8.0), text("ctg_object_name", "Dock")] },
-            Placed { handle: 0xB_0000_0004, parent: 0, kind: "level_light", properties: vec![place(9.0, 9.0)] },
+            Placed { handle: 0xB_0000_0004, parent: 0, kind: "level_light", properties: vec![place(9.0, 9.0), text("ctg_object_name", "lamp")] },
+            Placed { handle: 0xB_0000_0005, parent: 0, kind: "navpoint", properties: vec![place(11.0, 12.0), text("ctg_object_name", "Chop01_Spawn")] },
+            Placed { handle: 0xB_0000_0006, parent: 0, kind: "shop_object", properties: vec![place(13.0, 14.0), text("shop_interior_zone", "ne_leather")] },
         ]);
         for file in [streets, things]
         {
@@ -356,6 +384,18 @@ mod tests
         assert_eq!(at(&places, 2).as_deref(), Some("5.0 6.0"), "the activity by its handle");
         assert_eq!(at(&places, name_hash("_a_es_01")).as_deref(), Some("5.0 6.0"), "and by its name");
         assert_eq!(at(&places, name_hash("dock")), None, "only an activity goes by its name");
+    }
+
+    #[test]
+    fn what_a_table_of_the_game_names_is_found_by_that_name()
+    {
+        let city = city();
+        let place = |name: &str| return city.place_called(name).map(|place| return place.map(|number| return format!("{number:.1}")).join(" "));
+        assert_eq!(place("chop01_spawn").as_deref(), Some("11.0 12.0"), "a point, in whatever case");
+        assert_eq!(place("ne_leather").as_deref(), Some("13.0 14.0"), "a shop");
+        assert_eq!(place("hood_two").as_deref(), Some("120.0 110.0"), "the middle of a hood");
+        assert_eq!([place("lamp"), place("dock"), place("nothing")], [None, None, None], "only points, shops and hoods have a name");
+        assert!(city.places().iter().all(|place| return place.number != 6), "the save does not count a shop");
     }
 
     #[test]

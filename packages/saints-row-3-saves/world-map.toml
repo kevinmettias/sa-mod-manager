@@ -94,6 +94,16 @@ position = { codec = "saints-row-3-saves.city-places", ids = "records" }
 category = "hoods"
 position = { codec = "saints-row-3-saves.city-places", ids = "records" }
 
+# A vehicle stands where it is parked, and a target at the place the phone names. What drives
+# around in a hood, or is drawn out anywhere in it, is in the middle of the hood.
+[[layer]]
+category = "vehicle-thefts"
+position = { codec = "saints-row-3-saves.phone-places" }
+
+[[layer]]
+category = "assassinations"
+position = { codec = "saints-row-3-saves.phone-places" }
+
 [[layer]]
 category = "genki-bowl"
 position = { codec = "saints-row-3-saves.city-places", ids = "records" }
@@ -122,3 +132,12 @@ hoods = "👣"
 genki-bowl = "🐱"
 gangstas-in-space = "👽"
 trouble-with-clones = "👥"
+vehicle-thefts = "🔑"
+assassinations = "🎯"
+homies = "👤"
+challenges = "🏅"
+upgrades = "💪"
+weapon-upgrades = "🔫"
+stronghold-upgrades = "🏢"
+tower = "🏰"
+all-saves = "🏆"
