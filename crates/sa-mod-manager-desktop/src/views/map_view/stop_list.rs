@@ -11,12 +11,13 @@ use super::markers::look_of_marker;
 use super::pointed::light_row;
 use super::venue_list::{share_done, to_buy};
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, how_long, length_in_words, time_in_words, way_in_words, way_left};
-use super::super::chips::toggle;
-use super::super::hint::Explained;
+use super::super::chips::{Chip, toggle};
+use super::super::hint::{Explained, Said};
 use super::super::compact_text::as_sentence;
 use super::super::hints::{map_lists as hints, venues};
-use super::super::icons::{Icon, icon_button};
-use super::super::page_parts::counted;
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::moments::lasting;
+use super::super::page_parts::{counted, thousands};
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
@@ -26,6 +27,9 @@ use crate::capabilities::world_map::MapMarker;
 use std::collections::BTreeSet;
 
 const ROW_HEIGHT: f32 = 44.0;
+
+/// The minutes on the way to choose from.
+const TIMES: [u16; 4] = [15, 30, 60, 120];
 
 /// Half the height of the plate with the number of a stop.
 const PLATE: f32 = 10.0;
@@ -61,6 +65,7 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     {
         ui.add(egui::Label::new(theme::muted(ui, costs.as_str())).wrap()).explained(&venues::VENUE_COSTS);
     }
+    let time = time_choice(ui, RouteTime::of(panel), route);
     // On a line of its own: the way takes the other one to its end.
     let mut goes_in = panel.through_closed;
     if route.closed_off() > 0
@@ -121,7 +126,85 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     {
         return turn_through_closed(panel);
     }
-    return clicked;
+    return time.map(MapAction::TakeTime).or(clicked);
+}
+
+fn minutes_in_words(minutes: u16) -> String
+{
+    return lasting(u64::from(minutes).saturating_mul(60));
+}
+
+/// How long a route may take, and how fast the player gets on.
+#[derive(Clone, Copy)]
+pub(in crate::views) struct RouteTime
+{
+    minutes: Option<u16>,
+    each: f64,
+    is_pace_known: bool,
+}
+
+impl RouteTime
+{
+    pub(in crate::views) fn of(panel: &MapPanelState) -> Self
+    {
+        return Self { minutes: panel.route_minutes, each: panel.seconds_for_one(), is_pace_known: panel.pace.is_some() };
+    }
+
+    /// `In your last hours one thing took you about 2 min, with the way to it.`
+    fn pace_in_words(self) -> String
+    {
+        let each = time_in_words(self.each);
+        return if self.is_pace_known
+        {
+            format!("In your last hours one thing took you about {each}, with the way to it.")
+        }
+        else
+        {
+            format!("How fast you are is not known yet, so {each} are reckoned for each thing, with the way to it.")
+        };
+    }
+}
+
+/// How long the route may take: the minutes that somebody chose, or all of it. Nothing to
+/// choose where all of it is short.
+pub(in crate::views) fn time_choice(ui: &mut egui::Ui, time: RouteTime, route: &MapRoute) -> Option<Option<u16>>
+{
+    let chosen = time.minutes;
+    let shortest = f64::from(TIMES.first().copied().unwrap_or(0)) * 60.0;
+    if chosen.is_none() && route.time_ahead(time.each) <= shortest
+    {
+        return None;
+    }
+    let pace = time.pace_in_words();
+    let mut picked = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        Icon::Clock.show(ui, 15.0, colors(ui).muted).explained(hints::ROUTE_TIME.now(pace.as_str()));
+        for minutes in TIMES
+        {
+            let name = minutes_in_words(minutes);
+            let is_on = chosen == Some(minutes);
+            if Chip::new(&name, is_on).show(ui).explained(hints::ROUTE_TIME.named(name.as_str()).now(pace.as_str())).clicked() && !is_on
+            {
+                picked = Some(Some(minutes));
+            }
+        }
+        let all = route.way_ahead().count().saturating_add(route.later());
+        if Chip::new(hints::ROUTE_ALL.name, chosen.is_none()).count(thousands(all)).show(ui).explained(&hints::ROUTE_ALL).clicked() && chosen.is_some()
+        {
+            picked = Some(None);
+        }
+    });
+    // All of this stretch is done, and there is more.
+    if let Some(minutes) = chosen.filter(|_| return route.next_stop().is_none() && route.later() > 0)
+    {
+        let words = format!("Another {}", minutes_in_words(minutes));
+        if labeled_button(ui, Icon::Route, &words, Weight::Main).explained(Said::from(&hints::ROUTE_GOES_ON).named(words.as_str())).clicked()
+        {
+            picked = Some(Some(minutes));
+        }
+    }
+    return picked;
 }
 
 /// What all of it costs that can be bought at the shops of the route, and whether the money

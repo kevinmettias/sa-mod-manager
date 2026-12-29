@@ -9,6 +9,30 @@ const LAST_SECONDS: u64 = 10 * 3600;
 const LEAST_SECONDS: u64 = 2 * 3600;
 const LEAST_POINTS: f64 = 1.0;
 
+/// Less than this does not tell how long one thing takes, in seconds played and in things.
+const LEAST_FOR_ONE: u64 = 3600;
+const LEAST_THINGS: usize = 10;
+
+/// How many seconds one thing of the checklist took in the last hours, with the way to it
+/// and everything else that was done meanwhile. The oldest session stands first. Nothing
+/// where they tell too little.
+#[must_use]
+pub fn seconds_for_one(sessions: &[SessionProgress]) -> Option<f64>
+{
+    let (mut played, mut things) = (0u64, 0usize);
+    for (seconds, session) in sessions.iter().rev().filter_map(|session| return Some((session.time?.lasted?, session)))
+    {
+        if played >= LAST_SECONDS
+        {
+            break;
+        }
+        played = played.saturating_add(seconds);
+        things = things.saturating_add(session.done().count());
+    }
+    // cast: allow the seconds of a few sessions are far below what f64 holds exactly
+    return (played >= LEAST_FOR_ONE && things >= LEAST_THINGS).then(|| return played as f64 / things as f64);
+}
+
 /// What the last hours of playing added to the game's own percentage.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayPace
@@ -53,6 +77,7 @@ impl PlayPace
 mod tests
 {
     use super::*;
+    use crate::capabilities::progress::ChangedItem;
     use crate::workspace::saves::session_progress::PlayTime;
 
     fn session(started_unix: u64, hours: Option<u64>, game_points: Option<f64>) -> SessionProgress
@@ -84,6 +109,26 @@ mod tests
         assert_eq!(pace, Some(PlayPace { seconds: 36_000, points: 20.0 }), "without the first, long ago, and the one that goes on");
         assert_eq!(pace.map(|pace| return pace.hours_for(60.0)), Some(30.0));
         assert_eq!(pace.map(|pace| return pace.hours_for(-1.0)), Some(0.0));
+    }
+
+    #[test]
+    fn what_was_done_in_the_last_hours_tells_how_long_one_thing_takes()
+    {
+        let thing = |number: usize, is_done: bool| return ChangedItem {
+            category_id: "tags".to_string(),
+            category: "Tags".to_string(),
+            id: number.to_string(),
+            name: number.to_string(),
+            is_done,
+        };
+        let with = |hours: Option<u64>, done: usize, undone: usize| {
+            let changed = (0..done).map(|number| return thing(number, true)).chain((0..undone).map(|number| return thing(number, false)));
+            return SessionProgress { changed: changed.collect(), ..session(0, hours, None) };
+        };
+        assert_eq!(seconds_for_one(&[with(Some(12), 1, 0), with(Some(8), 60, 3), with(Some(2), 40, 0), with(None, 9, 0)]), Some(360.0));
+        assert_eq!(seconds_for_one(&[with(Some(1), 9, 0)]), None, "too few things");
+        assert_eq!(seconds_for_one(&[with(Some(0), 90, 0)]), None, "no time to speak of");
+        assert_eq!(seconds_for_one(&[]), None);
     }
 
     #[test]

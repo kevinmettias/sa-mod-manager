@@ -96,6 +96,21 @@ hints! {
         why: "You can judge whether the whole trip fits into your evening.",
         when: "Before you set out, or when you compare two ways to travel.",
     }
+    ROUTE_TIME = "So much time to play" {
+        what: "Leads the route only through as many places around you as you get done in this time, and keeps the others for later. It goes by how fast you were lately, the way from stop to stop included.",
+        why: "A way through hundreds of places is work for weeks. This one you finish today.",
+        when: "When you sit down to play and know about how long you have.",
+    }
+    ROUTE_ALL = "All" {
+        what: "Leads the route through every place that is left, however long that takes. The figure says how many there are.",
+        why: "You see the whole of what is still ahead, in the order with the least travel.",
+        when: "When time does not matter, or to see how much is left at all.",
+    }
+    ROUTE_GOES_ON = "Go on for as long again" {
+        what: "Everything on this route is done. This plans the next stretch from here, through the nearest of the places that were kept for later.",
+        why: "You go on where you are, and need not plan anew.",
+        when: "When you still have time after the last stop.",
+    }
     BY_LAND = "By land" {
         what: "Leads the route along the roads of the map, as with a car or a bike.",
         why: "What you see is the way you will really drive.",

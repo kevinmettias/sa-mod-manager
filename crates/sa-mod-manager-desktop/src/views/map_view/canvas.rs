@@ -47,6 +47,7 @@ use std::sync::Arc;
 mod place_note;
 mod players;
 use self::place_note::place_note;
+use self::players::dots_of_players;
 pub(super) use self::players::{PLAYER_COLOR, PLAYER_MARK, PlayerMarks, player_text};
 
 /// Zoom per point the wheel scrolls.
@@ -151,7 +152,9 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
     let mut venues = VenueMarks::lay_out(canvas, panel, map, (placed, shown.zoom), marks.radius());
-    venues.step_aside(&marks.covered(canvas));
+    let mut in_the_way = marks.covered(canvas);
+    in_the_way.extend(dots_of_players((map, panel.live.mark()), placed));
+    venues.step_aside(&in_the_way);
     if !shares.is_instead_of_marks()
     {
         obstacles.marks.extend(venues.covered());

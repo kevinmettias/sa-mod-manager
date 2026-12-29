@@ -718,6 +718,10 @@ pub(crate) struct MapPanelState
     pub(crate) outlined: Vec<OutlinedArea>,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
+    /// So many minutes are all there is time for.
+    pub(crate) route_minutes: Option<u16>,
+    /// How many seconds one thing takes the player, where the last sessions tell.
+    pub(crate) pace: Option<f64>,
     /// A route waits for somebody to say on the map where it starts: the save of this game
     /// does not know where the player is.
     pub(crate) start_asked: bool,

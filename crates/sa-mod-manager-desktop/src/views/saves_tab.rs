@@ -158,7 +158,13 @@ impl ManagerWindow
         card_group(ui, &hints::saves::MORE, |ui| {
             fold_card(Icon::Sliders, &hints::saves::POLICY, "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
             fold_card(Icon::Search, &hints::saves::RECONSTRUCT, "Compares the date of a save with the mods that were there").show(ui, |ui| self.save_reconstruction(ui));
-            let count = format!("{} kept", self.save_panel.provenance.len());
+            // The notes are about saves, and are none themselves.
+            let count = match self.save_panel.provenance.len()
+            {
+                0 => "Nothing was noted about them yet".to_string(),
+                1 => "1 note about them".to_string(),
+                notes => format!("{notes} notes about them"),
+            };
             fold_card(Icon::Clock, &hints::saves::HISTORY, &count).show(ui, |ui| self.save_provenance(ui));
         });
     }

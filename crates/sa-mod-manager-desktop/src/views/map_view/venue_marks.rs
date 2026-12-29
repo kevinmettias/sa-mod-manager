@@ -27,6 +27,13 @@ const PLAIN_SHOWN_ZOOM: f32 = 4.0;
 const PLAIN_NAMED_ZOOM: f32 = 8.5;
 const PLAIN: f32 = 0.7;
 
+/// Before there is room for their signs they are small squares in their colour, so that
+/// what is to be done stands before them, and grow into signs from one zoom to the other.
+const DOT: f32 = 7.0;
+const DOT_REACH: f32 = 6.0;
+const GROWS_FROM: f32 = 6.0;
+const GROWN_AT: f32 = 7.5;
+
 /// The side of the square against the radius of a mark, and that of the one whose card is
 /// open.
 const SIDE: f32 = 1.75;
@@ -51,6 +58,15 @@ const SAME_NAME: f32 = 5.0;
 
 /// The part of a name that may lie over the marks.
 const MOST_UNDER_MARKS: f32 = 0.12;
+
+/// How long the side of a plain one is at this zoom, whose sign has the side `whole`.
+fn plain_side(zoom: f32, whole: f32) -> f32
+{
+    return egui::remap_clamp(zoom, GROWS_FROM..=GROWN_AT, DOT.min(whole)..=whole);
+}
+
+/// How much of a plain place is seen where the story does not let anybody go yet.
+const SHUT_OFF: f32 = 0.45;
 
 /// Whether nothing of the checklist is to be had at these places.
 fn is_plain(chain: VenueKind<'_>) -> bool
@@ -97,6 +113,8 @@ pub(super) struct VenueSpot<'m>
     side: f32,
     /// Nothing of the checklist is to be had there.
     is_plain: bool,
+    /// The story has not opened that part of the map yet.
+    is_shut_off: bool,
     /// How many of its kind are at this spot.
     count: usize,
     /// Its card is open.
@@ -153,7 +171,13 @@ impl<'m> VenueMarks<'m>
             {
                 continue;
             }
-            let its_side = if is_plain && !is_asked { (side * PLAIN).max(LEAST_SIDE) } else { side };
+            // Somebody who looks at the list of them sees their signs from afar as well.
+            let its_side = match (is_plain && !is_asked, are_meant)
+            {
+                (false, _) => side,
+                (true, true) => (side * PLAIN).max(LEAST_SIDE),
+                (true, false) => plain_side(zoom, (side * PLAIN).max(LEAST_SIDE)),
+            };
             for (index, world) in chain.worlds().enumerate().filter(|spot| return chosen == Some(spot.0) || panel.is_spot_shown(map, chain, *spot))
             {
                 let at = map.place_of(world).map(|place| return placed.lerp_inside(place.to_vec2()));
@@ -181,7 +205,8 @@ impl<'m> VenueMarks<'m>
                     continue;
                 }
                 let side = if is_chosen { side * CHOSEN } else { its_side };
-                spots.push(VenueSpot { chain, index, at, side, is_plain, count: 1, is_chosen, is_asked });
+                let is_shut_off = is_plain && map.model.closed_at(world).is_some();
+                spots.push(VenueSpot { chain, index, at, side, is_plain, is_shut_off, count: 1, is_chosen, is_asked });
             }
         }
         // What was asked for is found first, and is drawn last.
@@ -272,7 +297,7 @@ impl<'m> VenueMarks<'m>
     pub(super) fn at(&self, pointer: Pos2) -> Option<usize>
     {
         let near = self.spots.iter().enumerate().map(|(index, spot)| {
-            return (apart(spot.at, pointer), index, spot.side / 2.0 + REACH);
+            return (apart(spot.at, pointer), index, spot.side / 2.0 + if spot.side < LEAST_SIDE { DOT_REACH } else { REACH });
         });
         let near = near.filter(|(away, _, reach)| return away <= reach);
         // Of two that lie on each other the last one is on top.
@@ -298,10 +323,22 @@ impl<'m> VenueMarks<'m>
         let is_meant = |index: usize| return self.is_first(index) == are_asked;
         for (index, spot) in self.spots.iter().enumerate().filter(|(index, _)| return is_meant(*index))
         {
-            let painter = at_opacity(painter, if are_asked { 1.0 } else { spotlight.opacity(spotlight.on(&spot.chain.id())) });
+            let is_quiet = spot.is_shut_off && pointed != Some(index);
+            let painter = at_opacity(painter, match (are_asked, is_quiet)
+            {
+                (true, _) => 1.0,
+                (false, true) => spotlight.opacity(spotlight.on(&spot.chain.id())) * SHUT_OFF,
+                (false, false) => spotlight.opacity(spotlight.on(&spot.chain.id())),
+            });
             let goods = &spot.chain.venue.goods;
             let share = share_of(spot.chain.venue.done(), goods.len());
-            let grown = if pointed == Some(index) { 1.14 } else { 1.0 };
+            // Under the pointer a small one shows what it is.
+            let grown = match (pointed == Some(index), spot.is_plain)
+            {
+                (true, true) => (self.side * PLAIN / spot.side).max(1.14),
+                (true, false) => 1.14,
+                (false, _) => 1.0,
+            };
             let side = spot.side * grown;
             let look = look_of_places(map, spot.chain);
             if spot.is_plain && !spot.is_chosen
@@ -312,7 +349,7 @@ impl<'m> VenueMarks<'m>
             {
                 look.paint_venue(&painter, spot.at, side, standing_of(spot.chain), share);
             }
-            if spot.count > 1
+            if spot.count > 1 && side >= LEAST_SIDE
             {
                 draw_count(&painter, pos2(spot.at.x + side * 0.5, spot.at.y - side * 0.5), spot.count);
             }
@@ -403,6 +440,20 @@ mod tests
         panel.pointed_category = None;
         panel.hidden_categories.extend(map.venues().map(VenueKind::id));
         assert_eq!(count(&panel, &map, SHOWN_ZOOM), 0);
+    }
+
+    #[test]
+    fn plain_places_are_small_until_there_is_room_for_their_signs()
+    {
+        let map = sample_doors();
+        let sides = |panel: &MapPanelState, zoom: f32| {
+            let marks = VenueMarks::lay_out(CANVAS, panel, &map, (CANVAS, zoom), 14.0);
+            return marks.spots.iter().filter(|spot| return spot.is_plain).map(|spot| return spot.side).fold(0.0, f32::max);
+        };
+        let panel = MapPanelState::default();
+        let [far, between, near] = [PLAIN_SHOWN_ZOOM, 6.75, 9.0].map(|zoom| return sides(&panel, zoom));
+        assert!((far - DOT).abs() < 0.01 && far < between && between < near, "{far} {between} {near}");
+        assert!((near - 14.0 * SIDE * PLAIN).abs() < 0.01, "{near}");
     }
 
     #[test]

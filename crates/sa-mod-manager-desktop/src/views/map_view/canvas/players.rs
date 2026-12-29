@@ -45,6 +45,13 @@ pub(in super::super) struct PlayerMarks<'m>
     marks: Vec<PlayerMark<'m>>,
 }
 
+/// The dots alone, for what makes room for them.
+pub(in super::super) fn dots_of_players((map, live): (&ShownMap, Option<LiveMark>), placed: Rect) -> Vec<Rect>
+{
+    let places = map.model.players.iter().filter_map(|player| return map.place_of(live.map_or(player.world, |live| return live.world)));
+    return places.map(|place| return Rect::from_center_size(placed.lerp_inside(place.to_vec2()), Vec2::splat((PLAYER_MARK + 2.0) * 2.0))).collect();
+}
+
 impl<'m> PlayerMarks<'m>
 {
     /// `covered` is what the other marks take: a name stands where it hides the

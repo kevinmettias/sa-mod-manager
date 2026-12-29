@@ -1,17 +1,23 @@
 //! What the tests of every crate need: temporary folders that go away, and values that must be there.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs};
+
+/// How many folders this process has asked for. Two tests that begin at the same tick of
+/// the clock would share one without it.
+static FOLDERS: AtomicU64 = AtomicU64::new(0);
 
 /// A unique temporary directory for one test fixture.
 pub fn test_fixture_root(name: &str) -> PathBuf
 {
+    let number = FOLDERS.fetch_add(1, Ordering::Relaxed);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |duration| duration.as_nanos());
     let root = env::temp_dir().join(format!(
-        "sa-mod-manager-{name}-{}-{nanos}",
+        "sa-mod-manager-{name}-{}-{nanos}-{number}",
         std::process::id()
     ));
     fs::create_dir_all(&root).fixture("create test fixture root");

@@ -3,7 +3,7 @@
 
 use super::BTreeMap;
 use super::map_panel::{MarkerKey, ShownMap};
-use crate::capabilities::world_map::route::{Itinerary, OrderFigures, StopOrder, Travel, Ways, length_and_time, open_stops};
+use crate::capabilities::world_map::route::{Itinerary, OrderFigures, StopOrder, Travel, Ways, distance, length_and_time, open_stops};
 use crate::capabilities::world_map::{MapMarker, WorldMapModel};
 use crate::capabilities::world_map::roads::Leg;
 use std::sync::Arc;
@@ -86,6 +86,53 @@ type PlaceBits = [u64; 2];
 /// The ends of a leg.
 type LegEnds = [PlaceBits; 2];
 
+/// How long somebody wants to play, and what one thing takes them, all in seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TimeToPlay
+{
+    pub(crate) seconds: f64,
+    /// With the way to it.
+    pub(crate) each: f64,
+}
+
+/// However fast somebody is, every stop takes so many seconds beside the way.
+const LEAST_AT_STOP: f64 = 15.0;
+
+/// How long so many stops take, of which the way alone is `way` seconds.
+fn time_for(stops: usize, way: Option<f64>, each: f64) -> f64
+{
+    // cast: allow a few hundred stops
+    let stops = stops as f64;
+    return (stops * each).max(way.unwrap_or(0.0) + stops * LEAST_AT_STOP);
+}
+
+/// The most of `all` things for which `fits` is true. More of them take longer, so half
+/// of what is still open falls away with every question. The first one always fits.
+fn most_that_fit(all: usize, fits: impl Fn(usize) -> bool) -> usize
+{
+    let (mut good, mut bad) = (all.min(1), None);
+    loop
+    {
+        let next = match bad
+        {
+            Some(bad) => good.midpoint(bad),
+            None => good.saturating_mul(2).min(all),
+        };
+        if next <= good
+        {
+            return good;
+        }
+        if fits(next)
+        {
+            good = next;
+        }
+        else
+        {
+            bad = Some(next);
+        }
+    }
+}
+
 /// The stops keep their numbers: one that is done stays in the list, so that
 /// looking at an older save opens it again.
 #[derive(Clone, Debug, PartialEq)]
@@ -106,6 +153,10 @@ pub(crate) struct MapRoute
     beyond: Vec<RouteStop>,
     /// How many places were left out because the story takes back what is done there now.
     in_vain: usize,
+    /// How long it may take, where somebody has only so much time.
+    time: Option<TimeToPlay>,
+    /// The stops for which that is too short.
+    later: Vec<RouteStop>,
     next: usize,
     /// The way behind: from the start over every stop before the next one.
     behind: Vec<Arc<Leg>>,
@@ -180,6 +231,17 @@ impl MapRoute
         markers: impl Iterator<Item = &'m MapMarker>,
     ) -> Option<Self>
     {
+        return Self::plan_within(model, (travel, order), (start, None), markers);
+    }
+
+    /// The same through as many places around the start as there is time for.
+    pub(crate) fn plan_within<'m>(
+        model: &WorldMapModel,
+        (travel, order): (Travel, StopOrder),
+        (start, time): ([f64; 2], Option<TimeToPlay>),
+        markers: impl Iterator<Item = &'m MapMarker>,
+    ) -> Option<Self>
+    {
         let stops = Self::stops_of(markers);
         if stops.is_empty()
         {
@@ -195,6 +257,8 @@ impl MapRoute
             closed_off: Vec::new(),
             beyond: Vec::new(),
             in_vain: 0,
+            time,
+            later: Vec::new(),
             next: 0,
             behind: Vec::new(),
             ahead: Vec::new(),
@@ -202,9 +266,64 @@ impl MapRoute
             guidance: Guidance::default(),
         };
         let ways = model.ways(travel);
+        let stops = route.within_time(&ways, stops);
         route.put_in_order(&ways, &stops);
         route.find_legs(&ways);
         return Some(route);
+    }
+
+    /// It may take so long, or any time, when it is next put in order.
+    pub(crate) fn take_time(&mut self, time: Option<TimeToPlay>)
+    {
+        self.time = time;
+    }
+
+    /// How many seconds all that is ahead takes somebody whom one thing takes `each`.
+    pub(crate) fn time_ahead(&self, each: f64) -> f64
+    {
+        return time_for(self.way_ahead().count(), self.left().1, each);
+    }
+
+    /// Everything on it is done: what comes now is a stretch of its own, from where the
+    /// player is, or else from the last stop. While something is left to do it goes on.
+    pub(crate) fn begin_anew(&mut self, player: Option<[f64; 2]>)
+    {
+        if self.next_stop().is_some()
+        {
+            return;
+        }
+        self.start = player.or(self.stops.last().map(|stop| return stop.world)).unwrap_or(self.start);
+        self.stops.clear();
+        self.next = 0;
+        self.guidance.begin_anew();
+    }
+
+    /// How many places are left for another time.
+    pub(crate) fn later(&self) -> usize
+    {
+        return self.later.iter().filter(|stop| return stop.is_open()).count();
+    }
+
+    /// Of these stops those around here, as many as there is time for. The others are kept
+    /// for later. One is taken in any case.
+    fn within_time(&mut self, ways: &Ways<'_>, mut open: Vec<RouteStop>) -> Vec<RouteStop>
+    {
+        self.later.clear();
+        let Some(time) = self.time else
+        {
+            return open;
+        };
+        let here = self.here();
+        open.sort_by(|one, other| return distance(here, one.world).total_cmp(&distance(here, other.world)));
+        let fits = |count: usize| {
+            let places: Vec<([f64; 2], &str)> = open.iter().take(count).map(|stop| return (stop.world, stop.kind())).collect();
+            let way = Itinerary::new(ways, here, &places).in_order(self.order);
+            let mut from = here;
+            let legs = way.into_iter().filter_map(|place| return places.get(place)).map(|(to, _)| return ways.leg(std::mem::replace(&mut from, *to), *to).seconds);
+            return time_for(places.len(), legs.sum(), time.each) <= time.seconds;
+        };
+        self.later = open.split_off(most_that_fit(open.len(), fits));
+        return open;
     }
 
     /// Go on in another way or another order from here: the stops that are left
@@ -220,9 +339,11 @@ impl MapRoute
         let ways = model.ways(travel);
         let mut rest = self.stops.split_off(self.next.min(self.stops.len()));
         rest.append(&mut self.closed_off);
+        rest.append(&mut self.later);
         let (closed, free): (Vec<RouteStop>, Vec<RouteStop>) = rest.into_iter().partition(|stop| return is_closed(stop.world));
         let (open, done): (Vec<RouteStop>, Vec<RouteStop>) = free.into_iter().partition(RouteStop::is_open);
         self.closed_off = closed;
+        let open = self.within_time(&ways, open);
         self.put_in_order(&ways, &open);
         self.stops.extend(done);
         self.go_to_an_open_stop();
@@ -481,6 +602,7 @@ impl MapRoute
         let is_there = |other: &RouteStop| return other.world.map(f64::to_bits) == stop.world.map(f64::to_bits);
         let known = self.stops.iter().position(is_there);
         let closed = self.closed_off.iter().position(is_there);
+        let later = self.later.iter().position(is_there);
         if let Some(index) = known
         {
             stop.join(self.stops.remove(index));
@@ -492,6 +614,10 @@ impl MapRoute
         if let Some(index) = closed
         {
             stop.join(self.closed_off.remove(index));
+        }
+        if let Some(index) = later
+        {
+            stop.join(self.later.remove(index));
         }
         self.next = self.next.min(self.stops.len());
         self.stops.insert(self.next, stop);
@@ -527,7 +653,7 @@ impl MapRoute
             let is_missing = |key: &&MarkerKey| return marker_of(key).map_or_else(|| return before.contains(key), is_left);
             return stop.items.iter().filter(is_missing).cloned().collect();
         };
-        for stop in &mut self.beyond
+        for stop in self.beyond.iter_mut().chain(&mut self.later)
         {
             let before = std::mem::take(&mut stop.missing);
             stop.missing = still_missing(stop, &before);
@@ -563,7 +689,7 @@ impl MapRoute
 #[cfg(test)]
 mod tests
 {
-    use super::{MapRoute, StopOrder, StopStanding, Travel};
+    use super::{MapRoute, StopOrder, StopStanding, TimeToPlay, Travel, most_that_fit};
     use crate::capabilities::world_map::{MapMarker, MarkerState};
     use crate::window::sample_map;
 
@@ -751,6 +877,56 @@ mod tests
         assert!(route.orders().is_empty(), "only one category is left");
         let same = MapRoute::plan(&model, (Travel::Air, StopOrder::Mixed), start, markers.iter().step_by(2)).expect("something is missing");
         assert!(same.orders().is_empty(), "one category has no other order");
+    }
+
+    #[test]
+    fn as_much_is_taken_as_fits()
+    {
+        for most in 1..=20
+        {
+            assert_eq!(most_that_fit(20, |count| return count <= most), most);
+        }
+        assert_eq!((most_that_fit(0, |_| return true), most_that_fit(3, |_| return false)), (0, 1), "the first one is always taken");
+    }
+
+    #[test]
+    fn a_route_for_a_short_time_leads_around_here_and_the_next_one_goes_on()
+    {
+        let markers = [10.0, 20.0, 30.0, 40.0, 50.0].map(|x| return marker(&format!("at-{x}"), x, MarkerState::Missing));
+        let mut map = sample_map();
+        // One unit in a second.
+        map.model.layout.routes.air_speed = Some(1.0);
+        let by = (Travel::Air, StopOrder::Mixed);
+        // Somebody fast: the way counts, and a quarter of a minute at each stop.
+        let time = |seconds: f64, each: f64| return Some(TimeToPlay { seconds, each });
+        let mut route = MapRoute::plan_within(&map.model, by, ([0.0, 0.0], time(55.0, 1.0)), markers.iter()).expect("something is missing");
+        assert_eq!((first_items(&route), route.later()), (vec!["at-10", "at-20"], 3));
+        assert_eq!(route.left().1, Some(20.0));
+        assert!((route.time_ahead(1.0) - 50.0).abs() < 0.01 && (route.time_ahead(60.0) - 120.0).abs() < 0.01);
+        let slow = MapRoute::plan_within(&map.model, by, ([0.0, 0.0], time(400.0, 120.0)), markers.iter()).expect("something is missing");
+        assert_eq!((slow.stops().len(), slow.later()), (3, 2), "whom one thing takes two minutes does three of them");
+        // Both are done: the next stretch begins where that one ended.
+        let mut markers = markers.to_vec();
+        for done in markers.iter_mut().take(2)
+        {
+            done.state = MarkerState::Done;
+        }
+        map.model.markers.clone_from(&markers);
+        assert_eq!(route.follow_save(&map, |_| return false), 2);
+        assert!(route.next_stop().is_none() && route.later() == 3);
+        route.begin_anew(None);
+        route.go_on_by(&map.model, by, |_| return false);
+        assert_eq!((first_items(&route), route.here(), route.later()), (vec!["at-30", "at-40"], [20.0, 0.0], 1));
+        route.begin_anew(Some([90.0, 0.0]));
+        assert_eq!(route.here(), [20.0, 0.0], "this stretch is not done yet");
+        route.take_time(None);
+        route.go_on_by(&map.model, by, |_| return false);
+        assert_eq!((first_items(&route), route.later()), (vec!["at-30", "at-40", "at-50"], 0), "all that is left");
+        let short = MapRoute::plan_within(&map.model, by, ([0.0, 0.0], time(1.0, 1.0)), markers.iter()).expect("something is missing");
+        assert_eq!((first_items(&short), short.later()), (vec!["at-30"], 2), "one stop is taken in any case");
+        let mut short = short;
+        short.go_first_to(&map.model, markers.get(3).expect("the fourth"));
+        assert_eq!((first_items(&short), short.later()), (vec!["at-40", "at-30"], 1), "one of the others can be asked for");
     }
 
     #[test]

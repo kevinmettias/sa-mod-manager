@@ -65,7 +65,7 @@ mod session_card;
 mod session_strip;
 mod sidebar;
 mod small_map;
-mod stop_list;
+pub(super) mod stop_list;
 mod stop_numbers;
 mod useful_spots;
 mod venue_card;
@@ -178,6 +178,8 @@ enum MapAction
     EndRoute,
     /// Travel routes by land or by air from now on, and in this order.
     TravelBy(Travel, StopOrder),
+    /// Lead the route through what fits into so many minutes, or through all.
+    TakeTime(Option<u16>),
     /// Hide these items in this way, or show them again.
     Hide(Vec<MarkerKey>, Option<Hiding>),
     /// Write the map to a picture file with a longer side of so many pixels.
@@ -261,6 +263,18 @@ impl ManagerWindow
         self.map_panel.take_sessions(&each, (is_reading, error));
     }
 
+    /// How fast the player gets on, for a route that is to fit into an evening. The saves
+    /// are read for it once a route is planned.
+    fn follow_pace(&mut self, context: &egui::Context, install_root: &Path)
+    {
+        if self.map_panel.route.is_none()
+        {
+            return;
+        }
+        self.completion.follow(context, &self.save_source, install_root);
+        self.map_panel.pace = crate::workspace::seconds_for_one(&self.play_sessions());
+    }
+
     pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui)
     {
         if self.package_notice(ui)
@@ -271,6 +285,7 @@ impl ManagerWindow
         self.follow_map(ui.ctx());
         self.follow_wanted_changes(ui.ctx(), &install_root);
         self.follow_session(ui.ctx(), &install_root);
+        self.follow_pace(ui.ctx(), &install_root);
         let map = self.map_panel.map.clone();
         self.save_picker(ui, &PickerStatus {
             shown: map.as_ref().map(|map| return &map.save),
@@ -516,6 +531,11 @@ impl ManagerWindow
             MapAction::TravelBy(travel, order) =>
             {
                 self.map_panel.travel_by(map, travel, order);
+                context.request_repaint();
+            }
+            MapAction::TakeTime(minutes) =>
+            {
+                self.map_panel.take_time(map, minutes);
                 context.request_repaint();
             }
             MapAction::Hide(keys, hiding) =>

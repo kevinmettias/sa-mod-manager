@@ -9,6 +9,7 @@ use super::super::cards::{card, heading};
 use super::super::compact_text::{Piece, distance_in_words};
 use super::super::fact_table::{row, value};
 use super::super::hint::{Explained, hint_below, title_of_card};
+use super::super::map_view::stop_list::{RouteTime, time_choice};
 use super::super::map_view::venue_list::to_buy;
 use super::super::hints;
 use super::super::icons::{Icon, icon_button};
@@ -29,6 +30,7 @@ pub(super) struct PlannedWay<'a>
 {
     pub(super) map: &'a ShownMap,
     pub(super) route: &'a MapRoute,
+    time: RouteTime,
 }
 
 /// A stop that is left, with the number the map gives it.
@@ -43,7 +45,7 @@ impl<'a> PlannedWay<'a>
     /// Nothing while no route is planned.
     pub(super) fn of(panel: &'a MapPanelState) -> Option<Self>
     {
-        return Some(Self { map: panel.map.as_deref()?, route: panel.route.as_ref()? });
+        return Some(Self { map: panel.map.as_deref()?, route: panel.route.as_ref()?, time: RouteTime::of(panel) });
     }
 
     fn stops_ahead(&self) -> Vec<StopAhead<'_>>
@@ -106,6 +108,10 @@ pub(super) fn route_card(ui: &mut egui::Ui, checklist: &Checklist, way: PlannedW
             });
         });
         ui.label(theme::muted(ui, way.in_words(ahead.len()))).explained(&hints::story::ROUTE_LEFT);
+        if let Some(minutes) = time_choice(ui, way.time, way.route)
+        {
+            action = Some(ChecklistAction::TakeTime(minutes));
+        }
         for stop in ahead.iter().take(STOPS)
         {
             action = stop_row(ui, checklist, way.map, stop).or(action.take());
@@ -204,6 +210,14 @@ impl ManagerWindow
         if let (Some(route), Some(map)) = (&mut self.map_panel.route, &self.map_panel.map)
         {
             route.step(&map.model, forward);
+        }
+    }
+
+    pub(super) fn take_route_time(&mut self, minutes: Option<u16>)
+    {
+        if let Some(map) = self.map_panel.map.clone()
+        {
+            self.map_panel.take_time(&map, minutes);
         }
     }
 

@@ -221,6 +221,7 @@ fn apply_view(
             ui.map_panel.character = Some(value.to_string());
             ui.completion.character = Some(value.to_string());
         }
+        "route-minutes" => ui.map_panel.route_minutes = value.parse().ok(),
         "travel" =>
         {
             let travel = Travel::from_id(value);

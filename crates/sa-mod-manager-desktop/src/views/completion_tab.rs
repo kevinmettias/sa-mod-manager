@@ -277,6 +277,8 @@ enum ChecklistAction
     PlanRoute(RouteWish),
     /// Go on to the next stop of the route, or back to the one before.
     StepRoute(bool),
+    /// Lead the route through what fits into so many minutes, or through all of it.
+    TakeTime(Option<u16>),
     EndRoute,
 }
 
@@ -349,6 +351,7 @@ impl ManagerWindow
                 return;
             }
             Some(ChecklistAction::StepRoute(forward)) => self.step_route(forward),
+            Some(ChecklistAction::TakeTime(minutes)) => self.take_route_time(minutes),
             Some(ChecklistAction::EndRoute) => self.end_route(),
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(&checklist, &category, &item)),
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
@@ -408,6 +411,7 @@ impl ManagerWindow
         self.map_panel.pointed = None;
         self.completion.follow(ui.ctx(), &self.save_source, &install_root);
         let sessions = self.play_sessions();
+        self.map_panel.pace = crate::workspace::seconds_for_one(&sessions);
         let shown = self.completion.checklist.as_ref().map(|checklist| return checklist.save.clone());
         kept_in_width(ui, |ui| {
             self.save_picker(ui, &PickerStatus {
@@ -733,6 +737,7 @@ impl ManagerWindow
                 self.tab = UiTab::Map;
             }
             Some(ChecklistAction::StepRoute(forward)) => self.step_route(forward),
+            Some(ChecklistAction::TakeTime(minutes)) => self.take_route_time(minutes),
             Some(ChecklistAction::EndRoute) => self.end_route(),
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(checklist, &category, &item)),
             Some(ChecklistAction::Edit { category, item }) =>

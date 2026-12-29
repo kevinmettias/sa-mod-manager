@@ -238,7 +238,12 @@ fn play_in_a_window_that_stays_open_launches_the_active_profile()
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     assert!(is_closed(), "the window goes on after the game");
-    std::fs::remove_dir_all(&configuration.game_root).expect("remove fixture");
+    // It holds the folder for a moment after it wrote the file.
+    while let Err(error) = std::fs::remove_dir_all(&configuration.game_root)
+    {
+        assert!(std::time::Instant::now() < late, "remove fixture: {error}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 #[test]

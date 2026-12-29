@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use super::{MapPanelState, MarkerKey, ShownMap, is_closed_at};
-use super::super::map_route::MapRoute;
+use super::super::map_route::{MapRoute, TimeToPlay};
 use super::super::panel_load::PanelLoad;
 use crate::capabilities::world_map::{MapMarker, WorldMapModel};
 use crate::capabilities::world_map::route::{RouteChoice, StopOrder, Travel};
@@ -12,11 +12,19 @@ use std::sync::Arc;
 /// A route through no more places than this is planned within a frame.
 const PLANNED_AT_ONCE: usize = 60;
 
+/// How many seconds one thing takes with the way to it while nothing is known of the
+/// player, and what a pace is at the least and the most: one long mission is none.
+const USUAL_PACE: f64 = 120.0;
+const FASTEST_PACE: f64 = 20.0;
+const SLOWEST_PACE: f64 = 900.0;
+
 /// What a route is to lead through, and how.
 pub(super) struct RouteWish
 {
     start: [f64; 2],
     by: (Travel, StopOrder),
+    /// How long it may take, where there is only so much time.
+    time: Option<TimeToPlay>,
     open: Vec<MapMarker>,
     /// What lies where the player is hunted, and what lies beyond the picture.
     closed: Vec<MapMarker>,
@@ -28,7 +36,7 @@ impl RouteWish
 {
     fn plan(&self, model: &WorldMapModel) -> Option<MapRoute>
     {
-        let route = MapRoute::plan(model, self.by, self.start, self.open.iter())?;
+        let route = MapRoute::plan_within(model, self.by, (self.start, self.time), self.open.iter())?;
         return Some(route.without(self.closed.iter(), self.beyond.iter(), self.in_vain));
     }
 }
@@ -53,6 +61,8 @@ pub(super) struct RoutePlanning
     asked: Option<([f64; 2], Option<Vec<MarkerKey>>)>,
     /// The route is to be travelled another way as soon as there is a frame for it.
     is_travel_wanted: bool,
+    /// The last one is done, and this one is the next stretch.
+    begins_anew: bool,
 }
 
 impl MapPanelState
@@ -92,6 +102,11 @@ impl MapPanelState
         if let Some((mut route, map)) = self.route.clone().zip(self.map.clone())
         {
             let (by, goes_anywhere) = ((self.travel, self.order), self.through_closed);
+            route.take_time(self.route_time());
+            if std::mem::take(&mut self.planning.begins_anew)
+            {
+                route.begin_anew(map.model.players.first().map(|player| return player.world));
+            }
             self.plan_beside(context, &map.clone(), move || {
                 route.go_on_by(&map.model, by, |world| return !goes_anywhere && is_closed_at(&map, world));
                 return Planned::Again(route);
@@ -132,7 +147,8 @@ impl MapPanelState
             self.route_through = Some(shops);
         }
         let wish = self.route_wish(&map, start);
-        if wish.open.len() > PLANNED_AT_ONCE
+        // To see what fits into a time, many ways are looked for.
+        if wish.open.len() > PLANNED_AT_ONCE || wish.time.is_some()
         {
             let Some(context) = context else
             {
@@ -167,6 +183,7 @@ impl MapPanelState
         return RouteWish {
             start,
             by: (self.travel, self.order),
+            time: self.route_time(),
             in_vain: choice.in_vain.len(),
             open: own(choice.open),
             closed: own(choice.closed),
@@ -208,6 +225,27 @@ impl MapPanelState
         }
     }
 
+    /// How long a route may take.
+    fn route_time(&self) -> Option<TimeToPlay>
+    {
+        return self.route_minutes.map(|minutes| return TimeToPlay { seconds: f64::from(minutes) * 60.0, each: self.seconds_for_one() });
+    }
+
+    /// What one thing takes the player, or takes most people while nobody knows that.
+    pub(crate) fn seconds_for_one(&self) -> f64
+    {
+        return self.pace.unwrap_or(USUAL_PACE).clamp(FASTEST_PACE, SLOWEST_PACE);
+    }
+
+    /// Lead the route through as much as fits into so many minutes, or through all of it.
+    /// With the time it has already it goes on from here.
+    pub(crate) fn take_time(&mut self, map: &ShownMap, minutes: Option<u16>)
+    {
+        self.route_minutes = minutes;
+        self.planning.begins_anew = self.route.as_ref().is_some_and(|route| return route.next_stop().is_none());
+        self.travel_by(map, self.travel, self.order);
+    }
+
     /// Travel routes this way and in this order from now on, the one that is
     /// planned as well, and go to its next stop.
     pub(crate) fn travel_by(&mut self, map: &ShownMap, travel: Travel, order: StopOrder)
@@ -218,7 +256,7 @@ impl MapPanelState
         {
             return;
         };
-        if route.way_ahead().count() > PLANNED_AT_ONCE
+        if route.way_ahead().count() > PLANNED_AT_ONCE || self.route_minutes.is_some() || route.later() > 0
         {
             self.planning.is_travel_wanted = true;
             return;
@@ -308,6 +346,44 @@ mod tests
         panel.want_route(None);
         panel.want_route(Some([1.0, 0.0]));
         assert!(!panel.start_asked && panel.route.is_some(), "a start that is known is not asked for");
+    }
+
+    #[test]
+    fn a_route_for_a_short_time_is_planned_and_made_longer_beside_the_window()
+    {
+        let context = egui::Context::default();
+        let mut map = map_with(40, [0.0, 0.0]);
+        // One unit in a second.
+        map.model.layout.routes.air_speed = Some(1.0);
+        let mut panel = MapPanelState { route_minutes: Some(0), travel: Travel::Air, ..MapPanelState::default() };
+        panel.show(Ok(map.clone()));
+        panel.want_route(None);
+        plan_to_the_end(&mut panel, &context);
+        let count = |panel: &MapPanelState| return panel.route.as_ref().map(|route| return (route.stops().len(), route.later()));
+        assert_eq!(count(&panel), Some((1, 39)), "one stop is always there");
+        panel.take_time(&map, None);
+        plan_to_the_end(&mut panel, &context);
+        assert_eq!(count(&panel), Some((40, 0)));
+        // All of it is done, and the player has gone on: the next stretch begins there.
+        panel.take_time(&map, Some(0));
+        plan_to_the_end(&mut panel, &context);
+        let first = panel.route.as_ref().and_then(|route| return route.next_stop()?.first_item().cloned()).expect("the first stop");
+        for marker in map.model.markers.iter_mut().filter(|marker| return MarkerKey::of(marker) == first)
+        {
+            marker.state = MarkerState::Done;
+        }
+        map.model.players = vec![PlayerPlace { world: [30.0, 0.0], ..map.model.players.first().expect("the player").clone() }];
+        panel.show(Ok(map.clone()));
+        assert!(panel.route.as_ref().is_some_and(|route| return route.next_stop().is_none() && route.later() == 39));
+        panel.take_time(&map, Some(0));
+        plan_to_the_end(&mut panel, &context);
+        let route = panel.route.as_ref().expect("the next stretch");
+        assert_eq!((route.here(), route.stops().len(), route.next_stop().map(|stop| return stop.world)), ([30.0, 0.0], 1, Some([30.0, 0.0])));
+        // The time holds for the next route as well.
+        panel.take_time(&map, Some(0));
+        panel.want_route_through(map.model.markers.iter().take(3).map(MarkerKey::of).collect());
+        plan_to_the_end(&mut panel, &context);
+        assert_eq!(count(&panel), Some((1, 1)), "one of the three is done");
     }
 
     #[test]

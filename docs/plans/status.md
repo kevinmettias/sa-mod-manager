@@ -5754,3 +5754,19 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   last. The two questions about the manager itself stay with `report gate`.
 - "Older versions of mods" was "Update retention": see what would go, move the rest to the trash. How many stay for each
   mod is remembered. "Folders of your own mods" was "Development links".
+
+### 2026-12-29 — a route for the time that somebody has
+
+- A route through all that is left had 240 stops in Saints Row 2 and 390 in GTA V. Over the list of its stops stands how
+  long it may take now: 15 or 30 minutes, 1 or 2 hours, or all of it. With a time it leads through as many places around
+  the player as they get done in it, and keeps the others for later. How many that are goes by the last ten hours of
+  playing: how long one thing of the checklist took, with the way to it. Two minutes are reckoned where that is not known.
+- Once its last stop is done, "Another 30 min" plans the next stretch from where the player is then.
+- The choice stands on the card "Your route" of the checklist and of the small window too, and holds until another one
+  is made.
+
+### 2026-12-29 — what is to be done stands before what is only there
+
+- Doors, weapons, health and other places with nothing of the checklist are small coloured squares until the map is near
+  enough for their signs, and grow into them. Under the pointer, and while the list "Places" is open, they show their
+  signs from afar as well. None lies on the dot of the player any more.

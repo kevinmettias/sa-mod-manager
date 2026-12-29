@@ -209,6 +209,7 @@ impl ManagerWindow
             }
             ChecklistAction::PlanRoute(wish) => self.plan_wished_route(wish, None, None),
             ChecklistAction::StepRoute(forward) => self.step_route(forward),
+            ChecklistAction::TakeTime(minutes) => self.take_route_time(minutes),
             ChecklistAction::EndRoute => self.end_route(),
             _ => {}
         }

@@ -38,7 +38,7 @@ pub use self::journal_observation::observe_saves_for_journal;
 pub use self::set_history::{SetHistory, SetRevisionSaves, profile_set_history};
 pub use self::history_readings::HistoryReadings;
 pub use self::history_progress::{HistoryProgress, LeftOutSave, ProgressAtSave, SaveReading, ShownSave, save_before, save_before_a_change};
-pub use self::play_pace::PlayPace;
+pub use self::play_pace::{PlayPace, seconds_for_one};
 pub use self::session_progress::{PlayTime, SessionProgress, progress_by_session};
 pub use self::save_history::{HistorySource, KeptSave, SaveHistory, play_history, play_history_with};
 pub use self::save_place::SavePlace;
