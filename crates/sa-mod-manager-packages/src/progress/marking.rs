@@ -556,6 +556,10 @@ impl<'a> MarkPlanner<'a>
                 _ => return Err(unclear()),
             }
         }
+        else if condition.at_least.is_some() && condition.at_most.is_some()
+        {
+            return Err(unclear());
+        }
         else if let Some(at_least) = &condition.at_least
         {
             match (at_least, meets)

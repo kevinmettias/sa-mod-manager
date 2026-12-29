@@ -118,7 +118,8 @@ pub struct StateCondition
 {
     pub equals: Option<ConditionValue>,
     pub(crate) at_least: Option<ConditionValue>,
-    /// The most the value can be, for a record that is better the lower it is.
+    /// The most the value can be, for a record that is better the lower it is. Beside
+    /// `at_least` it leaves out what stands there before there is a record, such as -1.
     pub(crate) at_most: Option<ConditionValue>,
     pub bit: Option<u8>,
 }
@@ -145,19 +146,19 @@ impl StateCondition
         {
             return Some(equals.matches(value));
         }
-        if let Some(at_least) = &self.at_least
+        if self.at_least.is_none() && self.at_most.is_none()
         {
-            let threshold = at_least.as_f64()?;
-            let actual = value.as_f64()?;
-            return Some(actual.total_cmp(&threshold) != std::cmp::Ordering::Less);
+            return Some(truthy_value(value));
         }
-        if let Some(at_most) = &self.at_most
-        {
-            let limit = at_most.as_f64()?;
-            let actual = value.as_f64()?;
-            return Some(actual.total_cmp(&limit) != std::cmp::Ordering::Greater);
-        }
-        return Some(truthy_value(value));
+        let actual = value.as_f64()?;
+        let is_beyond = |limit: &Option<ConditionValue>, side: std::cmp::Ordering| -> Option<bool> {
+            let Some(limit) = limit else
+            {
+                return Some(false);
+            };
+            return Some(actual.total_cmp(&limit.as_f64()?) == side);
+        };
+        return Some(!is_beyond(&self.at_least, std::cmp::Ordering::Less)? && !is_beyond(&self.at_most, std::cmp::Ordering::Greater)?);
     }
 }
 

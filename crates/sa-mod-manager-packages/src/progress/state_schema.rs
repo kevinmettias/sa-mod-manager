@@ -451,10 +451,9 @@ impl StateSchema
 
 fn validate_condition(category_id: &str, condition: &StateCondition) -> Result<(), AppError>
 {
-    let compared = [&condition.equals, &condition.at_least, &condition.at_most];
-    if compared.into_iter().flatten().count() > 1
+    if condition.equals.is_some() && (condition.at_least.is_some() || condition.at_most.is_some())
     {
-        return Err(invalid(category_id, "state takes only one of `equals`, `at_least` and `at_most`"));
+        return Err(invalid(category_id, "state cannot set `equals` beside `at_least` or `at_most`"));
     }
     if condition.bit.is_some_and(|bit| bit >= 64)
     {

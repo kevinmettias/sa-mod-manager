@@ -3222,6 +3222,151 @@ source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-1
 # Presets: edits offered by name in the save editor and by `saves patch --preset`.
 # A field that has as much already, or more, keeps it under "max" and `at_least`.
 
+# --- Clothes, phones and mission targets (docs/formats/gta-iv-save.md) ---
+
+[[format.array]]
+path = "clothes.tops"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 52996 }
+count = 45
+element = { type = "u32", category = "player", description = "1 once Niko owns it, by the number that the shops give it.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "clothes.legs"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 53180 }
+count = 26
+element = { type = "u32", category = "player", description = "1 once Niko owns it, by the number that the shops give it.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "clothes.shoes"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 53288 }
+count = 20
+element = { type = "u32", category = "player", description = "1 once Niko owns it, by the number that the shops give it.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "clothes.hats"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 53372 }
+count = 4
+element = { type = "u32", category = "player", description = "1 once Niko owns it, by the number that the shops give it.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "clothes.glasses"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 53392 }
+count = 3
+element = { type = "u32", category = "player", description = "1 once Niko owns it, by the number that the shops give it.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "clothes.outfits"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 53408 }
+count = 20
+element = { type = "u32", category = "player", description = "1 once Niko owns it, by the number that the shops give it.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.field]]
+path = "phone.ringtones"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 20852 }
+type = "u32"
+category = "progress"
+description = "One bit for each ringtone the phone has: bit b is CP_RINGTONE_(b+11)."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.field]]
+path = "phone.themes"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 20856 }
+type = "u32"
+category = "progress"
+description = "One bit for each theme the phone has: bit b is CP_ANIMTM_b."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.field]]
+path = "phone.tlad.ringtones"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 20864 }
+type = "u32"
+category = "progress"
+description = "One bit for each ringtone the phone has: bit b is CP_RINGTONE_(b+11)."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.field]]
+path = "phone.tlad.themes"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 20868 }
+type = "u32"
+category = "progress"
+description = "One bit for each theme the phone has: bit b is CP_ANIMTM_b."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.field]]
+path = "phone.tbogt.ringtones"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 20868 }
+type = "u32"
+category = "progress"
+description = "One bit for each ringtone the phone has: bit b is CP_RINGTONE_(b+11)."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.field]]
+path = "phone.tbogt.themes"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 20872 }
+type = "u32"
+category = "progress"
+description = "One bit for each theme the phone has: bit b is CP_ANIMTM_b."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.field]]
+path = "stats.pool_cleared_from_break"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -4573, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Pool games in which the table was cleared from the break (ID 318)."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.field]]
+path = "stats.perfect_bowling_games"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -4529, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Bowling games with 300 points (ID 329)."
+confidence = "verified"
+source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets"
+
+[[format.array]]
+path = "tbogt.clubs_danced"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 140752 }
+count = 3
+element = { type = "u32", category = "progress", description = "1 once the dance in this club reached 200 points: Bahama Mamas, Maisonette 9, Hercules.", confidence = "inferred", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "stats.tbogt.result_number"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -5845, add = [ { field = "stats.block_size", mul = 1 } ] }
+count = 253
+element = { type = "f32", category = "stats", description = "Statistic of this number. The best result of each mission target stands among them, -1 before the mission is played.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
+[[format.array]]
+path = "stats.tbogt.result_whole"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4833, add = [ { field = "stats.block_size", mul = 1 } ] }
+count = 219
+element = { type = "i32", category = "stats", description = "Statistic 253 and up, minus 253, of this number. The best result of each mission target stands among them, -1 before the mission is played.", confidence = "verified", source = "docs/formats/gta-iv-save.md, Clothes, phones and mission targets" }
+
 [[format.preset]]
 id = "health-armour"
 name = "Full health and armour"

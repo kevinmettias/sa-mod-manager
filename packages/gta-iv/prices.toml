@@ -1,0 +1,86 @@
+# What the clothes shops of GTA IV ask, from their scripts. Modo keeps its prices elsewhere, and they are not here.
+
+sign = "$"
+
+[[purse]]
+field = "player.money"
+
+[[price]]
+items = ["clothes/hats-winter-hat", "clothes/hats-army-cap"]
+costs = 8
+
+[[price]]
+items = [
+    "clothes/shoes-gray-sneakers", "clothes/shoes-brown-sneakers", "clothes/shoes-blue-sneakers",
+    "clothes/glasses-glasses", "clothes/glasses-sunglasses",
+]
+costs = 12
+
+[[price]]
+items = [
+    "clothes/shoes-hinterland-boots", "clothes/shoes-dark-hinterland-boots", "clothes/shoes-brown-boots",
+    "clothes/shoes-black-boots",
+]
+costs = 14
+
+[[price]]
+items = [
+    "clothes/tops-spyde-track-top-in-green", "clothes/tops-spyde-track-top-in-maroon",
+    "clothes/tops-spyde-track-top-in-navy", "clothes/legs-track-pants-in-black-and-white",
+    "clothes/legs-track-pants-in-black-and-yellow", "clothes/legs-track-pants-in-navy-and-black",
+    "clothes/legs-track-pants-in-olive-and-black", "clothes/legs-jeans", "clothes/legs-fatigues-in-green",
+    "clothes/legs-fatigues-in-brown", "clothes/legs-fatigues-in-camo",
+]
+costs = 24
+
+[[price]]
+items = [
+    "clothes/tops-flight-jacket-in-sand", "clothes/tops-flight-jacket-in-gray",
+    "clothes/tops-flight-jacket-in-black", "clothes/tops-down-jacket-in-black",
+    "clothes/tops-down-jacket-in-green", "clothes/tops-down-jacket-in-brown",
+]
+costs = 26
+
+[[price]]
+items = [
+    "clothes/tops-leather-jacket-and-cream-track-top", "clothes/tops-leather-jacket-and-blue-track-top",
+    "clothes/tops-leather-jacket-and-black-track-top", "clothes/tops-hinterland-coat-in-sand",
+    "clothes/tops-hinterland-coat-in-navy", "clothes/tops-hinterland-coat-in-brown",
+]
+costs = 36
+
+[[price]]
+items = [
+    "clothes/shoes-black-oxfords", "clothes/shoes-brown-oxfords", "clothes/shoes-beige-oxfords",
+    "clothes/shoes-suede-bucks", "clothes/shoes-black-wingtips", "clothes/shoes-brown-wingtips",
+]
+costs = 200
+
+[[price]]
+items = ["clothes/legs-espresso-slacks", "clothes/legs-charcoal-slacks", "clothes/legs-slate-suit-slacks"]
+costs = 300
+
+[[price]]
+items = [
+    "clothes/outfits-perseus-ash-suit-and-silk-shirt",
+    "clothes/outfits-perseus-charcoal-suit-and-floral-shirt",
+    "clothes/outfits-perseus-slate-suit-and-red-shirt",
+]
+costs = 600
+
+[[price]]
+items = [
+    "clothes/outfits-perseus-onyx-suit", "clothes/outfits-perseus-obsidian-suit",
+    "clothes/outfits-perseus-charcoal-suit", "clothes/outfits-three-button-jacket-in-iron-and-vest",
+    "clothes/outfits-three-button-jacket-in-granite-and-vest",
+    "clothes/outfits-three-button-jacket-in-ebony-and-vest",
+    "clothes/outfits-three-button-jacket-in-lead-and-vest",
+]
+costs = 1000
+
+[[price]]
+items = [
+    "clothes/outfits-perseus-mustard-sport-coat", "clothes/outfits-perseus-cream-sport-coat",
+    "clothes/outfits-perseus-slate-suit",
+]
+costs = 2000

@@ -730,7 +730,7 @@ These stay read-only, with the reason:
 |---|---|
 | Story missions | what the story offers next is in the scripts' data of each contact |
 | Brucie's races | drawn in an order per borough; three protected counters (globals 64679 to 64681) say how far it is |
-| Exotic Exports | the save says how many, not which |
+| Exotic Exports | which car is next is drawn once and stands among the locals of a script; see "Clothes, phones and mission targets" |
 | Assassinations, drug deliveries, bike thefts, dirty laundry | a job script that is saved while it runs holds the job it is at and finishes the series itself (`bell3p.sco`, `jacob3p.sco`, `jim3p.sco`, `stubbs3p.sco`) |
 | Car thefts | `car_theft_texts.sco`, saved while it runs, counts the cars in a variable of its own |
 | Special abilities | the friend's entry in the phone holds the ability too |
@@ -1038,3 +1038,49 @@ Sources: [galaxygas/Eyefinder PR #13](https://github.com/galaxygas/Eyefinder/pul
 [GTAmodding/GTAIV-Issues-List #218](https://github.com/GTAmodding/GTAIV-Issues-List/issues/218),
 [GTAMods Saves (GTA 4)](https://gtamods.com/wiki/Saves_(GTA_4)) and
 [GTAMods List of statistics (GTA4)](https://gtamods.com/wiki/List_of_statistics_(GTA4)).
+
+## Clothes, phones and mission targets
+
+Read 2026-12-28 from the scripts of the three games and compared with seven saves. Global `g` stands in block 3 at
+20076 + 4 g after the size; an array is its length and then its elements.
+
+**Clothes (base game only).** One word for each garment, 1 once it is owned: tops from global 8230, pants 8276, shoes
+8303, hats 8324, glasses 8329, outfits 8333. The arrays are longer than what the game gives out. The shop scripts
+`binco_brook_s` (the Russian shop, 34 pieces), `modo_manhat_5` (24) and `perseus_manhat_8` (22) name the number, the
+price and the text of each piece; Modo's prices are elsewhere. Five come from a mission or from Happiness Island: top 27
+(`happytshirt`), top 43 (`gerry2`), hat 3 (`packie3`), outfits 15 (`jimmy3`) and 16 (`ray2`). *Verified: SGTA400 has
+exactly these 85, and its 22 purchases at Perseus for $16,900 are the prices of the list; SGTA404 and SGTA412 have the
+nine that Niko starts with.* The shops of the episodes are never started.
+
+**Phone.** Bit `b` of the ringtones is `CP_RINGTONE_(b+11)`, bit `b` of the themes is `CP_ANIMTM_b`:
+
+| | GTA IV | The Lost and Damned | The Ballad of Gay Tony |
+|---|---|---|---|
+| Ringtones | global 194 | 197 | 198 |
+| Themes | global 195 | 198 | 199 |
+
+22 ringtones (bits 5 to 24, 27, 28) and 12 themes (bits 1 to 12) are sold. Bits 25 and 26 are the song of the busker,
+which `ambbusker.sco` gives with the third gift; no save here has them, and they are in no list.
+
+**Mission targets of The Ballad of Gay Tony.** `main.sco` (194990 to 207451) works the score of a mission out from 2 to
+7 targets. It keeps the best result of each one in a statistic of its own (1 to 39, 121 to 179, 238 to 252, 335 to 358,
+423 to 428, 462, 470, 471), -1 before the mission is played. The limits are in global 43139 + 12 m + w for mission m in
+the order of the scores: w 0 and 1 the time, 2 and 3 the damage at most, 4 headshots, 5 accuracy, 6 speed (the statistic
+divided by 1,670), 7 vehicles destroyed, 11 milliseconds, which are compared in whole seconds. The special targets are
+1. *Verified: SGTA402 has 100% in every mission and meets all 107; the scores of SGTA403 follow from its targets.* Two of
+the 109 are left out, the damage in "I Luv LC", because their statistics were not found. The statistic of the helicopter
+damage in "Not So Fast" is 462, inferred from the saves in which that mission was not played.
+
+**Other finds**
+
+- Statistic 318 counts pool games cleared from the break, and 329 bowling games with 300 points.
+- Globals 30169 to 30171 of The Ballad of Gay Tony are 1 once the dance reached 200 points in Bahama Mamas, Maisonette 9
+  and Hercules. The order of the clubs is inferred.
+- Global 10982 + 84 c + 41 is 1 while a friend offers help: c is 0 for Roman, 3 Little Jacob, 7 Dwayne, 8 Brucie, 13
+  Packie. It follows from a liking of 75, which the friendships of the checklist show already.
+- **Stevie's cars and Exotic Exports by name.** Both orders are drawn once and stand among the locals of a script that is
+  saved while it runs: `car_theft_texts`, local 515 on the order and 546 the place in it, and `roman10p`, local 552 on ten
+  rows of car, place and position. The locals begin 134 bytes after the first letter of the script's name in its record.
+  The script is gone from the save before the job starts, so its place cannot be given in the layout, and the checklist
+  still counts these cars without their names. *Verified on one save each: both orders are permutations.*
+- Comedy and cabaret acts, websites, television and the song service keep nothing for each one.

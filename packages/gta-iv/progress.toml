@@ -725,6 +725,8 @@ early = { level = "note" }
 item = [
     { id = "darts-180", name = "Darts: 180 with three darts", state = { field = "stats.darts_180s", at_least = 1 } },
     { id = "invited_in", name = "Invited in by a date", state = { field = "stats.scored_with_girl", at_least = 1 } },
+    { id = "bowling-300", name = "Bowling: a perfect game of 300", state = { field = "stats.perfect_bowling_games", at_least = 1 } },
+    { id = "pool-cleared", name = "Pool: clear the table from the break", state = { field = "stats.pool_cleared_from_break", at_least = 1 } },
 ]
 
 [[category]]
@@ -1489,6 +1491,396 @@ item = [
 # --------------------------
 # What the fields have to be
 # --------------------------
+
+# -------------------------------------------------------
+# Clothes, phones and mission targets: none gives a point
+# -------------------------------------------------------
+
+# One word for each garment, 1 once it is owned. The wardrobe and the shops go by it. The lists hold more places
+# than there are garments; what no shop and no mission gives is left out.
+[[category]]
+id = "clothes"
+name = "Clothes"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+early = { level = "note" }
+mark = { never = "it was not tried whether the wardrobe follows an edit", by_hand = "risky" }
+item = [
+    { id = "tops-leather-jacket-and-cream-track-top", name = "Tops: Leather jacket and cream track top", state = { field = "clothes.tops[0]" } },
+    { id = "tops-leather-jacket-and-blue-track-top", name = "Tops: Leather jacket and blue track top", state = { field = "clothes.tops[1]" } },
+    { id = "tops-leather-jacket-and-black-track-top", name = "Tops: Leather jacket and black track top", state = { field = "clothes.tops[2]" } },
+    { id = "tops-flight-jacket-in-sand", name = "Tops: Flight jacket in sand", state = { field = "clothes.tops[3]" } },
+    { id = "tops-flight-jacket-in-gray", name = "Tops: Flight jacket in gray", state = { field = "clothes.tops[4]" } },
+    { id = "tops-flight-jacket-in-black", name = "Tops: Flight jacket in black", state = { field = "clothes.tops[5]" } },
+    { id = "tops-down-jacket-in-black", name = "Tops: Down jacket in black", state = { field = "clothes.tops[6]" } },
+    { id = "tops-down-jacket-in-green", name = "Tops: Down jacket in green", state = { field = "clothes.tops[7]" } },
+    { id = "tops-down-jacket-in-brown", name = "Tops: Down jacket in brown", state = { field = "clothes.tops[8]" } },
+    { id = "tops-spyde-track-top-in-green", name = "Tops: Spyde track top in green", state = { field = "clothes.tops[9]" } },
+    { id = "tops-spyde-track-top-in-maroon", name = "Tops: Spyde track top in maroon", state = { field = "clothes.tops[10]" } },
+    { id = "tops-spyde-track-top-in-navy", name = "Tops: Spyde track top in navy", state = { field = "clothes.tops[11]" } },
+    { id = "tops-hinterland-coat-in-sand", name = "Tops: Hinterland coat in sand", state = { field = "clothes.tops[12]" } },
+    { id = "tops-hinterland-coat-in-navy", name = "Tops: Hinterland coat in navy", state = { field = "clothes.tops[13]" } },
+    { id = "tops-hinterland-coat-in-brown", name = "Tops: Hinterland coat in brown", state = { field = "clothes.tops[14]" } },
+    { id = "tops-ski-jacket-in-black", name = "Tops: Ski jacket in black", state = { field = "clothes.tops[15]" } },
+    { id = "tops-ski-jacket-in-gray", name = "Tops: Ski jacket in gray", state = { field = "clothes.tops[16]" } },
+    { id = "tops-ski-jacket-in-brown", name = "Tops: Ski jacket in brown", state = { field = "clothes.tops[17]" } },
+    { id = "tops-striped-shirt", name = "Tops: Striped shirt", state = { field = "clothes.tops[18]" } },
+    { id = "tops-plaid-shirt", name = "Tops: Plaid shirt", state = { field = "clothes.tops[19]" } },
+    { id = "tops-silk-shirt", name = "Tops: Silk shirt", state = { field = "clothes.tops[20]" } },
+    { id = "tops-golf-jacket-in-sand", name = "Tops: Golf jacket in sand", state = { field = "clothes.tops[21]" } },
+    { id = "tops-golf-jacket-in-green", name = "Tops: Golf jacket in green", state = { field = "clothes.tops[22]" } },
+    { id = "tops-golf-jacket-in-gray", name = "Tops: Golf jacket in gray", state = { field = "clothes.tops[23]" } },
+    { id = "tops-dark-knit", name = "Tops: Dark knit", state = { field = "clothes.tops[24]" } },
+    { id = "tops-brown-knit", name = "Tops: Brown knit", state = { field = "clothes.tops[25]" } },
+    { id = "tops-striped-knit", name = "Tops: Striped knit", state = { field = "clothes.tops[26]" } },
+    { id = "tops-sweater-from-happiness-island", name = "Tops: Sweater from Happiness Island", state = { field = "clothes.tops[27]" } },
+    { id = "tops-motorcycle-jacket", name = "Tops: Motorcycle jacket", state = { field = "clothes.tops[43]" } },
+    { id = "legs-track-pants-in-black-and-white", name = "Pants: Track pants in black and white", state = { field = "clothes.legs[0]" } },
+    { id = "legs-track-pants-in-black-and-yellow", name = "Pants: Track pants in black and yellow", state = { field = "clothes.legs[1]" } },
+    { id = "legs-track-pants-in-navy-and-black", name = "Pants: Track pants in navy and black", state = { field = "clothes.legs[2]" } },
+    { id = "legs-track-pants-in-olive-and-black", name = "Pants: Track pants in olive and black", state = { field = "clothes.legs[3]" } },
+    { id = "legs-jeans", name = "Pants: Jeans", state = { field = "clothes.legs[4]" } },
+    { id = "legs-fatigues-in-green", name = "Pants: Fatigues in green", state = { field = "clothes.legs[5]" } },
+    { id = "legs-fatigues-in-brown", name = "Pants: Fatigues in brown", state = { field = "clothes.legs[6]" } },
+    { id = "legs-fatigues-in-camo", name = "Pants: Fatigues in camo", state = { field = "clothes.legs[7]" } },
+    { id = "legs-stonewashed-jeans", name = "Pants: Stonewashed jeans", state = { field = "clothes.legs[8]" } },
+    { id = "legs-black-jeans", name = "Pants: Black jeans", state = { field = "clothes.legs[9]" } },
+    { id = "legs-blue-jeans", name = "Pants: Blue jeans", state = { field = "clothes.legs[10]" } },
+    { id = "legs-brown-pants", name = "Pants: Brown pants", state = { field = "clothes.legs[11]" } },
+    { id = "legs-black-chinos", name = "Pants: Black chinos", state = { field = "clothes.legs[12]" } },
+    { id = "legs-chinos", name = "Pants: Chinos", state = { field = "clothes.legs[13]" } },
+    { id = "legs-espresso-slacks", name = "Pants: Espresso slacks", state = { field = "clothes.legs[14]" } },
+    { id = "legs-charcoal-slacks", name = "Pants: Charcoal slacks", state = { field = "clothes.legs[15]" } },
+    { id = "legs-slate-suit-slacks", name = "Pants: Slate suit slacks", state = { field = "clothes.legs[16]" } },
+    { id = "shoes-hinterland-boots", name = "Shoes: Hinterland boots", state = { field = "clothes.shoes[0]" } },
+    { id = "shoes-dark-hinterland-boots", name = "Shoes: Dark Hinterland boots", state = { field = "clothes.shoes[1]" } },
+    { id = "shoes-brown-boots", name = "Shoes: Brown boots", state = { field = "clothes.shoes[2]" } },
+    { id = "shoes-black-boots", name = "Shoes: Black boots", state = { field = "clothes.shoes[3]" } },
+    { id = "shoes-gray-sneakers", name = "Shoes: Gray sneakers", state = { field = "clothes.shoes[4]" } },
+    { id = "shoes-brown-sneakers", name = "Shoes: Brown sneakers", state = { field = "clothes.shoes[5]" } },
+    { id = "shoes-blue-sneakers", name = "Shoes: Blue sneakers", state = { field = "clothes.shoes[6]" } },
+    { id = "shoes-white-tennis-shoes", name = "Shoes: White tennis shoes", state = { field = "clothes.shoes[7]" } },
+    { id = "shoes-white-and-brown-tennis-shoes", name = "Shoes: White and brown tennis shoes", state = { field = "clothes.shoes[8]" } },
+    { id = "shoes-white-and-red-tennis-shoes", name = "Shoes: White and red tennis shoes", state = { field = "clothes.shoes[9]" } },
+    { id = "shoes-brown-moccasins", name = "Shoes: Brown moccasins", state = { field = "clothes.shoes[10]" } },
+    { id = "shoes-black-moccasins", name = "Shoes: Black moccasins", state = { field = "clothes.shoes[11]" } },
+    { id = "shoes-gray-moccasins", name = "Shoes: Gray moccasins", state = { field = "clothes.shoes[12]" } },
+    { id = "shoes-black-oxfords", name = "Shoes: Black oxfords", state = { field = "clothes.shoes[13]" } },
+    { id = "shoes-brown-oxfords", name = "Shoes: Brown oxfords", state = { field = "clothes.shoes[14]" } },
+    { id = "shoes-beige-oxfords", name = "Shoes: Beige oxfords", state = { field = "clothes.shoes[15]" } },
+    { id = "shoes-suede-bucks", name = "Shoes: Suede bucks", state = { field = "clothes.shoes[16]" } },
+    { id = "shoes-black-wingtips", name = "Shoes: Black wingtips", state = { field = "clothes.shoes[17]" } },
+    { id = "shoes-brown-wingtips", name = "Shoes: Brown wingtips", state = { field = "clothes.shoes[18]" } },
+    { id = "hats-winter-hat", name = "Hats: Winter hat", state = { field = "clothes.hats[0]" } },
+    { id = "hats-army-cap", name = "Hats: Army cap", state = { field = "clothes.hats[1]" } },
+    { id = "hats-balaclava", name = "Hats: Balaclava", state = { field = "clothes.hats[3]" } },
+    { id = "glasses-glasses", name = "Glasses: Glasses", state = { field = "clothes.glasses[0]" } },
+    { id = "glasses-sunglasses", name = "Glasses: Sunglasses", state = { field = "clothes.glasses[2]" } },
+    { id = "outfits-perseus-onyx-suit", name = "Outfits: Perseus onyx suit", state = { field = "clothes.outfits[2]" } },
+    { id = "outfits-perseus-obsidian-suit", name = "Outfits: Perseus obsidian suit", state = { field = "clothes.outfits[3]" } },
+    { id = "outfits-perseus-charcoal-suit", name = "Outfits: Perseus charcoal suit", state = { field = "clothes.outfits[4]" } },
+    { id = "outfits-perseus-mustard-sport-coat", name = "Outfits: Perseus mustard sport coat", state = { field = "clothes.outfits[5]" } },
+    { id = "outfits-perseus-cream-sport-coat", name = "Outfits: Perseus cream sport coat", state = { field = "clothes.outfits[6]" } },
+    { id = "outfits-perseus-slate-suit", name = "Outfits: Perseus slate suit", state = { field = "clothes.outfits[7]" } },
+    { id = "outfits-three-button-jacket-in-iron-and-vest", name = "Outfits: Three-button jacket in iron and vest", state = { field = "clothes.outfits[8]" } },
+    { id = "outfits-three-button-jacket-in-granite-and-vest", name = "Outfits: Three-button jacket in granite and vest", state = { field = "clothes.outfits[9]" } },
+    { id = "outfits-three-button-jacket-in-ebony-and-vest", name = "Outfits: Three-button jacket in ebony and vest", state = { field = "clothes.outfits[10]" } },
+    { id = "outfits-three-button-jacket-in-lead-and-vest", name = "Outfits: Three-button jacket in lead and vest", state = { field = "clothes.outfits[11]" } },
+    { id = "outfits-perseus-ash-suit-and-silk-shirt", name = "Outfits: Perseus ash suit and silk shirt", state = { field = "clothes.outfits[12]" } },
+    { id = "outfits-perseus-charcoal-suit-and-floral-shirt", name = "Outfits: Perseus charcoal suit and floral shirt", state = { field = "clothes.outfits[13]" } },
+    { id = "outfits-perseus-slate-suit-and-red-shirt", name = "Outfits: Perseus slate suit and red shirt", state = { field = "clothes.outfits[14]" } },
+    { id = "outfits-doctors-scrubs", name = "Outfits: Doctor's scrubs", state = { field = "clothes.outfits[15]" } },
+    { id = "outfits-trash-collector", name = "Outfits: Trash collector", state = { field = "clothes.outfits[16]" } },
+]
+
+# The 22 that are sold. A phone starts with five others, and the busker gives two more.
+[[category]]
+id = "ringtones"
+name = "Ringtones"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+early = { level = "note" }
+item = [
+    { id = "tone-109", name = "109", state = { field = "phone.ringtones", bit = 5 } },
+    { id = "tone-bassmatic", name = "Bassmatic", state = { field = "phone.ringtones", bit = 6 } },
+    { id = "tone-credit-check", name = "Credit Check", state = { field = "phone.ringtones", bit = 7 } },
+    { id = "tone-drive", name = "Drive", state = { field = "phone.ringtones", bit = 8 } },
+    { id = "tone-funk-in-time", name = "Funk In Time", state = { field = "phone.ringtones", bit = 9 } },
+    { id = "tone-get-down", name = "Get Down", state = { field = "phone.ringtones", bit = 10 } },
+    { id = "tone-into-something", name = "Into Something", state = { field = "phone.ringtones", bit = 11 } },
+    { id = "tone-mine-until-monday", name = "Mine Until Monday", state = { field = "phone.ringtones", bit = 12 } },
+    { id = "tone-take-the-pain", name = "Take The Pain", state = { field = "phone.ringtones", bit = 13 } },
+    { id = "tone-the-one-for-me", name = "The One for Me", state = { field = "phone.ringtones", bit = 14 } },
+    { id = "tone-tonight", name = "Tonight", state = { field = "phone.ringtones", bit = 15 } },
+    { id = "tone-beheading", name = "Beheading", state = { field = "phone.ringtones", bit = 16 } },
+    { id = "tone-champagne", name = "Champagne", state = { field = "phone.ringtones", bit = 17 } },
+    { id = "tone-diamonds", name = "Diamonds", state = { field = "phone.ringtones", bit = 18 } },
+    { id = "tone-flat-line", name = "Flat Line", state = { field = "phone.ringtones", bit = 19 } },
+    { id = "tone-hooker", name = "Hooker", state = { field = "phone.ringtones", bit = 20 } },
+    { id = "tone-jet", name = "Jet", state = { field = "phone.ringtones", bit = 21 } },
+    { id = "tone-lesbians", name = "Lesbians", state = { field = "phone.ringtones", bit = 22 } },
+    { id = "tone-money-counter", name = "Money Counter", state = { field = "phone.ringtones", bit = 23 } },
+    { id = "tone-old-bitch", name = "Old Bitch", state = { field = "phone.ringtones", bit = 24 } },
+    { id = "tone-dragon-brain", name = "Dragon Brain", state = { field = "phone.ringtones", bit = 27 } },
+    { id = "tone-science-of-crime", name = "Science of Crime", state = { field = "phone.ringtones", bit = 28 } },
+]
+
+# The twelve that are sold.
+[[category]]
+id = "phone_themes"
+name = "Phone themes"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+early = { level = "note" }
+item = [
+    { id = "theme-sprunk", name = "Sprunk", state = { field = "phone.themes", bit = 1 } },
+    { id = "theme-burgershot", name = "Burgershot", state = { field = "phone.themes", bit = 2 } },
+    { id = "theme-cluckin-bell", name = "Cluckin Bell", state = { field = "phone.themes", bit = 3 } },
+    { id = "theme-ecola", name = "eCola", state = { field = "phone.themes", bit = 4 } },
+    { id = "theme-heat", name = "Heat", state = { field = "phone.themes", bit = 5 } },
+    { id = "theme-release-gum", name = "Release Gum", state = { field = "phone.themes", bit = 6 } },
+    { id = "theme-metv", name = "meTV", state = { field = "phone.themes", bit = 7 } },
+    { id = "theme-perseus", name = "Perseus", state = { field = "phone.themes", bit = 8 } },
+    { id = "theme-honkers", name = "Honkers", state = { field = "phone.themes", bit = 9 } },
+    { id = "theme-hooker-cnt", name = "Hooker CNT", state = { field = "phone.themes", bit = 10 } },
+    { id = "theme-rusty-brown", name = "Rusty Brown", state = { field = "phone.themes", bit = 11 } },
+    { id = "theme-vip", name = "VIP", state = { field = "phone.themes", bit = 12 } },
+]
+
+[[category]]
+id = "tlad_ringtones"
+name = "Ringtones"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+early = { level = "note" }
+item = [
+    { id = "tlad-tone-109", name = "109", state = { field = "phone.tlad.ringtones", bit = 5 } },
+    { id = "tlad-tone-bassmatic", name = "Bassmatic", state = { field = "phone.tlad.ringtones", bit = 6 } },
+    { id = "tlad-tone-credit-check", name = "Credit Check", state = { field = "phone.tlad.ringtones", bit = 7 } },
+    { id = "tlad-tone-drive", name = "Drive", state = { field = "phone.tlad.ringtones", bit = 8 } },
+    { id = "tlad-tone-funk-in-time", name = "Funk In Time", state = { field = "phone.tlad.ringtones", bit = 9 } },
+    { id = "tlad-tone-get-down", name = "Get Down", state = { field = "phone.tlad.ringtones", bit = 10 } },
+    { id = "tlad-tone-into-something", name = "Into Something", state = { field = "phone.tlad.ringtones", bit = 11 } },
+    { id = "tlad-tone-mine-until-monday", name = "Mine Until Monday", state = { field = "phone.tlad.ringtones", bit = 12 } },
+    { id = "tlad-tone-take-the-pain", name = "Take The Pain", state = { field = "phone.tlad.ringtones", bit = 13 } },
+    { id = "tlad-tone-the-one-for-me", name = "The One for Me", state = { field = "phone.tlad.ringtones", bit = 14 } },
+    { id = "tlad-tone-tonight", name = "Tonight", state = { field = "phone.tlad.ringtones", bit = 15 } },
+    { id = "tlad-tone-beheading", name = "Beheading", state = { field = "phone.tlad.ringtones", bit = 16 } },
+    { id = "tlad-tone-champagne", name = "Champagne", state = { field = "phone.tlad.ringtones", bit = 17 } },
+    { id = "tlad-tone-diamonds", name = "Diamonds", state = { field = "phone.tlad.ringtones", bit = 18 } },
+    { id = "tlad-tone-flat-line", name = "Flat Line", state = { field = "phone.tlad.ringtones", bit = 19 } },
+    { id = "tlad-tone-hooker", name = "Hooker", state = { field = "phone.tlad.ringtones", bit = 20 } },
+    { id = "tlad-tone-jet", name = "Jet", state = { field = "phone.tlad.ringtones", bit = 21 } },
+    { id = "tlad-tone-lesbians", name = "Lesbians", state = { field = "phone.tlad.ringtones", bit = 22 } },
+    { id = "tlad-tone-money-counter", name = "Money Counter", state = { field = "phone.tlad.ringtones", bit = 23 } },
+    { id = "tlad-tone-old-bitch", name = "Old Bitch", state = { field = "phone.tlad.ringtones", bit = 24 } },
+    { id = "tlad-tone-dragon-brain", name = "Dragon Brain", state = { field = "phone.tlad.ringtones", bit = 27 } },
+    { id = "tlad-tone-science-of-crime", name = "Science of Crime", state = { field = "phone.tlad.ringtones", bit = 28 } },
+]
+
+[[category]]
+id = "tlad_phone_themes"
+name = "Phone themes"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+early = { level = "note" }
+item = [
+    { id = "tlad-theme-sprunk", name = "Sprunk", state = { field = "phone.tlad.themes", bit = 1 } },
+    { id = "tlad-theme-burgershot", name = "Burgershot", state = { field = "phone.tlad.themes", bit = 2 } },
+    { id = "tlad-theme-cluckin-bell", name = "Cluckin Bell", state = { field = "phone.tlad.themes", bit = 3 } },
+    { id = "tlad-theme-ecola", name = "eCola", state = { field = "phone.tlad.themes", bit = 4 } },
+    { id = "tlad-theme-heat", name = "Heat", state = { field = "phone.tlad.themes", bit = 5 } },
+    { id = "tlad-theme-release-gum", name = "Release Gum", state = { field = "phone.tlad.themes", bit = 6 } },
+    { id = "tlad-theme-metv", name = "meTV", state = { field = "phone.tlad.themes", bit = 7 } },
+    { id = "tlad-theme-perseus", name = "Perseus", state = { field = "phone.tlad.themes", bit = 8 } },
+    { id = "tlad-theme-honkers", name = "Honkers", state = { field = "phone.tlad.themes", bit = 9 } },
+    { id = "tlad-theme-hooker-cnt", name = "Hooker CNT", state = { field = "phone.tlad.themes", bit = 10 } },
+    { id = "tlad-theme-rusty-brown", name = "Rusty Brown", state = { field = "phone.tlad.themes", bit = 11 } },
+    { id = "tlad-theme-vip", name = "VIP", state = { field = "phone.tlad.themes", bit = 12 } },
+]
+
+[[category]]
+id = "tbogt_ringtones"
+name = "Ringtones"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+early = { level = "note" }
+item = [
+    { id = "tbogt-tone-109", name = "109", state = { field = "phone.tbogt.ringtones", bit = 5 } },
+    { id = "tbogt-tone-bassmatic", name = "Bassmatic", state = { field = "phone.tbogt.ringtones", bit = 6 } },
+    { id = "tbogt-tone-credit-check", name = "Credit Check", state = { field = "phone.tbogt.ringtones", bit = 7 } },
+    { id = "tbogt-tone-drive", name = "Drive", state = { field = "phone.tbogt.ringtones", bit = 8 } },
+    { id = "tbogt-tone-funk-in-time", name = "Funk In Time", state = { field = "phone.tbogt.ringtones", bit = 9 } },
+    { id = "tbogt-tone-get-down", name = "Get Down", state = { field = "phone.tbogt.ringtones", bit = 10 } },
+    { id = "tbogt-tone-into-something", name = "Into Something", state = { field = "phone.tbogt.ringtones", bit = 11 } },
+    { id = "tbogt-tone-mine-until-monday", name = "Mine Until Monday", state = { field = "phone.tbogt.ringtones", bit = 12 } },
+    { id = "tbogt-tone-take-the-pain", name = "Take The Pain", state = { field = "phone.tbogt.ringtones", bit = 13 } },
+    { id = "tbogt-tone-the-one-for-me", name = "The One for Me", state = { field = "phone.tbogt.ringtones", bit = 14 } },
+    { id = "tbogt-tone-tonight", name = "Tonight", state = { field = "phone.tbogt.ringtones", bit = 15 } },
+    { id = "tbogt-tone-beheading", name = "Beheading", state = { field = "phone.tbogt.ringtones", bit = 16 } },
+    { id = "tbogt-tone-champagne", name = "Champagne", state = { field = "phone.tbogt.ringtones", bit = 17 } },
+    { id = "tbogt-tone-diamonds", name = "Diamonds", state = { field = "phone.tbogt.ringtones", bit = 18 } },
+    { id = "tbogt-tone-flat-line", name = "Flat Line", state = { field = "phone.tbogt.ringtones", bit = 19 } },
+    { id = "tbogt-tone-hooker", name = "Hooker", state = { field = "phone.tbogt.ringtones", bit = 20 } },
+    { id = "tbogt-tone-jet", name = "Jet", state = { field = "phone.tbogt.ringtones", bit = 21 } },
+    { id = "tbogt-tone-lesbians", name = "Lesbians", state = { field = "phone.tbogt.ringtones", bit = 22 } },
+    { id = "tbogt-tone-money-counter", name = "Money Counter", state = { field = "phone.tbogt.ringtones", bit = 23 } },
+    { id = "tbogt-tone-old-bitch", name = "Old Bitch", state = { field = "phone.tbogt.ringtones", bit = 24 } },
+    { id = "tbogt-tone-dragon-brain", name = "Dragon Brain", state = { field = "phone.tbogt.ringtones", bit = 27 } },
+    { id = "tbogt-tone-science-of-crime", name = "Science of Crime", state = { field = "phone.tbogt.ringtones", bit = 28 } },
+]
+
+[[category]]
+id = "tbogt_phone_themes"
+name = "Phone themes"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+early = { level = "note" }
+item = [
+    { id = "tbogt-theme-sprunk", name = "Sprunk", state = { field = "phone.tbogt.themes", bit = 1 } },
+    { id = "tbogt-theme-burgershot", name = "Burgershot", state = { field = "phone.tbogt.themes", bit = 2 } },
+    { id = "tbogt-theme-cluckin-bell", name = "Cluckin Bell", state = { field = "phone.tbogt.themes", bit = 3 } },
+    { id = "tbogt-theme-ecola", name = "eCola", state = { field = "phone.tbogt.themes", bit = 4 } },
+    { id = "tbogt-theme-heat", name = "Heat", state = { field = "phone.tbogt.themes", bit = 5 } },
+    { id = "tbogt-theme-release-gum", name = "Release Gum", state = { field = "phone.tbogt.themes", bit = 6 } },
+    { id = "tbogt-theme-metv", name = "meTV", state = { field = "phone.tbogt.themes", bit = 7 } },
+    { id = "tbogt-theme-perseus", name = "Perseus", state = { field = "phone.tbogt.themes", bit = 8 } },
+    { id = "tbogt-theme-honkers", name = "Honkers", state = { field = "phone.tbogt.themes", bit = 9 } },
+    { id = "tbogt-theme-hooker-cnt", name = "Hooker CNT", state = { field = "phone.tbogt.themes", bit = 10 } },
+    { id = "tbogt-theme-rusty-brown", name = "Rusty Brown", state = { field = "phone.tbogt.themes", bit = 11 } },
+    { id = "tbogt-theme-vip", name = "VIP", state = { field = "phone.tbogt.themes", bit = 12 } },
+]
+
+# What a mission shows as its targets when it is over. The game keeps the best result of each one by itself, so they
+# need not be met in the same run, and -1 before the mission was played. The limits are those of the script.
+[[category]]
+id = "tbogt_mission_targets"
+name = "Targets of the missions"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+early = { level = "note", reason = "it is the result of a mission that was not played yet" }
+mark = { never = "the score of the mission is worked out from all of its targets", by_hand = "note" }
+item = [
+    { id = "i-luv-lc-time", name = "I Luv LC: 4:30 or less", state = { field = "stats.tbogt.result_number[122]", at_least = 0, at_most = 270000 } },
+    { id = "chinese-takeout-time", name = "Chinese Takeout: 5:20 or less", state = { field = "stats.tbogt.result_whole[83]", at_least = 0, at_most = 320000 } },
+    { id = "chinese-takeout-10-damage-to-you", name = "Chinese Takeout: 10% damage to you or less", state = { field = "stats.tbogt.result_whole[84]", at_least = 0, at_most = 10 } },
+    { id = "chinese-takeout-70-accuracy", name = "Chinese Takeout: 70% accuracy", state = { field = "stats.tbogt.result_whole[85]", at_least = 70 }, amount = { called = "%" } },
+    { id = "chinese-takeout-100-headshots", name = "Chinese Takeout: 100% headshots", state = { field = "stats.tbogt.result_whole[86]", at_least = 1 } },
+    { id = "practice-swing-time", name = "Practice Swing: 4:00 or less", state = { field = "stats.tbogt.result_whole[88]", at_least = 0, at_most = 240000 } },
+    { id = "practice-swing-50-damage-to-you", name = "Practice Swing: 50% damage to you or less", state = { field = "stats.tbogt.result_whole[89]", at_least = 0, at_most = 50 } },
+    { id = "practice-swing-70-accuracy", name = "Practice Swing: 70% accuracy", state = { field = "stats.tbogt.result_whole[91]", at_least = 70 }, amount = { called = "%" } },
+    { id = "practice-swing-11-headshots", name = "Practice Swing: 11 headshots", state = { field = "stats.tbogt.result_whole[90]", at_least = 11 }, amount = { called = "headshots" } },
+    { id = "practice-swing-100-golf-accuracy", name = "Practice Swing: 100% golf accuracy", state = { field = "stats.tbogt.result_whole[92]", at_least = 1 } },
+    { id = "blog-this-first-part-time", name = "Blog This!, first part: 2:30 or less", state = { field = "stats.tbogt.result_whole[94]", at_least = 0, at_most = 150000 } },
+    { id = "blog-this-first-part-no-damage-to-the-car", name = "Blog This!, first part: no damage to the car", state = { field = "stats.tbogt.result_whole[95]", at_least = 0, at_most = 0 } },
+    { id = "blog-this-second-part-time", name = "Blog This!, second part: 2:10 or less", state = { field = "stats.tbogt.result_whole[103]", at_least = 0, at_most = 130000 } },
+    { id = "blog-this-second-part-no-damage-to-you", name = "Blog This!, second part: no damage to you", state = { field = "stats.tbogt.result_whole[104]", at_least = 0, at_most = 0 } },
+    { id = "blog-this-second-part-time-to-catch-the-blogger", name = "Blog This!, second part: time to catch the blogger, 8 seconds or less", state = { field = "stats.tbogt.result_whole[105]", at_least = 0, at_most = 8999 } },
+    { id = "boulevard-baby-time", name = "Boulevard Baby: 3:10 or less", state = { field = "stats.tbogt.result_whole[97]", at_least = 0, at_most = 190000 } },
+    { id = "boulevard-baby-40-damage-to-you", name = "Boulevard Baby: 40% damage to you or less", state = { field = "stats.tbogt.result_whole[99]", at_least = 0, at_most = 40 } },
+    { id = "boulevard-baby-good-guy", name = "Boulevard Baby: Good Guy", state = { field = "stats.tbogt.result_whole[101]", at_least = 1 } },
+    { id = "boulevard-baby-groove-on", name = "Boulevard Baby: Groove On", state = { field = "stats.tbogt.result_whole[100]", at_least = 1 } },
+    { id = "bang-bang-time", name = "Bang Bang: 5:00 or less", state = { field = "stats.tbogt.result_number[239]", at_least = 0, at_most = 300000 } },
+    { id = "bang-bang-50-damage-to-you", name = "Bang Bang: 50% damage to you or less", state = { field = "stats.tbogt.result_number[240]", at_least = 0, at_most = 50 } },
+    { id = "bang-bang-no-bombs-wasted", name = "Bang Bang: No Bombs Wasted", state = { field = "stats.tbogt.result_number[241]", at_least = 1 } },
+    { id = "frosting-on-the-cake-time", name = "Frosting on the Cake: 5:45 or less", state = { field = "stats.tbogt.result_number[248]", at_least = 0, at_most = 345000 } },
+    { id = "frosting-on-the-cake-50-damage-to-you", name = "Frosting on the Cake: 50% damage to you or less", state = { field = "stats.tbogt.result_number[249]", at_least = 0, at_most = 50 } },
+    { id = "frosting-on-the-cake-bomb-accuracy", name = "Frosting on the Cake: Bomb Accuracy", state = { field = "stats.tbogt.result_number[250]", at_least = 1 } },
+    { id = "frosting-on-the-cake-time-to-escape-the-cops", name = "Frosting on the Cake: time to escape the cops, 35 seconds or less", state = { field = "stats.tbogt.result_number[251]", at_least = 0, at_most = 35999 } },
+    { id = "not-so-fast-time", name = "Not So Fast: 4:35 or less", state = { field = "stats.tbogt.result_whole[217]", at_least = 0, at_most = 275000 } },
+    { id = "not-so-fast-20-damage-to-you", name = "Not So Fast: 20% damage to you or less", state = { field = "stats.tbogt.result_whole[218]", at_least = 0, at_most = 20 } },
+    { id = "not-so-fast-80-damage-to-the-helicopter", name = "Not So Fast: 80% damage to the helicopter or less", state = { field = "stats.tbogt.result_whole[209]", at_least = 0, at_most = 80 } },
+    { id = "ladies-night-time", name = "Ladies' Night: 8:50 or less", state = { field = "stats.tbogt.result_number[176]", at_least = 0, at_most = 530000 } },
+    { id = "ladies-night-no-damage-to-the-car", name = "Ladies' Night: no damage to the car", state = { field = "stats.tbogt.result_number[177]", at_least = 0, at_most = 0 } },
+    { id = "ladies-night-close-pursuit", name = "Ladies' Night: Close Pursuit", state = { field = "stats.tbogt.result_number[179]", at_least = 1 } },
+    { id = "ladies-night-low-fly", name = "Ladies' Night: Low Fly", state = { field = "stats.tbogt.result_number[178]", at_least = 1 } },
+    { id = "ladies-half-price-time", name = "Ladies Half Price: 3:55 or less", state = { field = "stats.tbogt.result_whole[171]", at_least = 0, at_most = 235000 } },
+    { id = "ladies-half-price-time-hanging-on", name = "Ladies Half Price: time hanging on, 7 seconds or less", state = { field = "stats.tbogt.result_whole[173]", at_least = 0, at_most = 7999 } },
+    { id = "departure-time-time", name = "Departure Time: 10:00 or less", state = { field = "stats.tbogt.result_whole[175]", at_least = 0, at_most = 600000 } },
+    { id = "departure-time-50-damage-to-you", name = "Departure Time: 50% damage to you or less", state = { field = "stats.tbogt.result_number[123]", at_least = 0, at_most = 50 } },
+    { id = "departure-time-70-accuracy", name = "Departure Time: 70% accuracy", state = { field = "stats.tbogt.result_number[2]", at_least = 70 }, amount = { called = "%" } },
+    { id = "departure-time-25-headshots", name = "Departure Time: 25 headshots", state = { field = "stats.tbogt.result_number[1]", at_least = 25 }, amount = { called = "headshots" } },
+    { id = "kibbutz-number-one-time", name = "Kibbutz Number One: 5:00 or less", state = { field = "stats.tbogt.result_number[4]", at_least = 0, at_most = 300000 } },
+    { id = "kibbutz-number-one-50-damage-to-you", name = "Kibbutz Number One: 50% damage to you or less", state = { field = "stats.tbogt.result_number[5]", at_least = 0, at_most = 50 } },
+    { id = "kibbutz-number-one-60-damage-to-the-boat", name = "Kibbutz Number One: 60% damage to the boat or less", state = { field = "stats.tbogt.result_number[6]", at_least = 0, at_most = 60 } },
+    { id = "kibbutz-number-one-70-accuracy", name = "Kibbutz Number One: 70% accuracy", state = { field = "stats.tbogt.result_number[8]", at_least = 70 }, amount = { called = "%" } },
+    { id = "kibbutz-number-one-10-headshots", name = "Kibbutz Number One: 10 headshots", state = { field = "stats.tbogt.result_number[7]", at_least = 10 }, amount = { called = "headshots" } },
+    { id = "kibbutz-number-one-70-mph-by-boat", name = "Kibbutz Number One: 70 mph by boat", state = { field = "stats.tbogt.result_number[10]", at_least = 116900 } },
+    { id = "kibbutz-number-one-quickdraw-the-rpg", name = "Kibbutz Number One: Quickdraw the RPG", state = { field = "stats.tbogt.result_number[9]", at_least = 1 } },
+    { id = "this-aint-checkers-time", name = "This Ain't Checkers: 7:35 or less", state = { field = "stats.tbogt.result_number[12]", at_least = 0, at_most = 455000 } },
+    { id = "this-aint-checkers-no-damage-to-you", name = "This Ain't Checkers: no damage to you", state = { field = "stats.tbogt.result_number[13]", at_least = 0, at_most = 0 } },
+    { id = "this-aint-checkers-perfect-landing", name = "This Ain't Checkers: Perfect Landing", state = { field = "stats.tbogt.result_number[14]", at_least = 1 } },
+    { id = "this-aint-checkers-always-first", name = "This Ain't Checkers: Always First", state = { field = "stats.tbogt.result_number[15]", at_least = 1 } },
+    { id = "no-3-time", name = "No. 3: 5:15 or less", state = { field = "stats.tbogt.result_number[17]", at_least = 0, at_most = 315000 } },
+    { id = "no-3-20-damage-to-the-car", name = "No. 3: 20% damage to the car or less", state = { field = "stats.tbogt.result_number[20]", at_least = 0, at_most = 20 } },
+    { id = "no-3-140-mph", name = "No. 3: 140 mph", state = { field = "stats.tbogt.result_number[19]", at_least = 233800 } },
+    { id = "no-3-followed-close", name = "No. 3: Followed Close", state = { field = "stats.tbogt.result_number[21]", at_least = 1 } },
+    { id = "sexy-time-time", name = "Sexy Time: 6:00 or less", state = { field = "stats.tbogt.result_number[23]", at_least = 0, at_most = 360000 } },
+    { id = "sexy-time-no-damage-to-you", name = "Sexy Time: no damage to you", state = { field = "stats.tbogt.result_number[24]", at_least = 0, at_most = 0 } },
+    { id = "sexy-time-4-boats-destroyed", name = "Sexy Time: 4 boats destroyed", state = { field = "stats.tbogt.result_number[27]", at_least = 4 }, amount = { called = "destroyed" } },
+    { id = "high-dive-time", name = "High Dive: 4:10 or less", state = { field = "stats.tbogt.result_number[29]", at_least = 0, at_most = 250000 } },
+    { id = "high-dive-50-damage-to-you", name = "High Dive: 50% damage to you or less", state = { field = "stats.tbogt.result_number[30]", at_least = 0, at_most = 50 } },
+    { id = "high-dive-70-accuracy", name = "High Dive: 70% accuracy", state = { field = "stats.tbogt.result_number[32]", at_least = 70 }, amount = { called = "%" } },
+    { id = "high-dive-6-headshots", name = "High Dive: 6 headshots", state = { field = "stats.tbogt.result_number[31]", at_least = 6 }, amount = { called = "headshots" } },
+    { id = "high-dive-4-helicopters-destroyed", name = "High Dive: 4 helicopters destroyed", state = { field = "stats.tbogt.result_number[33]", at_least = 4 }, amount = { called = "destroyed" } },
+    { id = "high-dive-free-fall-time", name = "High Dive: Free Fall Time", state = { field = "stats.tbogt.result_number[34]", at_least = 1 } },
+    { id = "caught-with-your-pants-down-time", name = "Caught With Your Pants Down: 7:25 or less", state = { field = "stats.tbogt.result_number[36]", at_least = 0, at_most = 445000 } },
+    { id = "caught-with-your-pants-down-50-damage-to-you", name = "Caught With Your Pants Down: 50% damage to you or less", state = { field = "stats.tbogt.result_number[37]", at_least = 0, at_most = 50 } },
+    { id = "caught-with-your-pants-down-50-damage-to-the-tank", name = "Caught With Your Pants Down: 50% damage to the tank or less", state = { field = "stats.tbogt.result_number[39]", at_least = 0, at_most = 50 } },
+    { id = "caught-with-your-pants-down-6-police-cars-destroyed", name = "Caught With Your Pants Down: 6 police cars destroyed", state = { field = "stats.tbogt.result_number[38]", at_least = 6 }, amount = { called = "destroyed" } },
+    { id = "caught-with-your-pants-down-sharpshooter", name = "Caught With Your Pants Down: Sharpshooter", state = { field = "stats.tbogt.result_number[124]", at_least = 1 } },
+    { id = "for-the-man-who-has-everything-time", name = "For the Man Who Has Everything: 4:20 or less", state = { field = "stats.tbogt.result_number[126]", at_least = 0, at_most = 260000 } },
+    { id = "for-the-man-who-has-everything-50-damage-to-you", name = "For the Man Who Has Everything: 50% damage to you or less", state = { field = "stats.tbogt.result_number[127]", at_least = 0, at_most = 50 } },
+    { id = "for-the-man-who-has-everything-8-helicopters-destroyed", name = "For the Man Who Has Everything: 8 helicopters destroyed", state = { field = "stats.tbogt.result_number[129]", at_least = 8 }, amount = { called = "destroyed" } },
+    { id = "for-the-man-who-has-everything-duck-chopper", name = "For the Man Who Has Everything: Duck Chopper", state = { field = "stats.tbogt.result_number[128]", at_least = 1 } },
+    { id = "corner-kids-time", name = "Corner Kids: 7:50 or less", state = { field = "stats.tbogt.result_number[131]", at_least = 0, at_most = 470000 } },
+    { id = "corner-kids-40-damage-to-you", name = "Corner Kids: 40% damage to you or less", state = { field = "stats.tbogt.result_number[132]", at_least = 0, at_most = 40 } },
+    { id = "corner-kids-55-accuracy", name = "Corner Kids: 55% accuracy", state = { field = "stats.tbogt.result_number[134]", at_least = 55 }, amount = { called = "%" } },
+    { id = "corner-kids-20-headshots", name = "Corner Kids: 20 headshots", state = { field = "stats.tbogt.result_number[133]", at_least = 20 }, amount = { called = "headshots" } },
+    { id = "clocking-off-time", name = "Clocking Off: 5:00 or less", state = { field = "stats.tbogt.result_number[138]", at_least = 0, at_most = 300000 } },
+    { id = "clocking-off-40-damage-to-you", name = "Clocking Off: 40% damage to you or less", state = { field = "stats.tbogt.result_number[139]", at_least = 0, at_most = 40 } },
+    { id = "clocking-off-55-accuracy", name = "Clocking Off: 55% accuracy", state = { field = "stats.tbogt.result_number[141]", at_least = 55 }, amount = { called = "%" } },
+    { id = "clocking-off-20-headshots", name = "Clocking Off: 20 headshots", state = { field = "stats.tbogt.result_number[140]", at_least = 20 }, amount = { called = "headshots" } },
+    { id = "mommas-boy-time", name = "Momma's Boy: 3:10 or less", state = { field = "stats.tbogt.result_number[143]", at_least = 0, at_most = 190000 } },
+    { id = "mommas-boy-10-damage-to-you", name = "Momma's Boy: 10% damage to you or less", state = { field = "stats.tbogt.result_number[144]", at_least = 0, at_most = 10 } },
+    { id = "mommas-boy-crowd-helped", name = "Momma's Boy: Crowd Helped", state = { field = "stats.tbogt.result_number[145]", at_least = 1 } },
+    { id = "mommas-boy-counter-finish", name = "Momma's Boy: Counter Finish", state = { field = "stats.tbogt.result_number[146]", at_least = 1 } },
+    { id = "going-deep-time", name = "Going Deep: 6:30 or less", state = { field = "stats.tbogt.result_number[148]", at_least = 0, at_most = 390000 } },
+    { id = "going-deep-50-damage-to-you", name = "Going Deep: 50% damage to you or less", state = { field = "stats.tbogt.result_number[149]", at_least = 0, at_most = 50 } },
+    { id = "going-deep-70-accuracy", name = "Going Deep: 70% accuracy", state = { field = "stats.tbogt.result_number[151]", at_least = 70 }, amount = { called = "%" } },
+    { id = "going-deep-20-headshots", name = "Going Deep: 20 headshots", state = { field = "stats.tbogt.result_number[150]", at_least = 20 }, amount = { called = "headshots" } },
+    { id = "going-deep-5-vehicles-destroyed", name = "Going Deep: 5 vehicles destroyed", state = { field = "stats.tbogt.result_number[152]", at_least = 5 }, amount = { called = "destroyed" } },
+    { id = "going-deep-bomb-hidden", name = "Going Deep: Bomb Hidden", state = { field = "stats.tbogt.result_number[153]", at_least = 1 } },
+    { id = "going-deep-sticky-bomb-carnage", name = "Going Deep: Sticky Bomb Carnage", state = { field = "stats.tbogt.result_number[154]", at_least = 1 } },
+    { id = "dropping-in-time", name = "Dropping In: 6:40 or less", state = { field = "stats.tbogt.result_number[156]", at_least = 0, at_most = 400000 } },
+    { id = "dropping-in-40-damage-to-you", name = "Dropping In: 40% damage to you or less", state = { field = "stats.tbogt.result_number[157]", at_least = 0, at_most = 40 } },
+    { id = "dropping-in-70-accuracy", name = "Dropping In: 70% accuracy", state = { field = "stats.tbogt.result_number[159]", at_least = 70 }, amount = { called = "%" } },
+    { id = "dropping-in-landing-distance", name = "Dropping In: Landing Distance", state = { field = "stats.tbogt.result_number[160]", at_least = 1 } },
+    { id = "dropping-in-ashvilli-plummet", name = "Dropping In: Ashvilli Plummet", state = { field = "stats.tbogt.result_number[161]", at_least = 1 } },
+    { id = "dropping-in-truck-landing", name = "Dropping In: Truck Landing", state = { field = "stats.tbogt.result_number[162]", at_least = 1 } },
+    { id = "in-the-crosshairs-time", name = "In the Crosshairs: 4:30 or less", state = { field = "stats.tbogt.result_number[164]", at_least = 0, at_most = 270000 } },
+    { id = "in-the-crosshairs-40-damage-to-you", name = "In the Crosshairs: 40% damage to you or less", state = { field = "stats.tbogt.result_number[165]", at_least = 0, at_most = 40 } },
+    { id = "in-the-crosshairs-60-accuracy", name = "In the Crosshairs: 60% accuracy", state = { field = "stats.tbogt.result_number[167]", at_least = 60 }, amount = { called = "%" } },
+    { id = "in-the-crosshairs-10-headshots", name = "In the Crosshairs: 10 headshots", state = { field = "stats.tbogt.result_number[166]", at_least = 10 }, amount = { called = "headshots" } },
+    { id = "in-the-crosshairs-4-shots", name = "In the Crosshairs: 4 shots, 4 snipers", state = { field = "stats.tbogt.result_number[168]", at_least = 1 } },
+    { id = "partys-over-time", name = "Party's Over: 4:30 or less", state = { field = "stats.tbogt.result_number[170]", at_least = 0, at_most = 270000 } },
+    { id = "partys-over-90-damage-to-you", name = "Party's Over: 90% damage to you or less", state = { field = "stats.tbogt.result_number[171]", at_least = 0, at_most = 90 } },
+    { id = "partys-over-70-accuracy", name = "Party's Over: 70% accuracy", state = { field = "stats.tbogt.result_number[173]", at_least = 70 }, amount = { called = "%" } },
+    { id = "partys-over-25-headshots", name = "Party's Over: 25 headshots", state = { field = "stats.tbogt.result_number[172]", at_least = 25 }, amount = { called = "headshots" } },
+    { id = "partys-over-4-enemy-cars-destroyed", name = "Party's Over: 4 enemy cars destroyed", state = { field = "stats.tbogt.result_number[174]", at_least = 4 }, amount = { called = "destroyed" } },
+]
+
+[[category]]
+id = "tbogt_clubs_danced"
+name = "Clubs danced in"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+early = { level = "note" }
+item = [
+    { id = "tbogt-danced-bahama_mamas", name = "Bahama Mamas: 200 points", state = { field = "tbogt.clubs_danced[0]" } },
+    { id = "tbogt-danced-maisonette_9", name = "Maisonette 9: 200 points", state = { field = "tbogt.clubs_danced[1]" } },
+    { id = "tbogt-danced-hercules", name = "Hercules: 200 points", state = { field = "tbogt.clubs_danced[2]" } },
+]
 
 # The player has 200 health and 100 armor at most in this game. A save can hold more; nobody has
 # seen how long the game keeps it.

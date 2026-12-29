@@ -1941,7 +1941,8 @@ another at the same positions. A form with `handles`, `first`, `into`, `generati
 object handles of Rockstar's older games. `verify_count = "stats.relics"` beside a state names a total in
 the save, which is compared with the items.
 
-The condition is one of `equals = 3`, `at_least = 9`, `at_most = 4` and `bit = 5` (bits 0 to 63). Without one, any value
+The condition is one of `equals = 3`, `at_least = 9`, `at_most = 4` and `bit = 5` (bits 0 to 63). `at_least` and
+`at_most` can stand together, as for a best time that is -1 until there is one. Without one, any value
 but zero, false or empty means done.
 
 **Mark.** The user can mark an item done or not done. The host works out what to write from the state. The

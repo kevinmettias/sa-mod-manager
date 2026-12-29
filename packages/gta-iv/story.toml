@@ -2457,3 +2457,340 @@ note = "The flags of all games together count."
 items = ["tbogt_booty_calls/*"]
 after = ["tbogt_story_missions/tbogt-mission-121"]
 note = "Dance well with a woman in a club until she leaves her number, then ring her."
+
+# ---------------------------------
+# Clothes, phones, mission targets
+# ---------------------------------
+
+[[available]]
+items = [
+    "clothes/tops-leather-jacket-and-cream-track-top", "clothes/tops-leather-jacket-and-blue-track-top",
+    "clothes/tops-leather-jacket-and-black-track-top", "clothes/tops-flight-jacket-in-sand",
+    "clothes/tops-flight-jacket-in-gray", "clothes/tops-flight-jacket-in-black",
+    "clothes/tops-down-jacket-in-black", "clothes/tops-down-jacket-in-green",
+    "clothes/tops-down-jacket-in-brown", "clothes/tops-spyde-track-top-in-green",
+    "clothes/tops-spyde-track-top-in-maroon", "clothes/tops-spyde-track-top-in-navy",
+    "clothes/tops-hinterland-coat-in-sand", "clothes/tops-hinterland-coat-in-navy",
+    "clothes/tops-hinterland-coat-in-brown", "clothes/legs-track-pants-in-black-and-white",
+    "clothes/legs-track-pants-in-black-and-yellow", "clothes/legs-track-pants-in-navy-and-black",
+    "clothes/legs-track-pants-in-olive-and-black", "clothes/legs-jeans", "clothes/legs-fatigues-in-green",
+    "clothes/legs-fatigues-in-brown", "clothes/legs-fatigues-in-camo", "clothes/shoes-hinterland-boots",
+    "clothes/shoes-dark-hinterland-boots", "clothes/shoes-brown-boots", "clothes/shoes-black-boots",
+    "clothes/shoes-gray-sneakers", "clothes/shoes-brown-sneakers", "clothes/shoes-blue-sneakers",
+    "clothes/hats-winter-hat", "clothes/hats-army-cap", "clothes/glasses-glasses",
+    "clothes/glasses-sunglasses",
+]
+place = "The Russian shop in Hove Beach or Bohan"
+
+[[available]]
+items = [
+    "clothes/tops-ski-jacket-in-black", "clothes/tops-ski-jacket-in-gray", "clothes/tops-ski-jacket-in-brown",
+    "clothes/tops-striped-shirt", "clothes/tops-plaid-shirt", "clothes/tops-silk-shirt",
+    "clothes/tops-golf-jacket-in-sand", "clothes/tops-golf-jacket-in-green",
+    "clothes/tops-golf-jacket-in-gray", "clothes/tops-dark-knit", "clothes/tops-brown-knit",
+    "clothes/tops-striped-knit", "clothes/legs-stonewashed-jeans", "clothes/legs-black-jeans",
+    "clothes/legs-blue-jeans", "clothes/legs-brown-pants", "clothes/legs-black-chinos", "clothes/legs-chinos",
+    "clothes/shoes-white-tennis-shoes", "clothes/shoes-white-and-brown-tennis-shoes",
+    "clothes/shoes-white-and-red-tennis-shoes", "clothes/shoes-brown-moccasins",
+    "clothes/shoes-black-moccasins", "clothes/shoes-gray-moccasins",
+]
+after = ["story_missions/mission-33"]
+place = "Modo in Algonquin or Alderney"
+
+[[available]]
+items = ["clothes/tops-sweater-from-happiness-island"]
+after = ["story_missions/mission-33"]
+place = "Happiness Island"
+
+[[available]]
+items = ["clothes/tops-motorcycle-jacket"]
+after = ["story_missions/mission-68"]
+
+[[available]]
+items = [
+    "clothes/legs-espresso-slacks", "clothes/legs-charcoal-slacks", "clothes/legs-slate-suit-slacks",
+    "clothes/shoes-black-oxfords", "clothes/shoes-brown-oxfords", "clothes/shoes-beige-oxfords",
+    "clothes/shoes-suede-bucks", "clothes/shoes-black-wingtips", "clothes/shoes-brown-wingtips",
+    "clothes/outfits-perseus-onyx-suit", "clothes/outfits-perseus-obsidian-suit",
+    "clothes/outfits-perseus-charcoal-suit", "clothes/outfits-perseus-mustard-sport-coat",
+    "clothes/outfits-perseus-cream-sport-coat", "clothes/outfits-perseus-slate-suit",
+    "clothes/outfits-three-button-jacket-in-iron-and-vest",
+    "clothes/outfits-three-button-jacket-in-granite-and-vest",
+    "clothes/outfits-three-button-jacket-in-ebony-and-vest",
+    "clothes/outfits-three-button-jacket-in-lead-and-vest", "clothes/outfits-perseus-ash-suit-and-silk-shirt",
+    "clothes/outfits-perseus-charcoal-suit-and-floral-shirt",
+    "clothes/outfits-perseus-slate-suit-and-red-shirt",
+]
+after = ["story_missions/mission-33"]
+place = "Perseus in Algonquin or Alderney"
+
+[[available]]
+items = ["clothes/hats-balaclava"]
+after = ["story_missions/mission-60"]
+
+[[available]]
+items = ["clothes/outfits-doctors-scrubs"]
+after = ["story_missions/mission-86"]
+
+[[available]]
+items = ["clothes/outfits-trash-collector"]
+after = ["story_missions/mission-62"]
+
+[[available]]
+items = ["ringtones/*"]
+place = "Vipluxuryringtones.com, in any internet café"
+
+[[available]]
+items = ["phone_themes/*"]
+place = "Any internet café or computer: the sites that sell for the phone"
+
+[[available]]
+items = ["tlad_ringtones/*"]
+place = "Vipluxuryringtones.com, in any internet café"
+
+[[available]]
+items = ["tlad_phone_themes/*"]
+place = "Any internet café or computer: the sites that sell for the phone"
+
+[[available]]
+items = ["tbogt_ringtones/*"]
+place = "Vipluxuryringtones.com, in any internet café"
+
+[[available]]
+items = ["tbogt_phone_themes/*"]
+place = "Any internet café or computer: the sites that sell for the phone"
+
+[[available]]
+items = ["tbogt_mission_targets/i-luv-lc-time"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/chinese-takeout-time", "tbogt_mission_targets/chinese-takeout-10-damage-to-you",
+    "tbogt_mission_targets/chinese-takeout-70-accuracy", "tbogt_mission_targets/chinese-takeout-100-headshots",
+]
+after = ["tbogt_story_missions/tbogt-mission-122"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/practice-swing-time", "tbogt_mission_targets/practice-swing-50-damage-to-you",
+    "tbogt_mission_targets/practice-swing-70-accuracy", "tbogt_mission_targets/practice-swing-11-headshots",
+    "tbogt_mission_targets/practice-swing-100-golf-accuracy",
+]
+after = ["tbogt_story_missions/tbogt-mission-123"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/blog-this-first-part-time",
+    "tbogt_mission_targets/blog-this-first-part-no-damage-to-the-car",
+]
+after = ["tbogt_story_missions/tbogt-mission-126"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/blog-this-second-part-time",
+    "tbogt_mission_targets/blog-this-second-part-no-damage-to-you",
+    "tbogt_mission_targets/blog-this-second-part-time-to-catch-the-blogger",
+]
+after = ["tbogt_story_missions/tbogt-mission-126"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/boulevard-baby-time", "tbogt_mission_targets/boulevard-baby-40-damage-to-you",
+    "tbogt_mission_targets/boulevard-baby-good-guy", "tbogt_mission_targets/boulevard-baby-groove-on",
+]
+after = ["tbogt_story_missions/tbogt-mission-125"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/bang-bang-time", "tbogt_mission_targets/bang-bang-50-damage-to-you",
+    "tbogt_mission_targets/bang-bang-no-bombs-wasted",
+]
+after = ["tbogt_story_missions/tbogt-mission-127"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/frosting-on-the-cake-time",
+    "tbogt_mission_targets/frosting-on-the-cake-50-damage-to-you",
+    "tbogt_mission_targets/frosting-on-the-cake-bomb-accuracy",
+    "tbogt_mission_targets/frosting-on-the-cake-time-to-escape-the-cops",
+]
+after = ["tbogt_story_missions/tbogt-mission-128"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/not-so-fast-time", "tbogt_mission_targets/not-so-fast-20-damage-to-you",
+    "tbogt_mission_targets/not-so-fast-80-damage-to-the-helicopter",
+]
+after = ["tbogt_story_missions/tbogt-mission-129"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/ladies-night-time", "tbogt_mission_targets/ladies-night-no-damage-to-the-car",
+    "tbogt_mission_targets/ladies-night-close-pursuit", "tbogt_mission_targets/ladies-night-low-fly",
+]
+after = ["tbogt_story_missions/tbogt-mission-130"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/ladies-half-price-time", "tbogt_mission_targets/ladies-half-price-time-hanging-on",
+]
+after = ["tbogt_story_missions/tbogt-mission-131"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/departure-time-time", "tbogt_mission_targets/departure-time-50-damage-to-you",
+    "tbogt_mission_targets/departure-time-70-accuracy", "tbogt_mission_targets/departure-time-25-headshots",
+]
+after = ["tbogt_story_missions/tbogt-mission-132"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/kibbutz-number-one-time",
+    "tbogt_mission_targets/kibbutz-number-one-50-damage-to-you",
+    "tbogt_mission_targets/kibbutz-number-one-60-damage-to-the-boat",
+    "tbogt_mission_targets/kibbutz-number-one-70-accuracy",
+    "tbogt_mission_targets/kibbutz-number-one-10-headshots",
+    "tbogt_mission_targets/kibbutz-number-one-70-mph-by-boat",
+    "tbogt_mission_targets/kibbutz-number-one-quickdraw-the-rpg",
+]
+after = ["tbogt_story_missions/tbogt-mission-133"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/this-aint-checkers-time",
+    "tbogt_mission_targets/this-aint-checkers-no-damage-to-you",
+    "tbogt_mission_targets/this-aint-checkers-perfect-landing",
+    "tbogt_mission_targets/this-aint-checkers-always-first",
+]
+after = ["tbogt_story_missions/tbogt-mission-134"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/no-3-time", "tbogt_mission_targets/no-3-20-damage-to-the-car",
+    "tbogt_mission_targets/no-3-140-mph", "tbogt_mission_targets/no-3-followed-close",
+]
+after = ["tbogt_story_missions/tbogt-mission-135"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/sexy-time-time", "tbogt_mission_targets/sexy-time-no-damage-to-you",
+    "tbogt_mission_targets/sexy-time-4-boats-destroyed",
+]
+after = ["tbogt_story_missions/tbogt-mission-137"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/high-dive-time", "tbogt_mission_targets/high-dive-50-damage-to-you",
+    "tbogt_mission_targets/high-dive-70-accuracy", "tbogt_mission_targets/high-dive-6-headshots",
+    "tbogt_mission_targets/high-dive-4-helicopters-destroyed",
+    "tbogt_mission_targets/high-dive-free-fall-time",
+]
+after = ["tbogt_story_missions/tbogt-mission-138"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/caught-with-your-pants-down-time",
+    "tbogt_mission_targets/caught-with-your-pants-down-50-damage-to-you",
+    "tbogt_mission_targets/caught-with-your-pants-down-50-damage-to-the-tank",
+    "tbogt_mission_targets/caught-with-your-pants-down-6-police-cars-destroyed",
+    "tbogt_mission_targets/caught-with-your-pants-down-sharpshooter",
+]
+after = ["tbogt_story_missions/tbogt-mission-139"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/for-the-man-who-has-everything-time",
+    "tbogt_mission_targets/for-the-man-who-has-everything-50-damage-to-you",
+    "tbogt_mission_targets/for-the-man-who-has-everything-8-helicopters-destroyed",
+    "tbogt_mission_targets/for-the-man-who-has-everything-duck-chopper",
+]
+after = ["tbogt_story_missions/tbogt-mission-140"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/corner-kids-time", "tbogt_mission_targets/corner-kids-40-damage-to-you",
+    "tbogt_mission_targets/corner-kids-55-accuracy", "tbogt_mission_targets/corner-kids-20-headshots",
+]
+after = ["tbogt_story_missions/tbogt-mission-141"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/clocking-off-time", "tbogt_mission_targets/clocking-off-40-damage-to-you",
+    "tbogt_mission_targets/clocking-off-55-accuracy", "tbogt_mission_targets/clocking-off-20-headshots",
+]
+after = ["tbogt_story_missions/tbogt-mission-142"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/mommas-boy-time", "tbogt_mission_targets/mommas-boy-10-damage-to-you",
+    "tbogt_mission_targets/mommas-boy-crowd-helped", "tbogt_mission_targets/mommas-boy-counter-finish",
+]
+after = ["tbogt_story_missions/tbogt-mission-143"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/going-deep-time", "tbogt_mission_targets/going-deep-50-damage-to-you",
+    "tbogt_mission_targets/going-deep-70-accuracy", "tbogt_mission_targets/going-deep-20-headshots",
+    "tbogt_mission_targets/going-deep-5-vehicles-destroyed", "tbogt_mission_targets/going-deep-bomb-hidden",
+    "tbogt_mission_targets/going-deep-sticky-bomb-carnage",
+]
+after = ["tbogt_story_missions/tbogt-mission-144"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/dropping-in-time", "tbogt_mission_targets/dropping-in-40-damage-to-you",
+    "tbogt_mission_targets/dropping-in-70-accuracy", "tbogt_mission_targets/dropping-in-landing-distance",
+    "tbogt_mission_targets/dropping-in-ashvilli-plummet", "tbogt_mission_targets/dropping-in-truck-landing",
+]
+after = ["tbogt_story_missions/tbogt-mission-145"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/in-the-crosshairs-time", "tbogt_mission_targets/in-the-crosshairs-40-damage-to-you",
+    "tbogt_mission_targets/in-the-crosshairs-60-accuracy",
+    "tbogt_mission_targets/in-the-crosshairs-10-headshots", "tbogt_mission_targets/in-the-crosshairs-4-shots",
+]
+after = ["tbogt_story_missions/tbogt-mission-146"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = [
+    "tbogt_mission_targets/partys-over-time", "tbogt_mission_targets/partys-over-90-damage-to-you",
+    "tbogt_mission_targets/partys-over-70-accuracy", "tbogt_mission_targets/partys-over-25-headshots",
+    "tbogt_mission_targets/partys-over-4-enemy-cars-destroyed",
+]
+after = ["tbogt_story_missions/tbogt-mission-147"]
+note = "Play the mission again from your phone."
+
+[[available]]
+items = ["tbogt_clubs_danced/*"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+place = "The dance floor of the club"
+
+[[available]]
+items = ["feats/bowling-300", "feats/pool-cleared"]
