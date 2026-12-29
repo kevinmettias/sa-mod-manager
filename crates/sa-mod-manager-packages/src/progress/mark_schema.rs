@@ -232,7 +232,7 @@ impl MarkRule
         {
             Some(ItemState::Element(_) | ItemState::Handle(_)) => true,
             Some(ItemState::Field { path, .. } | ItemState::Exceeds { path, .. }) => super::item_fields::record_of(path).is_some_and(|of| return of != path),
-            Some(ItemState::Contains { .. } | ItemState::Sum { .. }) | None => false,
+            Some(ItemState::Contains { .. } | ItemState::Sum { .. } | ItemState::AnyOf(_)) | None => false,
         };
         let has_sibling = self.with.iter().any(|write| return matches!(write.target, LinkedField::Sibling(_)));
         if has_sibling && !has_element

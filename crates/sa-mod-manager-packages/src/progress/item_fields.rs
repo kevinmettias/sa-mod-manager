@@ -40,7 +40,7 @@ impl ItemFields
                 StateSpec::Count { .. } => None,
             })
             .flatten()
-            .filter_map(ItemState::searched_array)
+            .flat_map(ItemState::searched_arrays)
             .collect();
         let fields = SaveFields::new(annotated, &searched);
         let mut found = ItemFields::default();
@@ -168,6 +168,7 @@ impl ItemState
                 std::iter::once(path.clone()).chain(record.map(str::to_string)).collect()
             }
             ItemState::Sum { paths, .. } => paths.clone(),
+            ItemState::AnyOf(states) => states.iter().flat_map(|state| return state.places(fields)).collect(),
             ItemState::Handle(handle) =>
             {
                 std::iter::once(handle.handle.clone()).chain(handle.live_element(fields)).collect()

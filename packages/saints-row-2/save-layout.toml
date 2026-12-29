@@ -608,6 +608,7 @@ element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
     { path = "unlocked", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The mission or stronghold is available.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Progress" },
     { path = "completed", at = 0x4, type = "bits", bit_offset = 1, bit_count = 2, category = "progress", description = "Not zero when the mission or stronghold is completed.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "together", at = 0x4, type = "bits", bit_offset = 3, bit_count = 1, category = "progress", description = "Finished by two players.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
 ] }
 
 [[format.array]]
@@ -619,6 +620,7 @@ element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
     { path = "levels_done", at = 0x4, type = "u32", category = "progress", description = "Levels completed.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
     { path = "level_mask", at = 0x8, type = "u8", category = "progress", description = "One bit per completed level, level 1 first.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "together_mask", at = 0x9, type = "u8", category = "progress", description = "One bit per level that two players completed.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
 ] }
 
 [[format.array]]
@@ -639,6 +641,12 @@ stride = 0x28
 element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
     { path = "locked", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Set until the crib is owned.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "style_bought", at = 0x6, type = "u8", category = "progress", description = "The best style that was bought, from 0.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
+    { path = "set_0_bought", at = 0x17, type = "u8", category = "progress", description = "The best step bought of furniture set 0, from 0. Means something only for a set the crib has.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
+    { path = "set_1_bought", at = 0x18, type = "u8", category = "progress", description = "The best step bought of furniture set 1, from 0. Means something only for a set the crib has.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
+    { path = "set_2_bought", at = 0x19, type = "u8", category = "progress", description = "The best step bought of furniture set 2, from 0. Means something only for a set the crib has.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
+    { path = "set_3_bought", at = 0x1a, type = "u8", category = "progress", description = "The best step bought of furniture set 3, from 0. Means something only for a set the crib has.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
+    { path = "set_4_bought", at = 0x1b, type = "u8", category = "progress", description = "The best step bought of furniture set 4, from 0. Means something only for a set the crib has.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
 ] }
 
 [[format.array]]
@@ -1164,6 +1172,61 @@ id = "melee-styles"
 name = "All melee styles"
 description = "The styles of the Ronin, the Samedi and the Brotherhood are learned. The one in use stays."
 set = [{ field = "unlocks.melee_styles[*].*", to = true }]
+
+# --- Rewards, clothes and more (docs/formats/saints-row-2-save.md) ---
+
+[[format.array]]
+path = "rewards.given"
+at = 0x3A150
+count = 121
+packed = true
+element = { type = "bits", category = "progress", description = "One bit per row of unlockables.xtbl that was given.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" }
+
+[[format.field]]
+path = "wardrobe.count"
+at = 0x271C
+type = "u32"
+category = "player"
+description = "Wardrobe records that follow, 2,048 at most."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more"
+
+[[format.array]]
+path = "wardrobe.items"
+at = 0x2720
+count = { field = "wardrobe.count" }
+stride = 24
+element = { fields = [
+    { path = "id", at = 0x0, type = "u32", category = "player", description = "ID of the garment or tattoo in customization_items.xtbl.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" },
+]  }
+
+[[format.field]]
+path = "music.track_count"
+at = 0x3AA16
+type = "u8"
+category = "progress"
+description = "Tracks in music_store.xtbl, in one byte: the 279 of Gentlemen of the Row read as 23."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more"
+
+[[format.array]]
+path = "music.tracks"
+at = 0x3AA1A
+count = 256
+packed = true
+element = { type = "bits", bit_count = 2, category = "progress", description = "0 locked, 1 for sale, 2 owned, in the order of music_store.xtbl.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" }
+
+[[format.array]]
+path = "fuzz.crimes"
+at = 0x39CCC
+count = 44
+element = { type = "u8", category = "progress", description = "How often a kind of crime came up in FUZZ, by its Crime_Type_ID.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" }
+
+[[format.array]]
+path = "phone.dialled"
+at = 0x379D0
+count = 34
+element = { type = "u32", category = "progress", description = "CRC-32 of a number of cell_phone.xtbl once it was dialled, in the place of its row.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Rewards, clothes and more" }
 
 # The player profile beside the saves. It holds one set of statistics for every
 # playthrough together, so nothing here belongs to a single save.

@@ -251,7 +251,7 @@ impl<'a> MarkPlanner<'a>
         {
             if let StateSpec::PerItem { states, .. } = &category.state
             {
-                searched.extend(states.iter().filter_map(ItemState::searched_array));
+                searched.extend(states.iter().flat_map(ItemState::searched_arrays));
             }
             searched.extend(category.mark_rules().flat_map(MarkRule::searched_arrays));
         }
@@ -396,7 +396,8 @@ impl<'a> MarkPlanner<'a>
                 self.mark_in_list(list, value, done)?;
                 None
             }
-            ItemState::Exceeds { .. } | ItemState::Sum { .. } if !rule.with.is_empty() => None,
+            ItemState::Exceeds { .. } | ItemState::Sum { .. } | ItemState::AnyOf(_) if !rule.with.is_empty() => None,
+            ItemState::AnyOf(_) => return Err("the save has more than one place for it".to_string()),
             ItemState::Exceeds { .. } | ItemState::Sum { .. } => return Err("it follows from other figures of the save".to_string()),
         };
         return self.write_linked(rule, record.as_deref(), own, done, 1);
@@ -433,7 +434,7 @@ impl<'a> MarkPlanner<'a>
                 _ => None,
             },
             ItemState::Handle(handle) => handle.live_element(&self.fields),
-            ItemState::Contains { .. } | ItemState::Sum { .. } => None,
+            ItemState::Contains { .. } | ItemState::Sum { .. } | ItemState::AnyOf(_) => None,
         };
     }
 

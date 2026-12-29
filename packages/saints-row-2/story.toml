@@ -2226,3 +2226,1431 @@ reward = "Missions and strongholds cost no respect any more"
 items = ["levels/style"]
 after = ["missions/tss02"]
 reward = "Half as much respect again for all you do"
+
+# --- Rewards, clothes, music and the rest. What brings a reward stands in the format document. ---
+
+[[available]]
+items = ["rewards/diversion-ambulance1"]
+after = ["diversion_levels/ambulance-10"]
+
+[[available]]
+items = ["rewards/diversion-ambulance2"]
+after = ["diversion_levels/ambulance-10"]
+
+[[available]]
+items = ["rewards/diversion-basejump"]
+note = "Base jumping."
+
+[[available]]
+items = ["rewards/diversion-cd1"]
+
+[[available]]
+items = ["rewards/diversion-cd2"]
+
+[[available]]
+items = ["rewards/diversion-cd3"]
+
+[[available]]
+items = ["rewards/diversion-cd4"]
+
+[[available]]
+items = ["rewards/diversion-cd5"]
+
+[[available]]
+items = ["rewards/diversion-chopshop"]
+note = "Two full lists of the chop shops."
+
+[[available]]
+items = ["rewards/diversion-chopshop-all"]
+after = ["chop_shops/*"]
+
+[[available]]
+items = ["rewards/diversion-combat"]
+note = "The tricks of combat."
+
+[[available]]
+items = ["rewards/diversion-drivingstunts"]
+note = "Big air, Wrong way and Near miss."
+
+[[available]]
+items = ["rewards/crowd-1-half"]
+after = ["activities/crowd_ht-3"]
+
+[[available]]
+items = ["rewards/crowd-1-whole"]
+after = ["activities/crowd_ht-6"]
+
+[[available]]
+items = ["rewards/crowd-2-half"]
+after = ["activities/crowd_su-3"]
+
+[[available]]
+items = ["rewards/crowd-2-whole"]
+after = ["activities/crowd_su-6"]
+
+[[available]]
+items = ["rewards/demo-derby-half"]
+after = ["activities/demoderby_un-3"]
+
+[[available]]
+items = ["rewards/demo-derby-whole"]
+after = ["activities/demoderby_un-6"]
+
+[[available]]
+items = ["rewards/drug-1-half"]
+after = ["activities/drug_ai-3"]
+
+[[available]]
+items = ["rewards/drug-1-whole"]
+after = ["activities/drug_ai-6"]
+
+[[available]]
+items = ["rewards/drug-2-half"]
+after = ["activities/drug_ht-3"]
+
+[[available]]
+items = ["rewards/drug-2-whole"]
+after = ["activities/drug_ht-6"]
+
+[[available]]
+items = ["rewards/escort-1-half"]
+after = ["activities/escort_rl-3"]
+
+[[available]]
+items = ["rewards/escort-1-whole"]
+after = ["activities/escort_rl-6"]
+
+[[available]]
+items = ["rewards/escort-2-half"]
+after = ["activities/escort_un-3"]
+
+[[available]]
+items = ["rewards/escort-2-whole"]
+after = ["activities/escort_un-6"]
+
+[[available]]
+items = ["rewards/fightclub-1-half"]
+after = ["activities/fight_ar-3"]
+
+[[available]]
+items = ["rewards/fightclub-1-whole"]
+after = ["activities/fight_ar-6"]
+
+[[available]]
+items = ["rewards/fightclub-2-half"]
+after = ["activities/fight_pr-3"]
+
+[[available]]
+items = ["rewards/fightclub-2-whole"]
+after = ["activities/fight_pr-6"]
+
+[[available]]
+items = ["rewards/fraud-1-half"]
+after = ["activities/fraud_fc-3"]
+
+[[available]]
+items = ["rewards/fraud-1-whole"]
+after = ["activities/fraud_fc-6"]
+
+[[available]]
+items = ["rewards/fraud-2-half"]
+after = ["activities/fraud_mu-3"]
+
+[[available]]
+items = ["rewards/diversion-firetruck2"]
+after = ["diversion_levels/fire-truck-10"]
+
+[[available]]
+items = ["rewards/diversion-firetruck1"]
+after = ["diversion_levels/fire-truck-10"]
+
+[[available]]
+items = ["rewards/diversion-hitman-3"]
+note = "Three full hitman lists."
+
+[[available]]
+items = ["rewards/diversion-hoing"]
+after = ["diversion_levels/ho-ing-10"]
+
+[[available]]
+items = ["rewards/diversion-holdups"]
+note = "Hold up 20 stores."
+
+[[available]]
+items = ["rewards/diversion-hostage"]
+note = "Extort money for 10 hostages."
+
+[[available]]
+items = ["rewards/diversion-jumps-all"]
+after = ["stunt_jumps/*"]
+
+[[available]]
+items = ["rewards/fraud-2-whole"]
+after = ["activities/fraud_mu-6"]
+
+[[available]]
+items = ["rewards/fuzz-1-half"]
+after = ["activities/fuzz_pj-3"]
+
+[[available]]
+items = ["rewards/fuzz-1-whole"]
+after = ["activities/fuzz_pj-6"]
+
+[[available]]
+items = ["rewards/fuzz-2-half"]
+after = ["activities/fuzz_sx-3"]
+
+[[available]]
+items = ["rewards/fuzz-2-whole"]
+after = ["activities/fuzz_sx-6"]
+
+[[available]]
+items = ["rewards/heli-1-half"]
+after = ["activities/heli_br-3"]
+
+[[available]]
+items = ["rewards/heli-1-whole"]
+after = ["activities/heli_br-6"]
+
+[[available]]
+items = ["rewards/heli-2-half"]
+after = ["activities/heli_tp-3"]
+
+[[available]]
+items = ["rewards/heli-2-whole"]
+after = ["activities/heli_tp-6"]
+
+[[available]]
+items = ["rewards/mayhem-1-half"]
+after = ["activities/mayhem_nu-3"]
+
+[[available]]
+items = ["rewards/mayhem-1-whole"]
+after = ["activities/mayhem_nu-6"]
+
+[[available]]
+items = ["rewards/mayhem-2-half"]
+after = ["activities/mayhem_st-3"]
+
+[[available]]
+items = ["rewards/mayhem-2-whole"]
+after = ["activities/mayhem_st-6"]
+
+[[available]]
+items = ["rewards/ss03-tobias"]
+after = ["missions/ss03"]
+
+[[available]]
+items = ["rewards/septic-1-half"]
+after = ["activities/sewage_sx-3"]
+
+[[available]]
+items = ["rewards/septic-1-whole"]
+after = ["activities/sewage_sx-6"]
+
+[[available]]
+items = ["rewards/septic-2-half"]
+after = ["activities/sewage_rl-3"]
+
+[[available]]
+items = ["rewards/septic-2-whole"]
+after = ["activities/sewage_rl-6"]
+
+[[available]]
+items = ["rewards/diversion-mugging"]
+note = "Mug 30 people."
+
+[[available]]
+items = ["rewards/diversion-racing-all"]
+after = ["races/car_*", "races/bike_*", "races/boat_*", "races/jetski_*", "races/heli_*", "races/plane_*"]
+
+[[available]]
+items = ["rewards/snatch-1-half"]
+after = ["activities/snatch_ct-3"]
+
+[[available]]
+items = ["rewards/snatch-1-whole"]
+after = ["activities/snatch_ct-6"]
+
+[[available]]
+items = ["rewards/snatch-2-half"]
+after = ["activities/snatch_dt-3"]
+
+[[available]]
+items = ["rewards/snatch-2-whole"]
+after = ["activities/snatch_dt-6"]
+
+[[available]]
+items = ["rewards/torch-1-half"]
+after = ["activities/torch_dt-3"]
+
+[[available]]
+items = ["rewards/torch-1-whole"]
+after = ["activities/torch_dt-6"]
+
+[[available]]
+items = ["rewards/torch-2-half"]
+after = ["activities/torch_ap-3"]
+
+[[available]]
+items = ["rewards/torch-2-whole"]
+after = ["activities/torch_ap-6"]
+
+[[available]]
+items = ["rewards/bonus-mission"]
+after = ["missions/em01"]
+
+[[available]]
+items = ["rewards/redlightcrib"]
+after = ["missions/tss02"]
+
+[[available]]
+items = ["rewards/bharc1"]
+after = ["missions/bh11"]
+
+[[available]]
+items = ["rewards/bharc2"]
+after = ["missions/bh11"]
+
+[[available]]
+items = ["rewards/bharc4"]
+after = ["missions/bh06"]
+
+[[available]]
+items = ["rewards/bharc6"]
+after = ["missions/bh11"]
+
+[[available]]
+items = ["rewards/bh02-lin"]
+after = ["missions/bh02"]
+
+[[available]]
+items = ["rewards/ep02-apc"]
+after = ["missions/ep02"]
+
+[[available]]
+items = ["rewards/homieslot1"]
+after = ["missions/tss04"]
+
+[[available]]
+items = ["rewards/homieslot2"]
+note = "12 territories."
+
+[[available]]
+items = ["rewards/homieslot3"]
+note = "23 territories."
+
+[[available]]
+items = ["rewards/rnarc1"]
+after = ["missions/rn11"]
+
+[[available]]
+items = ["rewards/rnarc2"]
+after = ["missions/rn11"]
+
+[[available]]
+items = ["rewards/rnarc4"]
+after = ["missions/rn06"]
+
+[[available]]
+items = ["rewards/rnarc6"]
+after = ["missions/rn11"]
+
+[[available]]
+items = ["rewards/saintshq"]
+after = ["missions/tss03"]
+
+[[available]]
+items = ["rewards/ssarc1"]
+after = ["missions/ss11"]
+
+[[available]]
+items = ["rewards/ssarc2"]
+after = ["missions/ss11"]
+
+[[available]]
+items = ["rewards/ssarc4"]
+after = ["missions/ss06"]
+
+[[available]]
+items = ["rewards/ssarc6"]
+after = ["missions/ss11"]
+
+[[available]]
+items = ["rewards/diversion-racing-car"]
+after = ["races/car_*"]
+
+[[available]]
+items = ["rewards/diversion-racing-heli"]
+after = ["races/heli_*"]
+
+[[available]]
+items = ["rewards/diversion-racing-airplane"]
+after = ["races/plane_*"]
+
+[[available]]
+items = ["rewards/diversion-racing-bike"]
+after = ["races/bike_*"]
+
+[[available]]
+items = ["rewards/diversion-racing-boat"]
+after = ["races/boat_*", "races/jetski_*"]
+
+[[available]]
+items = ["rewards/diversion-surf"]
+note = "Vehicle surfing and Gang kill."
+
+[[available]]
+items = ["rewards/diversion-taxi"]
+after = ["diversion_levels/taxi-10"]
+
+[[available]]
+items = ["rewards/diversion-tow"]
+after = ["diversion_levels/tow-truck-10"]
+
+[[available]]
+items = ["rewards/diversion-zombie"]
+after = ["optional_activities/zombie"]
+
+[[available]]
+items = ["rewards/territory1"]
+
+[[available]]
+items = ["rewards/territory2"]
+
+[[available]]
+items = ["rewards/territory3"]
+
+[[available]]
+items = ["rewards/ssarc3"]
+after = ["missions/ss06"]
+
+[[available]]
+items = ["rewards/rnarc3"]
+after = ["missions/rn06"]
+
+[[available]]
+items = ["rewards/bharc3"]
+after = ["missions/bh06"]
+
+[[available]]
+items = ["rewards/ep04-heli"]
+after = ["missions/ep04"]
+
+[[available]]
+items = ["rewards/ro07-heli"]
+after = ["missions/rn07"]
+
+[[available]]
+items = ["rewards/ss03-heli"]
+after = ["missions/ss03"]
+
+[[available]]
+items = ["rewards/bh10-minigun"]
+after = ["missions/bh10"]
+
+[[available]]
+items = ["rewards/ep02-pimpcane"]
+after = ["missions/ep02"]
+
+[[available]]
+items = ["rewards/demo-derby-whole2"]
+after = ["activities/demoderby_un-6"]
+
+[[available]]
+items = ["rewards/septic-all"]
+after = ["activities/sewage_rl-6", "activities/sewage_sx-6"]
+
+[[available]]
+items = ["rewards/escort-all"]
+after = ["activities/escort_rl-6", "activities/escort_un-6"]
+
+[[available]]
+items = ["rewards/diversion-combatgun"]
+note = "All nine tricks of combat."
+
+[[available]]
+items = ["rewards/diversion-mugging2"]
+note = "Mug 50 people, or 30 with Gentlemen of the Row."
+
+[[available]]
+items = ["rewards/diversion-hitman-all"]
+after = ["hitman/*"]
+
+[[available]]
+items = ["rewards/diversion-hitman-1"]
+note = "One full hitman list."
+
+[[available]]
+items = ["rewards/diversion-chopshopfirst"]
+note = "One full list of a chop shop."
+
+[[available]]
+items = ["rewards/torch-all"]
+after = ["activities/torch_ap-6", "activities/torch_dt-6"]
+
+[[available]]
+items = ["rewards/gang-bodyguards"]
+
+[[available]]
+items = ["rewards/gang-ninja"]
+
+[[available]]
+items = ["rewards/zombiecarlos"]
+
+[[available]]
+items = [
+    "crib_upgrades/he-loft-crib-style", "crib_upgrades/he-loft-crib-table", "crib_upgrades/he-loft-crib-tv",
+    "crib_upgrades/he-loft-crib-pole", "crib_upgrades/he-loft-crib-bed",
+]
+after = ["cribs/HE_Loft_Crib"]
+
+[[available]]
+items = [
+    "crib_upgrades/dt-loft-crib-style", "crib_upgrades/dt-loft-crib-entertainment",
+    "crib_upgrades/dt-loft-crib-bed", "crib_upgrades/dt-loft-crib-jacuzzi",
+]
+after = ["cribs/DT_Loft_Crib"]
+
+[[available]]
+items = [
+    "crib_upgrades/pi-lighthouse-crib-style", "crib_upgrades/pi-lighthouse-crib-bed",
+    "crib_upgrades/pi-lighthouse-crib-entertainment", "crib_upgrades/pi-lighthouse-crib-pole",
+    "crib_upgrades/pi-lighthouse-crib-table",
+]
+after = ["cribs/PI_Lighthouse_Crib"]
+
+[[available]]
+items = [
+    "crib_upgrades/sr-mega-crib-style", "crib_upgrades/sr-mega-crib-bed", "crib_upgrades/sr-mega-crib-bar",
+    "crib_upgrades/sr-mega-crib-stripperpole", "crib_upgrades/sr-mega-crib-entertainment",
+    "crib_upgrades/sr-mega-crib-table",
+]
+after = ["cribs/SR_Mega_Crib"]
+
+[[available]]
+items = [
+    "crib_upgrades/rl-brownstone-crib-style", "crib_upgrades/rl-brownstone-crib-entertainment",
+    "crib_upgrades/rl-brownstone-crib-pole", "crib_upgrades/rl-brownstone-crib-bed",
+]
+after = ["cribs/RL_Brownstone_Crib"]
+
+[[available]]
+items = [
+    "crib_upgrades/su-university-crib-style", "crib_upgrades/su-university-crib-entertainment",
+    "crib_upgrades/su-university-crib-table", "crib_upgrades/su-university-crib-pole",
+    "crib_upgrades/su-university-crib-bed",
+]
+after = ["cribs/SU_University_Crib"]
+
+[[available]]
+items = [
+    "crib_upgrades/ai-hotel-crib-style", "crib_upgrades/ai-hotel-crib-entertainment",
+    "crib_upgrades/ai-hotel-crib-table", "crib_upgrades/ai-hotel-crib-pole", "crib_upgrades/ai-hotel-crib-bed",
+]
+after = ["cribs/AI_Hotel_Crib"]
+
+[[available]]
+items = ["crib_weapons/*"]
+note = "From Friendly Fire and Brass Knuckles, or a reward."
+
+[[available]]
+items = ["homies/johnny-gat"]
+after = ["missions/rn11"]
+
+[[available]]
+items = ["homies/shaundi"]
+after = ["missions/ss11"]
+
+[[available]]
+items = ["homies/pierce"]
+after = ["missions/bh11"]
+
+[[available]]
+items = ["homies/tobias"]
+after = ["missions/ss03"]
+
+[[available]]
+items = ["homies/troy"]
+after = ["activities/fight_pr-6"]
+
+[[available]]
+items = ["homies/legal-lee"]
+after = ["activities/fight_pr-3"]
+
+[[available]]
+items = ["homies/jane-valderama"]
+note = "Mug 50 people, or 30 with Gentlemen of the Row."
+
+[[available]]
+items = ["homies/zombie-carlos"]
+after = ["missions/bh04"]
+note = "Call 555-5966 afterwards."
+
+[[available]]
+items = ["homies/vehicle-delivery"]
+after = ["activities/escort_rl-3"]
+
+[[available]]
+items = ["homies/aisha"]
+after = ["missions/dlc04"]
+
+[[available]]
+items = ["homies/carlos"]
+
+[[available]]
+items = ["homies/luz"]
+after = ["activities/drug_ht-6"]
+
+[[available]]
+items = ["coop_missions/tss01"]
+after = ["missions/tss01"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/tss02"]
+after = ["missions/tss02"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/tss03"]
+after = ["missions/tss03"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/tss04"]
+after = ["missions/tss04"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn01"]
+after = ["missions/rn01"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn02"]
+after = ["missions/rn02"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn03"]
+after = ["missions/rn03"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn04"]
+after = ["missions/rn04"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn05"]
+after = ["missions/rn05"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn06"]
+after = ["missions/rn06"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn07"]
+after = ["missions/rn07"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn08"]
+after = ["missions/rn08"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn09"]
+after = ["missions/rn09"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn10"]
+after = ["missions/rn10"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/rn11"]
+after = ["missions/rn11"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss01"]
+after = ["missions/ss01"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss02"]
+after = ["missions/ss02"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss03"]
+after = ["missions/ss03"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss04"]
+after = ["missions/ss04"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss05"]
+after = ["missions/ss05"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss06"]
+after = ["missions/ss06"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss07"]
+after = ["missions/ss07"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss08"]
+after = ["missions/ss08"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss09"]
+after = ["missions/ss09"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss10"]
+after = ["missions/ss10"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ss11"]
+after = ["missions/ss11"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh01"]
+after = ["missions/bh01"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh02"]
+after = ["missions/bh02"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh03"]
+after = ["missions/bh03"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh04"]
+after = ["missions/bh04"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh05"]
+after = ["missions/bh05"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh06"]
+after = ["missions/bh06"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh07"]
+after = ["missions/bh07"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh08"]
+after = ["missions/bh08"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh09"]
+after = ["missions/bh09"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh10"]
+after = ["missions/bh10"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/bh11"]
+after = ["missions/bh11"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/em01"]
+after = ["missions/em01"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ep01"]
+after = ["missions/ep01"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ep02"]
+after = ["missions/ep02"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ep03"]
+after = ["missions/ep03"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_missions/ep04"]
+after = ["missions/ep04"]
+note = "Play it with somebody else."
+
+[[available]]
+items = ["coop_activities/crowd_ht"]
+after = ["activities/crowd_ht-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/crowd_su"]
+after = ["activities/crowd_su-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/demoderby_un"]
+after = ["activities/demoderby_un-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/drug_ai"]
+after = ["activities/drug_ai-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/drug_ht"]
+after = ["activities/drug_ht-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/escort_rl"]
+after = ["activities/escort_rl-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/escort_un"]
+after = ["activities/escort_un-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/fuzz_pj"]
+after = ["activities/fuzz_pj-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/fuzz_sx"]
+after = ["activities/fuzz_sx-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/fight_ar"]
+after = ["activities/fight_ar-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/fight_pr"]
+after = ["activities/fight_pr-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/heli_br"]
+after = ["activities/heli_br-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/heli_tp"]
+after = ["activities/heli_tp-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/fraud_fc"]
+after = ["activities/fraud_fc-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/fraud_mu"]
+after = ["activities/fraud_mu-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/mayhem_nu"]
+after = ["activities/mayhem_nu-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/mayhem_st"]
+after = ["activities/mayhem_st-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/sewage_rl"]
+after = ["activities/sewage_rl-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/sewage_sx"]
+after = ["activities/sewage_sx-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/snatch_ct"]
+after = ["activities/snatch_ct-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/snatch_dt"]
+after = ["activities/snatch_dt-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/torch_ap"]
+after = ["activities/torch_ap-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = ["coop_activities/torch_dt"]
+after = ["activities/torch_dt-1"]
+note = "Play all six levels with somebody else."
+
+[[available]]
+items = [
+    "clothes/sloppy-seconds-arm-sweatband-left-wrist", "clothes/sloppy-seconds-arm-sweatband-right-wrist",
+    "clothes/sloppy-seconds-baseball-cap", "clothes/sloppy-seconds-backpack",
+    "clothes/sloppy-seconds-basic-tee", "clothes/sloppy-seconds-wristband-left-wrist",
+    "clothes/sloppy-seconds-wristband-right-wrist", "clothes/sloppy-seconds-basketball-jersey",
+    "clothes/sloppy-seconds-doo-rag-1", "clothes/sloppy-seconds-fingerless-batting-gloves",
+    "clothes/sloppy-seconds-football-jersey", "clothes/sloppy-seconds-hensley-muscle-shirt",
+    "clothes/sloppy-seconds-mens-jeans-4", "clothes/sloppy-seconds-mens-jean-shorts-4",
+    "clothes/sloppy-seconds-mens-jean-shorts-2", "clothes/sloppy-seconds-mens-jeans-3",
+    "clothes/sloppy-seconds-mens-muscle-shirt", "clothes/sloppy-seconds-mens-jeans-2",
+    "clothes/sloppy-seconds-mens-tightie-whities", "clothes/sloppy-seconds-running-shoes",
+    "clothes/sloppy-seconds-short-sleeve-baseball-jersey", "clothes/sloppy-seconds-short-socks",
+    "clothes/sloppy-seconds-torn-tee", "clothes/sloppy-seconds-trucker-cap",
+    "clothes/sloppy-seconds-womens-basketball-jersey", "clothes/sloppy-seconds-womens-bra-1",
+    "clothes/sloppy-seconds-womens-bra-2", "clothes/sloppy-seconds-womens-broad-sided-panties",
+    "clothes/sloppy-seconds-womens-football-jersey", "clothes/sloppy-seconds-womens-baby-doll-tee-1",
+    "clothes/sloppy-seconds-womens-short-tube-top", "clothes/sloppy-seconds-womens-small-tank-top",
+    "clothes/sloppy-seconds-womens-panties", "clothes/sloppy-seconds-womens-tank-top",
+    "clothes/sloppy-seconds-womens-jeans-2", "clothes/sloppy-seconds-womens-sweat-pants-3",
+    "clothes/sloppy-seconds-womens-baby-doll-tee-2", "clothes/sloppy-seconds-athletic-shoes",
+    "clothes/sloppy-seconds-plastic-sandals", "clothes/sloppy-seconds-bandana",
+    "clothes/sloppy-seconds-track-pants", "clothes/sloppy-seconds-womens-lycra-pants",
+    "clothes/sloppy-seconds-womens-lycra-tank", "clothes/sloppy-seconds-mens-tank-top-1",
+    "clothes/sloppy-seconds-sports-shorts",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/branded-baby-doll-blouse", "clothes/branded-baggy-cargos", "clothes/branded-canvas-shoes",
+    "clothes/branded-caribbean-vest", "clothes/branded-chest-bandies",
+    "clothes/branded-double-strapped-sandals", "clothes/branded-casual-slacks", "clothes/branded-knit-cap-1",
+    "clothes/branded-hensley-tee", "clothes/branded-knit-cap-2", "clothes/branded-large-square-buckle-belt",
+    "clothes/branded-leather-hiking-boots", "clothes/branded-womens-sweat-pants-1",
+    "clothes/branded-mens-baggy-canvas-pants", "clothes/branded-mens-boxers-2",
+    "clothes/branded-mens-canvas-pants", "clothes/branded-mens-cargo-pants",
+    "clothes/branded-mens-cargo-shorts-3", "clothes/branded-mens-cargo-shorts-1",
+    "clothes/branded-mens-cargo-shorts-2", "clothes/branded-mens-sweater-vest", "clothes/branded-polo",
+    "clothes/branded-shin-high-socks", "clothes/branded-short-sleeve-jumpsuit",
+    "clothes/branded-three-quarter-tee", "clothes/branded-long-sleeve-workshirt",
+    "clothes/branded-long-sleeve-workshirt-w-tie", "clothes/branded-short-sleeve-workshirt-1",
+    "clothes/branded-short-sleeve-workshirt-2", "clothes/branded-short-sleeve-workshirt-w-tie",
+    "clothes/branded-utility-boots", "clothes/branded-womens-baby-doll-polo",
+    "clothes/branded-womens-canvas-pants", "clothes/branded-womens-chest-band",
+    "clothes/branded-womens-knitted-cap", "clothes/branded-womens-shorts-2",
+    "clothes/branded-womens-hot-pants-3", "clothes/branded-womens-pants", "clothes/branded-womens-jeans-3",
+    "clothes/branded-womens-low-cut-briefs", "clothes/branded-womens-mid-length-cloth-skirt",
+    "clothes/branded-womens-short-cloth-skirt", "clothes/branded-womens-stretched-sweatshirt",
+    "clothes/branded-womens-sweat-pants-2", "clothes/branded-womens-sweater-vest",
+    "clothes/branded-womens-wrap-shirt", "clothes/branded-worker-boots",
+    "clothes/branded-womens-banded-stockings", "clothes/branded-womens-one-piece-swimsuit-3",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/lets-pretend-boat-shoes", "clothes/lets-pretend-construction-gloves",
+    "clothes/lets-pretend-construction-hard-hat", "clothes/lets-pretend-cowboy-hat",
+    "clothes/lets-pretend-flasher-coat", "clothes/lets-pretend-judge-robe", "clothes/lets-pretend-lab-coat",
+    "clothes/lets-pretend-mens-straw-hat", "clothes/lets-pretend-novelty-cat-ears",
+    "clothes/lets-pretend-pirate-hat", "clothes/lets-pretend-protective-goggles",
+    "clothes/lets-pretend-scrubs-top", "clothes/lets-pretend-scrubs", "clothes/lets-pretend-batters-helmet",
+    "clothes/lets-pretend-beenie-w-propeller", "clothes/lets-pretend-bling-crown",
+    "clothes/lets-pretend-devil-horns", "clothes/lets-pretend-halo", "clothes/lets-pretend-lampshade",
+    "clothes/lets-pretend-safety-vest", "clothes/lets-pretend-viking-helmet",
+    "clothes/lets-pretend-deep-sea-helmet", "clothes/lets-pretend-sombrero",
+    "clothes/lets-pretend-soldier-helmet", "clothes/lets-pretend-hot-dog-suit",
+    "clothes/lets-pretend-ninja-suit",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/impressions-womens-fancy-stockings", "clothes/impressions-womens-blazer",
+    "clothes/impressions-bowler-hat", "clothes/impressions-drivers-cap", "clothes/impressions-fedora-1",
+    "clothes/impressions-fedora-2", "clothes/impressions-fedora-3", "clothes/impressions-womens-high-heels",
+    "clothes/impressions-long-sleeve-button-shirt", "clothes/impressions-long-slit-dress",
+    "clothes/impressions-mens-two-button-business-jacket", "clothes/impressions-mens-double-breasted-jacket",
+    "clothes/impressions-mens-dress-shoes", "clothes/impressions-mens-euro-boxers",
+    "clothes/impressions-mens-flat-toed-dress-shoes", "clothes/impressions-mens-loafers-1",
+    "clothes/impressions-mens-loafers-2", "clothes/impressions-mens-pleated-dress-slacks",
+    "clothes/impressions-short-sleeve-silk-shirt", "clothes/impressions-mens-silk-pants",
+    "clothes/impressions-oval-belt-1", "clothes/impressions-oval-belt-2", "clothes/impressions-oval-belt-3",
+    "clothes/impressions-pimp-hat", "clothes/impressions-prom-dress", "clothes/impressions-rectangular-belt-1",
+    "clothes/impressions-biach-belt", "clothes/impressions-rectangular-belt-3",
+    "clothes/impressions-rectangular-belt-2", "clothes/impressions-rectangular-belt-4",
+    "clothes/impressions-short-sleeve-dress-shirt-1", "clothes/impressions-short-sleeve-buttoned-shirt-2",
+    "clothes/impressions-square-belt", "clothes/impressions-mens-blazer",
+    "clothes/impressions-patterned-silk-shirt", "clothes/impressions-womens-designer-bra",
+    "clothes/impressions-womens-dress-hat", "clothes/impressions-womens-hot-pants-1",
+    "clothes/impressions-womens-shorts-1", "clothes/impressions-womens-shorts-3",
+    "clothes/impressions-womens-dress-slippers", "clothes/impressions-womens-formal-gloves",
+    "clothes/impressions-womens-long-skirt", "clothes/impressions-womens-sweater",
+    "clothes/impressions-womens-low-cut-panties", "clothes/impressions-womens-thong",
+    "clothes/impressions-womens-dress", "clothes/impressions-womens-platform-shoes",
+    "clothes/impressions-womens-pleated-dress-capris", "clothes/impressions-womens-pleated-dress-slacks",
+    "clothes/impressions-womens-formal-heels", "clothes/impressions-dress-shirt-w-bow-tie",
+    "clothes/impressions-pimp-coat", "clothes/impressions-top-hat", "clothes/impressions-cocktail-dress",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/on-thin-ice-beads-mid-length-chain", "clothes/on-thin-ice-beads-short-chain",
+    "clothes/on-thin-ice-thick-hoop-left-ear-piercing", "clothes/on-thin-ice-thick-hoop-right-ear-piercing",
+    "clothes/on-thin-ice-diamond-post", "clothes/on-thin-ice-flat-chain", "clothes/on-thin-ice-ankh",
+    "clothes/on-thin-ice-celtic-cross", "clothes/on-thin-ice-classy-shades-1",
+    "clothes/on-thin-ice-classy-shades-2", "clothes/on-thin-ice-cross-long-medallion",
+    "clothes/on-thin-ice-cross-mid-length-medallion", "clothes/on-thin-ice-cross-short-medallion",
+    "clothes/on-thin-ice-designer-shades", "clothes/on-thin-ice-diamond-left-ear-piercing",
+    "clothes/on-thin-ice-diamond-right-ear-piercing", "clothes/on-thin-ice-geezer-shades",
+    "clothes/on-thin-ice-italian-horn", "clothes/on-thin-ice-medium-hoop-left-ear-piercing",
+    "clothes/on-thin-ice-medium-hoop-right-ear-piercing", "clothes/on-thin-ice-mens-glasses",
+    "clothes/on-thin-ice-mens-dress-watch-left-wrist", "clothes/on-thin-ice-mens-dress-watch-right-wrist",
+    "clothes/on-thin-ice-mens-rectangular-shades", "clothes/on-thin-ice-alternating-chain-mid-length-chain",
+    "clothes/on-thin-ice-figure-8-chain-mid-length-chain", "clothes/on-thin-ice-large-chain-mid-length-chain",
+    "clothes/on-thin-ice-loops-mid-length-chain", "clothes/on-thin-ice-rope-chain-2",
+    "clothes/on-thin-ice-twisted-necklace-2-mid-length-chain",
+    "clothes/on-thin-ice-alternating-chain-short-chain", "clothes/on-thin-ice-flat-chain-1",
+    "clothes/on-thin-ice-loops-short-chain", "clothes/on-thin-ice-figure-8-chain-short-chain",
+    "clothes/on-thin-ice-large-chain-short-chain", "clothes/on-thin-ice-string",
+    "clothes/on-thin-ice-fine-rope", "clothes/on-thin-ice-small-ball",
+    "clothes/on-thin-ice-twisted-necklace-1", "clothes/on-thin-ice-twisted-necklace-2-short-chain",
+    "clothes/on-thin-ice-nameplate-bracelet-left-wrist", "clothes/on-thin-ice-nameplate-bracelet-right-wrist",
+    "clothes/on-thin-ice-nerd-glasses", "clothes/on-thin-ice-old-lady-glasses",
+    "clothes/on-thin-ice-oval-glasses", "clothes/on-thin-ice-oval-ring-left-index-finger",
+    "clothes/on-thin-ice-retaliation-of-the-nerds-glasses", "clothes/on-thin-ice-round-hand-clock-left-wrist",
+    "clothes/on-thin-ice-round-hand-clock-right-wrist", "clothes/on-thin-ice-round-shades-1",
+    "clothes/on-thin-ice-round-watch-left-wrist", "clothes/on-thin-ice-round-watch-right-wrist",
+    "clothes/on-thin-ice-segmented-bracelet-left-wrist", "clothes/on-thin-ice-segmented-bracelet-right-wrist",
+    "clothes/on-thin-ice-11-shades", "clothes/on-thin-ice-single-ball-left-ear-piercing",
+    "clothes/on-thin-ice-single-ball-right-ear-piercing",
+    "clothes/on-thin-ice-single-diamond-left-ear-piercing",
+    "clothes/on-thin-ice-single-diamond-right-ear-piercing",
+    "clothes/on-thin-ice-large-hoop-left-ear-piercing", "clothes/on-thin-ice-large-hoop-right-ear-piercing",
+    "clothes/on-thin-ice-small-hoop-left-ear-piercing", "clothes/on-thin-ice-small-hoop-right-ear-piercing",
+    "clothes/on-thin-ice-thin-hoop-left-ear-piercing", "clothes/on-thin-ice-thin-hoop-right-ear-piercing",
+    "clothes/on-thin-ice-blackout-shades", "clothes/on-thin-ice-thick-ring-1-left-index-finger",
+    "clothes/on-thin-ice-thick-ring-1-left-ring-finger", "clothes/on-thin-ice-thick-ring-1-right-index-finger",
+    "clothes/on-thin-ice-thick-ring-1-right-ring-finger", "clothes/on-thin-ice-thick-ring-2-left-index-finger",
+    "clothes/on-thin-ice-thick-ring-2-left-ring-finger", "clothes/on-thin-ice-thick-ring-2-right-index-finger",
+    "clothes/on-thin-ice-thick-ring-2-right-ring-finger", "clothes/on-thin-ice-thick-ring-3-left-index-finger",
+    "clothes/on-thin-ice-thick-ring-3-left-ring-finger", "clothes/on-thin-ice-thick-ring-3-right-index-finger",
+    "clothes/on-thin-ice-thick-ring-3-right-ring-finger", "clothes/on-thin-ice-trooper-shades",
+    "clothes/on-thin-ice-watch-band-left-wrist", "clothes/on-thin-ice-watch-band-right-wrist",
+    "clothes/on-thin-ice-fancy-shades", "clothes/on-thin-ice-large-round-glasses",
+    "clothes/on-thin-ice-sporty-shades", "clothes/on-thin-ice-oval-ring-left-ring-finger",
+    "clothes/on-thin-ice-oval-ring-right-index-finger", "clothes/on-thin-ice-oval-ring-right-ring-finger",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/on-the-rag-bellbottom-jeans", "clothes/on-the-rag-circular-belt-1",
+    "clothes/on-the-rag-circular-belt-2", "clothes/on-the-rag-dread-cap-1", "clothes/on-the-rag-dread-cap-2",
+    "clothes/on-the-rag-hippie-shirt", "clothes/on-the-rag-mens-jean-shorts-5",
+    "clothes/on-the-rag-mens-jean-shorts-1", "clothes/on-the-rag-mens-jeans-1",
+    "clothes/on-the-rag-sports-shoes-w-strap", "clothes/on-the-rag-track-jacket",
+    "clothes/on-the-rag-tie-dye-tee", "clothes/on-the-rag-weaved-bracelet-left-wrist",
+    "clothes/on-the-rag-weaved-bracelet-right-wrist", "clothes/on-the-rag-womens-short-denim-skirt",
+    "clothes/on-the-rag-womens-fuzzy-slippers", "clothes/on-the-rag-womens-halter-swimtop",
+    "clothes/on-the-rag-womens-hot-pants-2", "clothes/on-the-rag-womens-jeans-1",
+    "clothes/on-the-rag-womens-track-pants", "clothes/on-the-rag-womens-tied-button-shirt",
+    "clothes/on-the-rag-womens-tight-jeans", "clothes/on-the-rag-womens-track-hot-pants",
+    "clothes/on-the-rag-floppy-hat", "clothes/on-the-rag-womens-large-floppy-cap", "clothes/on-the-rag-hoodie",
+    "clothes/on-the-rag-hoodie-with-hat", "clothes/on-the-rag-mens-denim-vest",
+    "clothes/on-the-rag-womens-denim-vest",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/bling-bling-2015-shades", "clothes/bling-bling-6-loops-left-wrist",
+    "clothes/bling-bling-6-loops-2-left-wrist", "clothes/bling-bling-6-loops-right-wrist",
+    "clothes/bling-bling-6-loops-2-right-wrist", "clothes/bling-bling-angel-long-medallion",
+    "clothes/bling-bling-angel-mid-length-medallion", "clothes/bling-bling-beaded-bracelet-left-wrist",
+    "clothes/bling-bling-beaded-bracelet-right-wrist", "clothes/bling-bling-beaded-necklace",
+    "clothes/bling-bling-dog-tag", "clothes/bling-bling-saints-logo-cursive",
+    "clothes/bling-bling-saints-logo-cursive-2", "clothes/bling-bling-sectioned-bracelet-left-wrist",
+    "clothes/bling-bling-sectioned-bracelet-right-wrist", "clothes/bling-bling-bullet",
+    "clothes/bling-bling-skull-long-medallion", "clothes/bling-bling-skull-mid-length-medallion",
+    "clothes/bling-bling-snake-long-medallion", "clothes/bling-bling-snake-mid-length-medallion",
+    "clothes/bling-bling-mad-dog-mid-length-medallion", "clothes/bling-bling-africa-mid-length-medallion",
+    "clothes/bling-bling-bear-teeth-mid-length-chain", "clothes/bling-bling-cards-mid-length-medallion",
+    "clothes/bling-bling-clock-mid-length-medallion", "clothes/bling-bling-dollar-mid-length-medallion",
+    "clothes/bling-bling-female-symbol-mid-length-medallion",
+    "clothes/bling-bling-grenade-mid-length-medallion", "clothes/bling-bling-hemp-leaf-mid-length-medallion",
+    "clothes/bling-bling-male-symbol-mid-length-medallion",
+    "clothes/bling-bling-number-1-mid-length-medallion", "clothes/bling-bling-peace-mid-length-medallion",
+    "clothes/bling-bling-pimp-mid-length-medallion", "clothes/bling-bling-pistol-mid-length-medallion",
+    "clothes/bling-bling-wheel-1-mid-length-medallion", "clothes/bling-bling-wheel-2-mid-length-medallion",
+    "clothes/bling-bling-wheel-3-mid-length-medallion", "clothes/bling-bling-p-gun",
+    "clothes/bling-bling-poker-chip", "clothes/bling-bling-saints-long-medallion",
+    "clothes/bling-bling-saints-mid-length-medallion", "clothes/bling-bling-bear-teeth-short-chain",
+    "clothes/bling-bling-skull-short-medallion",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = ["clothes/spelunkers-miner-helmet", "clothes/spelunkers-stalagmite"]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/stilwater-u-gift-shop-skeeter-antenna", "clothes/stilwater-u-gift-shop-skeeter-beerhat",
+    "clothes/stilwater-u-gift-shop-skeeter-head", "clothes/stilwater-u-gift-shop-lettermans-jacket",
+    "clothes/stilwater-u-gift-shop-womens-cheerleader-shirt",
+    "clothes/stilwater-u-gift-shop-cheerleader-skirt",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = ["clothes/buy-jove-gladiator-helmet", "clothes/buy-jove-gladiator-sandals"]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/nobody-loves-me-biker-boots-1", "clothes/nobody-loves-me-biker-boots-2",
+    "clothes/nobody-loves-me-biker-boots-3", "clothes/nobody-loves-me-biker-helmet",
+    "clothes/nobody-loves-me-diamond", "clothes/nobody-loves-me-diamonds-left-brow-piercing",
+    "clothes/nobody-loves-me-diamonds-right-brow-piercing", "clothes/nobody-loves-me-dirt-bike-helmet",
+    "clothes/nobody-loves-me-racing-pants", "clothes/nobody-loves-me-exotic-biker-gloves",
+    "clothes/nobody-loves-me-futuristic-biker-boots", "clothes/nobody-loves-me-hoop-left-brow-piercing",
+    "clothes/nobody-loves-me-hoop-right-brow-piercing", "clothes/nobody-loves-me-hoop-left",
+    "clothes/nobody-loves-me-hoop-right", "clothes/nobody-loves-me-large-hoop-middle",
+    "clothes/nobody-loves-me-small-hoop-middle", "clothes/nobody-loves-me-stitched-long-armband-left-wrist",
+    "clothes/nobody-loves-me-stitched-long-armband-right-wrist", "clothes/nobody-loves-me-loop",
+    "clothes/nobody-loves-me-tribal-buckle-belt", "clothes/nobody-loves-me-mens-thick-wristband-left-wrist",
+    "clothes/nobody-loves-me-mens-thick-wristband-right-wrist",
+    "clothes/nobody-loves-me-modern-motorcycle-helmet", "clothes/nobody-loves-me-multi-left-brow-piercing",
+    "clothes/nobody-loves-me-multi-right-brow-piercing", "clothes/nobody-loves-me-multi-hoop",
+    "clothes/nobody-loves-me-multi-2", "clothes/nobody-loves-me-multi-3-left-ear-piercing",
+    "clothes/nobody-loves-me-multi-1", "clothes/nobody-loves-me-multi-3-right-ear-piercing",
+    "clothes/nobody-loves-me-one-ball", "clothes/nobody-loves-me-one-hoop-lower-left",
+    "clothes/nobody-loves-me-one-hoop-lower-middle", "clothes/nobody-loves-me-one-hoop-lower-right",
+    "clothes/nobody-loves-me-one-hoop-upper-left", "clothes/nobody-loves-me-one-hoop-upper-right",
+    "clothes/nobody-loves-me-one-spike", "clothes/nobody-loves-me-stud-middle",
+    "clothes/nobody-loves-me-punk-boots", "clothes/nobody-loves-me-riveted-belt",
+    "clothes/nobody-loves-me-asian-bike-helmet", "clothes/nobody-loves-me-steel-toe-boots",
+    "clothes/nobody-loves-me-stud-left-brow-piercing", "clothes/nobody-loves-me-stud-right-brow-piercing",
+    "clothes/nobody-loves-me-stud-left", "clothes/nobody-loves-me-stud-right",
+    "clothes/nobody-loves-me-blood-vial", "clothes/nobody-loves-me-tribal-wristband-3-left-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-3-right-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-2-left-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-2-right-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-1-left-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-1-right-wrist",
+    "clothes/nobody-loves-me-two-balls-left-brow-piercing",
+    "clothes/nobody-loves-me-two-balls-right-brow-piercing", "clothes/nobody-loves-me-womens-leather-boots",
+    "clothes/nobody-loves-me-womens-metallic-wristband", "clothes/nobody-loves-me-mens-leather-biker-jacket",
+    "clothes/nobody-loves-me-nose-bridge", "clothes/nobody-loves-me-tribal-3-left-brow-piercing",
+    "clothes/nobody-loves-me-tribal-3-right-brow-piercing",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "clothes/leather-lace-chaps", "clothes/leather-lace-leather-wrist-cuff-left-wrist",
+    "clothes/leather-lace-leather-wrist-cuff-right-wrist", "clothes/leather-lace-knee-highs",
+    "clothes/leather-lace-laced-leather-biker-pants", "clothes/leather-lace-latex-gloves",
+    "clothes/leather-lace-leather-biker-pants", "clothes/leather-lace-looped-bracelet-left-wrist",
+    "clothes/leather-lace-looped-bracelet-right-wrist", "clothes/leather-lace-mens-leather-vest-1",
+    "clothes/leather-lace-mens-leather-vest-2", "clothes/leather-lace-mens-leather-vest-3",
+    "clothes/leather-lace-mens-sexy-swimwear", "clothes/leather-lace-mens-snakeskin-boots",
+    "clothes/leather-lace-mens-snakeskin-pants", "clothes/leather-lace-metal-bracelet-left-wrist",
+    "clothes/leather-lace-metal-bracelet-right-wrist", "clothes/leather-lace-pasties",
+    "clothes/leather-lace-short-leather-skirt", "clothes/leather-lace-standard-bike-gloves",
+    "clothes/leather-lace-stripper-boots", "clothes/leather-lace-thong", "clothes/leather-lace-leather-bra",
+    "clothes/leather-lace-womens-bondage-top-1", "clothes/leather-lace-womens-bondage-top-2",
+    "clothes/leather-lace-womens-bondage-top-3", "clothes/leather-lace-womens-bra-3",
+    "clothes/leather-lace-womens-bra-4", "clothes/leather-lace-womens-camisole-1",
+    "clothes/leather-lace-womens-camisole-3", "clothes/leather-lace-womens-camisole-4",
+    "clothes/leather-lace-womens-camisole-5", "clothes/leather-lace-womens-one-piece-swimsuit-1",
+    "clothes/leather-lace-womens-one-piece-swimsuit-2", "clothes/leather-lace-womens-snakeskin-pants",
+    "clothes/leather-lace-womens-tight-latex-pants", "clothes/leather-lace-womens-latex-pants",
+    "clothes/leather-lace-leather-gloves", "clothes/leather-lace-bikini-bottom",
+    "clothes/leather-lace-bikini-top", "clothes/leather-lace-womens-camisole-2",
+    "clothes/leather-lace-womens-g-string-1", "clothes/leather-lace-womens-g-string-2",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "tattoos/broken-chain-tattoo-left-forearm", "tattoos/broken-chain-tattoo-right-forearm",
+    "tattoos/bling-chest", "tattoos/cards", "tattoos/chains", "tattoos/cross", "tattoos/daggers-chest",
+    "tattoos/dice-chest", "tattoos/dragon-chest", "tattoos/flower-chest", "tattoos/flowers-chest",
+    "tattoos/forgive", "tattoos/gloves", "tattoos/lil-angel-chest", "tattoos/lucky", "tattoos/mom-chest",
+    "tattoos/my-girl-chest", "tattoos/saints-chest", "tattoos/skull-1-chest", "tattoos/skull-2-chest",
+    "tattoos/samedi-skull-chest", "tattoos/spider-chest", "tattoos/b-girl-angel", "tattoos/dragon-entire-back",
+    "tattoos/forgive-sins-entire-back", "tattoos/samurai-girl", "tattoos/bb-angel", "tattoos/dragon-1",
+    "tattoos/dragon-2", "tattoos/geisha-entire-front", "tattoos/samurai-entire-front",
+    "tattoos/tiger-entire-front", "tattoos/flowers-entire-left-arm", "tattoos/dragon-entire-left-arm",
+    "tattoos/lilly-entire-left-arm", "tattoos/devil-entire-left-arm", "tattoos/weapons-entire-left-arm",
+    "tattoos/anchor-left-forearm", "tattoos/armor-left-forearm", "tattoos/bling-left-forearm",
+    "tattoos/bolt-left-forearm", "tattoos/bullet-left-forearm", "tattoos/butterfly-knife-left-forearm",
+    "tattoos/devil-girl-left-forearm", "tattoos/feathers-left-forearm", "tattoos/fleur-de-lis-left-forearm",
+    "tattoos/flower-left-forearm", "tattoos/forgive-sins-left-forearm", "tattoos/hammerhead-left-forearm",
+    "tattoos/killa-left-forearm", "tattoos/knife-left-forearm", "tattoos/panther-left-forearm",
+    "tattoos/pirate-left-forearm", "tattoos/pirate-ship-left-forearm", "tattoos/skull-left-forearm",
+    "tattoos/snake-left-forearm", "tattoos/spider-smoke-left-forearm", "tattoos/spiderweb-left-forearm",
+    "tattoos/spray-can-left-forearm", "tattoos/tommy-gun-left-forearm", "tattoos/anchor-2-left-shin",
+    "tattoos/anchor-1-left-shin", "tattoos/armor-left-shin", "tattoos/bling-left-shin",
+    "tattoos/bolt-left-shin", "tattoos/bullet-left-shin", "tattoos/clover-left-shin",
+    "tattoos/clown-left-shin", "tattoos/dice-left-shin", "tattoos/dragon-left-shin", "tattoos/fairy-left-shin",
+    "tattoos/feathers-left-shin", "tattoos/geisha-left-shin", "tattoos/hammer-left-shin",
+    "tattoos/knife-left-shin", "tattoos/ninja-left-shin", "tattoos/red-skull-left-shin",
+    "tattoos/samurai-left-shin", "tattoos/skull-2-left-shin", "tattoos/skull-1-left-shin",
+    "tattoos/samedi-skull-left-shin", "tattoos/voodoo-left-shin", "tattoos/wheel-left-shin",
+    "tattoos/wing-left-shin", "tattoos/3rd-street-1-left-upper-arm", "tattoos/barbed-wire-left-upper-arm",
+    "tattoos/buddha-left-upper-arm", "tattoos/bullet-left-upper-arm", "tattoos/carlos-1-left-upper-arm",
+    "tattoos/carlos-3-left-upper-arm", "tattoos/clover-left-upper-arm", "tattoos/clown-left-upper-arm",
+    "tattoos/cross-2-left-upper-arm", "tattoos/dice-left-upper-arm", "tattoos/dog-left-upper-arm",
+    "tattoos/dragon-left-upper-arm", "tattoos/flower-left-upper-arm", "tattoos/flowers-left-upper-arm",
+    "tattoos/forgive-sins-left-upper-arm", "tattoos/geisha-left-upper-arm",
+    "tattoos/geisha-head-left-upper-arm", "tattoos/mask-2-left-upper-arm", "tattoos/mask-1-left-upper-arm",
+    "tattoos/mom-left-upper-arm", "tattoos/my-girl-left-upper-arm", "tattoos/panther-left-upper-arm",
+    "tattoos/red-skull-left-upper-arm", "tattoos/samurai-left-upper-arm",
+    "tattoos/samedi-skull-left-upper-arm", "tattoos/spider-left-upper-arm", "tattoos/tiger-left-upper-arm",
+    "tattoos/wheel-left-upper-arm", "tattoos/wing-1-left-upper-arm", "tattoos/wing-2-left-upper-arm",
+    "tattoos/clover-lower-back", "tattoos/curve-1", "tattoos/curve-2", "tattoos/fairy-lower-back",
+    "tattoos/flower-1", "tattoos/flower-2", "tattoos/geisha-lower-back", "tattoos/saints-lower-back",
+    "tattoos/samurai-lower-back", "tattoos/skulls", "tattoos/snake-lower-back", "tattoos/t-rex-lower-back",
+    "tattoos/wing-1-lower-back", "tattoos/wing-2-lower-back", "tattoos/winged-heart-lower-back",
+    "tattoos/dragon-entire-right-arm", "tattoos/flowers-entire-right-arm", "tattoos/lilly-entire-right-arm",
+    "tattoos/devil-entire-right-arm", "tattoos/weapons-entire-right-arm", "tattoos/anchor-right-forearm",
+    "tattoos/armor-right-forearm", "tattoos/bling-right-forearm", "tattoos/bolt-right-forearm",
+    "tattoos/bullet-right-forearm", "tattoos/butterfly-knife-right-forearm",
+    "tattoos/devil-girl-right-forearm", "tattoos/feathers-right-forearm", "tattoos/fleur-de-lis-right-forearm",
+    "tattoos/flower-right-forearm", "tattoos/flowers-right-forearm", "tattoos/forgive-sins-right-forearm",
+    "tattoos/hammerhead-right-forearm", "tattoos/killa-right-forearm", "tattoos/knife-right-forearm",
+    "tattoos/panther-right-forearm", "tattoos/pirate-right-forearm", "tattoos/pirate-ship-right-forearm",
+    "tattoos/skull-right-forearm", "tattoos/snake-right-forearm", "tattoos/spider-smoke-right-forearm",
+    "tattoos/spiderweb-right-forearm", "tattoos/spray-can-right-forearm", "tattoos/tommy-gun-right-forearm",
+    "tattoos/anchor-2-right-shin", "tattoos/anchor-1-right-shin", "tattoos/armor-right-shin",
+    "tattoos/bling-right-shin", "tattoos/bolt-right-shin", "tattoos/bullet-right-shin",
+    "tattoos/clover-right-shin", "tattoos/clown-right-shin", "tattoos/dice-right-shin",
+    "tattoos/dragon-right-shin", "tattoos/fairy-right-shin", "tattoos/feathers-right-shin",
+    "tattoos/geisha-right-shin", "tattoos/hammer-right-shin", "tattoos/knife-right-shin",
+    "tattoos/ninja-right-shin", "tattoos/red-skull-right-shin", "tattoos/samurai-right-shin",
+    "tattoos/skull-2-right-shin", "tattoos/skull-1-right-shin", "tattoos/samedi-skull-right-shin",
+    "tattoos/voodoo-right-shin", "tattoos/wheel-right-shin", "tattoos/wing-right-shin",
+    "tattoos/3rd-street-1-right-upper-arm", "tattoos/barbed-wire-right-upper-arm",
+    "tattoos/buddha-right-upper-arm", "tattoos/bullet-right-upper-arm", "tattoos/carlos-1-right-upper-arm",
+    "tattoos/carlos-3-right-upper-arm", "tattoos/clover-right-upper-arm", "tattoos/clown-right-upper-arm",
+    "tattoos/cross-2-right-upper-arm", "tattoos/dice-right-upper-arm", "tattoos/dog-right-upper-arm",
+    "tattoos/dragon-right-upper-arm", "tattoos/flower-right-upper-arm", "tattoos/flowers-right-upper-arm",
+    "tattoos/forgive-sins-right-upper-arm", "tattoos/geisha-right-upper-arm",
+    "tattoos/geisha-head-right-upper-arm", "tattoos/mask-2-right-upper-arm", "tattoos/mask-1-right-upper-arm",
+    "tattoos/mom-right-upper-arm", "tattoos/my-girl-right-upper-arm", "tattoos/panther-right-upper-arm",
+    "tattoos/red-skull-right-upper-arm", "tattoos/samurai-right-upper-arm",
+    "tattoos/samedi-skull-right-upper-arm", "tattoos/spider-right-upper-arm", "tattoos/tiger-right-upper-arm",
+    "tattoos/wheel-right-upper-arm", "tattoos/wing-1-right-upper-arm", "tattoos/wing-2-right-upper-arm",
+    "tattoos/saints-left-upper-arm", "tattoos/saints-right-upper-arm", "tattoos/3rd-street-2",
+    "tattoos/curves", "tattoos/flowers-stomach", "tattoos/gun", "tattoos/guns", "tattoos/razor",
+    "tattoos/saints-letters-stomach", "tattoos/skull-stomach", "tattoos/snake-skull",
+    "tattoos/winged-heart-stomach", "tattoos/bling-upper-back", "tattoos/daggers-upper-back", "tattoos/demon",
+    "tattoos/demon-4", "tattoos/fallen-angels", "tattoos/fish", "tattoos/lil-angel-upper-back",
+    "tattoos/masks", "tattoos/paw", "tattoos/saints-letters-upper-back", "tattoos/shark",
+    "tattoos/skull-1-upper-back", "tattoos/skull-2-upper-back", "tattoos/star-upper-back", "tattoos/swallow",
+    "tattoos/t-rex-upper-back", "tattoos/wings", "tattoos/yin-yang", "tattoos/wolf-upper-back",
+    "tattoos/anchor-right-upper-arm", "tattoos/band-1-right-upper-arm", "tattoos/band-2-right-upper-arm",
+    "tattoos/band-3-right-upper-arm", "tattoos/band-4-right-upper-arm", "tattoos/anchor-left-upper-arm",
+    "tattoos/band-1-left-upper-arm", "tattoos/band-2-left-upper-arm", "tattoos/band-3-left-upper-arm",
+    "tattoos/band-4-left-upper-arm", "tattoos/snakes", "tattoos/swan", "tattoos/wolf-stomach",
+    "tattoos/wolf-entire-front", "tattoos/tribal-2-entire-left-arm", "tattoos/tribal-3-entire-left-arm",
+    "tattoos/tribal-2-entire-right-arm", "tattoos/tribal-3-entire-right-arm", "tattoos/tribal-left-forearm",
+    "tattoos/tribal-4-left-forearm", "tattoos/tribal-10-entire-left-arm", "tattoos/tribal-11-entire-left-arm",
+    "tattoos/tribal-right-forearm", "tattoos/tribal-4-right-forearm", "tattoos/tribal-10-entire-right-arm",
+    "tattoos/tribal-11-entire-right-arm",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/sloppy-seconds-tool-belt", "mod_clothes/sloppy-seconds-roller-skates",
+    "mod_clothes/sloppy-seconds-crazy-salesman-s-jacket",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/branded-thick-eyelashes", "mod_clothes/branded-female-eyelashes-2",
+    "mod_clothes/branded-female-eyelashes-1", "mod_clothes/branded-hooker-eyelashes",
+    "mod_clothes/branded-male-eyelashes", "mod_clothes/branded-basic-nail-polish",
+    "mod_clothes/branded-human-eyes",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/impressions-hankerchief-for-single-breasted-coat",
+    "mod_clothes/impressions-womens-hair-chopsticks-1", "mod_clothes/impressions-womens-hair-chopsticks-2",
+    "mod_clothes/impressions-womens-hair-chopsticks-3", "mod_clothes/impressions-aishas-belt",
+    "mod_clothes/impressions-chinese-sandals", "mod_clothes/impressions-chinese-traditional-pants",
+    "mod_clothes/impressions-chinese-traditional-jacket", "mod_clothes/impressions-womens-dress-scarf",
+    "mod_clothes/impressions-luzs-hair-flower", "mod_clothes/impressions-pants-handkerchief-1",
+    "mod_clothes/impressions-frecle-bitch-bowties", "mod_clothes/impressions-javiers-handkerchief",
+    "mod_clothes/impressions-sunshines-one-off-jacket", "mod_clothes/impressions-generals-shirt",
+    "mod_clothes/impressions-generals-coat", "mod_clothes/impressions-javiers-bluetooth-headset",
+    "mod_clothes/impressions-danes-accessories",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/on-the-rag-sunshines-short-necklace", "mod_clothes/on-the-rag-beads",
+    "mod_clothes/on-the-rag-dreads-w-beads", "mod_clothes/on-the-rag-mens-biker-jacket-2",
+    "mod_clothes/on-the-rag-mens-biker-jacket-3", "mod_clothes/on-the-rag-womens-biker-jacket",
+    "mod_clothes/on-the-rag-bandana-1", "mod_clothes/on-the-rag-bandana-2", "mod_clothes/on-the-rag-bandana-4",
+    "mod_clothes/on-the-rag-save-earth-tee", "mod_clothes/on-the-rag-round-shades-2",
+    "mod_clothes/on-the-rag-tobias-pants",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/rustys-needle-star-right-forearm", "mod_clothes/rustys-needle-samurai-swords",
+    "mod_clothes/rustys-needle-angel",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/on-thin-ice-gats-necklaces", "mod_clothes/on-thin-ice-rope-chain",
+    "mod_clothes/on-thin-ice-alternating-chain-long-chain",
+    "mod_clothes/on-thin-ice-figure-8-chain-long-chain", "mod_clothes/on-thin-ice-loops-long-chain",
+    "mod_clothes/on-thin-ice-twisted-necklace-2-long-chain", "mod_clothes/on-thin-ice-large-chain-long-chain",
+    "mod_clothes/on-thin-ice-j", "mod_clothes/on-thin-ice-s-pendant", "mod_clothes/on-thin-ice-flat-chain-2",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/bling-bling-female-symbol-long-medallion", "mod_clothes/bling-bling-mad-dog-long-medallion",
+    "mod_clothes/bling-bling-cards-long-medallion", "mod_clothes/bling-bling-pistol-long-medallion",
+    "mod_clothes/bling-bling-pimp-long-medallion", "mod_clothes/bling-bling-number-1-long-medallion",
+    "mod_clothes/bling-bling-male-symbol-long-medallion", "mod_clothes/bling-bling-hemp-leaf-long-medallion",
+    "mod_clothes/bling-bling-grenade-long-medallion", "mod_clothes/bling-bling-africa-long-medallion",
+    "mod_clothes/bling-bling-wheel-1-long-medallion", "mod_clothes/bling-bling-wheel-2-long-medallion",
+    "mod_clothes/bling-bling-wheel-3-long-medallion", "mod_clothes/bling-bling-dollar-long-medallion",
+    "mod_clothes/bling-bling-peace-long-medallion", "mod_clothes/bling-bling-clock-long-medallion",
+    "mod_clothes/bling-bling-bear-teeth-long-chain", "mod_clothes/bling-bling-saints-leaf",
+    "mod_clothes/bling-bling-saints-oval",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/stilwater-u-gift-shop-entire-front-sports-paint-1",
+    "mod_clothes/stilwater-u-gift-shop-skeeter-wings",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/nobody-loves-me-maeros-face-left-tattoo-variant",
+    "mod_clothes/nobody-loves-me-maeros-face-right-tattoo-variant", "mod_clothes/nobody-loves-me-tribal-9",
+    "mod_clothes/nobody-loves-me-tribal-16", "mod_clothes/nobody-loves-me-tribal-12",
+    "mod_clothes/nobody-loves-me-tribal-14", "mod_clothes/nobody-loves-me-wallet-chain-1",
+    "mod_clothes/nobody-loves-me-wallet-chain-2", "mod_clothes/nobody-loves-me-solid-silk-shirt",
+    "mod_clothes/nobody-loves-me-leather-choker-1", "mod_clothes/nobody-loves-me-tribal-6",
+    "mod_clothes/nobody-loves-me-tribal-7", "mod_clothes/nobody-loves-me-tribal-8",
+    "mod_clothes/nobody-loves-me-shaundis-belt", "mod_clothes/nobody-loves-me-tribal-13",
+    "mod_clothes/nobody-loves-me-tribal-15", "mod_clothes/nobody-loves-me-tribal-17",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/lets-pretend-test-sword-on-back", "mod_clothes/lets-pretend-teeth",
+    "mod_clothes/lets-pretend-sunshines-blood", "mod_clothes/lets-pretend-troys-decorations",
+    "mod_clothes/lets-pretend-stilwater-nuclear-badge-back-pants-pocket-1",
+    "mod_clothes/lets-pretend-stilwater-nuclear-badge-back-pants-pocket-2",
+    "mod_clothes/lets-pretend-press-badge", "mod_clothes/lets-pretend-pilot-badge",
+    "mod_clothes/lets-pretend-doctor-badge", "mod_clothes/lets-pretend-baggagel-handler-badge",
+    "mod_clothes/lets-pretend-cop-rank-3", "mod_clothes/lets-pretend-cop-badge-for-shirt",
+    "mod_clothes/lets-pretend-cop-patches-for-shoulders",
+    "mod_clothes/lets-pretend-cop-microphone-that-attaches-to-belt",
+    "mod_clothes/lets-pretend-staff-badge-on-coat", "mod_clothes/lets-pretend-stewardess-wings",
+    "mod_clothes/lets-pretend-ultor-security-badge", "mod_clothes/lets-pretend-ultor-science-team-badge",
+    "mod_clothes/lets-pretend-paintball-mask", "mod_clothes/lets-pretend-beat-cop-hat",
+    "mod_clothes/lets-pretend-beat-cop-pants", "mod_clothes/lets-pretend-stolen-beat-cop-uniform",
+    "mod_clothes/lets-pretend-fire-fighter-suit", "mod_clothes/lets-pretend-firefighter-helmet",
+    "mod_clothes/lets-pretend-hazmat-helmet", "mod_clothes/lets-pretend-swat-pants",
+    "mod_clothes/lets-pretend-swat-helmet", "mod_clothes/lets-pretend-swat-overshirt",
+    "mod_clothes/lets-pretend-swat-vest", "mod_clothes/lets-pretend-police-bulletproof-vest",
+    "mod_clothes/lets-pretend-gyro-goat-head", "mod_clothes/lets-pretend-bandage",
+    "mod_clothes/lets-pretend-ski-mask", "mod_clothes/lets-pretend-surgical-mask",
+    "mod_clothes/lets-pretend-fbi-ear-piece", "mod_clothes/lets-pretend-ear-protection",
+    "mod_clothes/lets-pretend-stethoscope", "mod_clothes/lets-pretend-shogos-neckace",
+    "mod_clothes/lets-pretend-judge-glasses", "mod_clothes/lets-pretend-popped-collar",
+    "mod_clothes/lets-pretend-engineer-belt", "mod_clothes/lets-pretend-police-helicopter-helmet",
+    "mod_clothes/lets-pretend-police-boat-shorts", "mod_clothes/lets-pretend-knee-pads-for-swat-only",
+    "mod_clothes/lets-pretend-parachute-suit", "mod_clothes/lets-pretend-police-utility-belt",
+    "mod_clothes/lets-pretend-maeros-face-tattoo-variant", "mod_clothes/lets-pretend-matts-burned-hand",
+    "mod_clothes/lets-pretend-sunshines-bullet-holes-1", "mod_clothes/lets-pretend-sunshines-bullet-holes-2",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = [
+    "mod_clothes/leather-lace-combined-bikini-for-sunbather",
+    "mod_clothes/leather-lace-womens-ankle-warmer-boots",
+]
+after = ["missions/tss02"]
+
+[[available]]
+items = ["music/*"]
+after = ["missions/tss02"]
+place = "Scratch That"
+
+[[available]]
+items = ["mod_music/*"]
+after = ["missions/tss02"]
+place = "Scratch That"
+
+[[available]]
+items = ["fuzz_crimes/*"]
+after = ["missions/tss02"]
+note = "The higher the level of FUZZ, the worse the crimes."
+
+[[available]]
+items = ["phone_numbers/*"]
+after = ["missions/tss02"]
+place = "The keypad of your phone"
+note = "The numbers stand on signs, cars and adverts in the city."

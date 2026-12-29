@@ -1933,6 +1933,7 @@ codec for them with [`item_names`](#codec-operations).
 | `{ array = "found", contains = 17 }` | the list has this value in it |
 | `{ field = "stats.jumps", exceeds = ["stats.falls"] }` | the field is greater than the others together |
 | `{ sum = ["stats.hats", "stats.shoes"], at_least = 500 }` | the fields come to so much together; two fields or more |
+| `{ any_of = [ { field = "a" }, { field = "b" } ] }` | one of these states holds; for what the save keeps in one of several places |
 | `{ count_field = "stats.relics", in_order = true }` | the count reaches the item. Without `in_order` only the number done is known, not which. |
 
 A `where` can also have an `array` of its own, for games that keep the ids in one array and the state in

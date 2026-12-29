@@ -603,7 +603,37 @@ each. These are the ones that no other part of the checklist covers:
 | 283 | 0x494 | i32 | human shield - total shields taken | Love Thy Neighbor | 50 |
 
 "Soprano" (sing along to the radio) and "Romero's Hero" (the zombie game) have no
-statistic in that table, so no file shows whether they are done.
+statistic in that table, so no file shows whether they are done. "Partners in Crime",
+"Duelist", "Pot Luck", "Separated at Birth" and "Confidence Men" are for two players and
+stand in the save itself, as the next section says.
+
+## Rewards, clothes and more
+
+Read 2026-12-28 from the tables of the stock game and of Gentlemen of the Row and from the
+program; compared with three saves of the mod.
+
+| Offset | Type | What | How it was checked |
+|---|---|---|---|
+| `0x271C` | u32 | records of the wardrobe that follow, 2,048 at most | 184 |
+| `0x2720` | 24 bytes each | u32 `ID` of `customization_items.xtbl`, two u16, then the colors. One garment can have several records | 126 different ones, 124 of which a store of the mod sells; the other two come with a reward |
+| `0x37278 + 8n + 4`, bit 3 | bit | the mission was finished by two players | counted by `0x6A7AE0`; 0 in all three saves |
+| `0x376BC + 12n + 9` | u8 | one bit for each level of the activity that two players finished | `0x53C770`, `0x53C960`; 0 in all three |
+| `0x379CC`, `0x379D0` | u32, u32[34] | the CRC-32 of each number of `cell_phone.xtbl` that was dialled, in the place of its row | three: 911, Freckle Bitch's, TNA Taxis |
+| `0x382A8 + 40n + 6` | u8 | the best style of the crib that was bought, from 0 | the purchase at `0x7AA990`; the styles of three cribs cost $18,700 less 15%, which is statistic 12 |
+| `0x382A8 + 40n + 0x17 + k` | u8 | the best step of furniture set `k`. Behind the sets that a crib has stand leftovers | the same |
+| `0x39CCC` | u8[44] | how often a crime of FUZZ came up, by its `Crime_Type_ID` | 26 of the 32 that are in use, and none of the 12 with level 99 |
+| `0x3A150` | 121 bits | which rows of `unlockables.xtbl` were given | 38 |
+| `0x3AA16`, `0x3AA1A` | u8, 2 bits each | the number of tracks in `music_store.xtbl`, and for each 0 locked, 1 for sale, 2 owned | the 13 free tracks of the mod are owned, and no other |
+
+- **Row 9** of the unlockables is a reminder and gives nothing. The mod gives something else for 27 of the first
+  121 rows and adds 28 behind them. It keeps the order, so the checklist names both.
+- **Two rewards** are for something that no other list has: 20 stores held up (row 38) and 10 hostages (row 39).
+- **The mod has 279 tracks,** and the byte with their number reads 23. The first 23 and the last 23 share their
+  bits, so the checklist has neither.
+- **Crib weapons:** `pimp_slap` and `dual_swords` have a bit, but no table of the stock game gives them.
+- **Voices, walks and taunts** are kept only as the current choice, and the garage and the cheats have no full number.
+
+*Confidence: verified, but for the two marks for two players, which the program documents and no save here has.*
 
 ## What opens when
 

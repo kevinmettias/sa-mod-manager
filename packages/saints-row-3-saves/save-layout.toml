@@ -1520,6 +1520,15 @@ count = 32
 stride = 8
 element = { fields = [ { path = "handle_low", at = 0x0, type = "u32" }, { path = "handle_high", at = 0x4, type = "u32" } ] }
 
+# The list above is of the operations that were found. This has a bit for each at the same place, set once it is
+# destroyed: the game writes both in one loop, at 0x1402a6f00 of SRTTR.exe.
+[[format.array]]
+path = "gang_operation_destroyed"
+at = 0x3338
+count = 32
+packed = true
+element = { type = "bits" }
+
 # Bit 6 of the status stays set once a mission was done; bit 0 says that it can be started now, and
 # is set again when it can be played once more.
 [[format.array]]
@@ -1570,6 +1579,46 @@ at = 0x49cc
 count = 283
 packed = true
 element = { type = "bits" }
+
+# What the expansions and the patches of the game add to the unlockables, in the same way.
+[[format.array]]
+path = "expansion_rewards.names"
+at = 0x16044
+count = 350
+element = { type = "u32" }
+
+[[format.array]]
+path = "expansion_rewards.given"
+at = 0x165bc
+count = 350
+packed = true
+element = { type = "bits" }
+
+# The clothes that are owned, each with the hash of its name in customization_items.xtbl. What the store tables
+# mark as `dlc4` goes to the second list.
+[[format.field]]
+path = "wardrobe.count"
+at = 0x4f6c
+type = "u32"
+
+[[format.array]]
+path = "wardrobe.items"
+at = 0x4f70
+count = { field = "wardrobe.count" }
+stride = 8
+element = { fields = [ { path = "name", at = 0x0, type = "u32" }, { path = "variant", at = 0x4, type = "u32" } ] }
+
+[[format.field]]
+path = "expansion_wardrobe.count"
+at = 0x12040
+type = "u32"
+
+[[format.array]]
+path = "expansion_wardrobe.items"
+at = 0x12044
+count = { field = "expansion_wardrobe.count" }
+stride = 8
+element = { fields = [ { path = "name", at = 0x0, type = "u32" }, { path = "variant", at = 0x4, type = "u32" } ] }
 
 [[format.field]]
 path = "player.money"

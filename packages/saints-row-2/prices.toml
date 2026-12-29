@@ -96,3 +96,528 @@ items = [
     "stores/MA_pretend_own", "stores/HER_imp_own", "stores/AIR_ice_own",
 ]
 costs = 10000
+
+# Clothes and tattoos (customization_items.xtbl) where every kind of one costs the same, and all steps of a crib
+# upgrade together (cribs.xtbl), without any discount.
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-mens-tightie-whities", "clothes/sloppy-seconds-womens-broad-sided-panties",
+    "clothes/sloppy-seconds-womens-panties",
+]
+costs = 10
+
+[[price]]
+items = ["mod_clothes/lets-pretend-surgical-mask"]
+costs = 15
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-arm-sweatband-left-wrist", "clothes/sloppy-seconds-arm-sweatband-right-wrist",
+    "clothes/sloppy-seconds-baseball-cap", "clothes/sloppy-seconds-wristband-left-wrist",
+    "clothes/sloppy-seconds-wristband-right-wrist", "clothes/sloppy-seconds-doo-rag-1",
+    "clothes/sloppy-seconds-mens-muscle-shirt", "clothes/sloppy-seconds-short-socks",
+    "clothes/sloppy-seconds-torn-tee", "clothes/sloppy-seconds-womens-bra-1",
+    "clothes/sloppy-seconds-womens-bra-2", "clothes/sloppy-seconds-womens-baby-doll-tee-1",
+    "clothes/branded-womens-baby-doll-polo", "mod_clothes/nobody-loves-me-wallet-chain-1",
+    "mod_clothes/nobody-loves-me-wallet-chain-2",
+]
+costs = 20
+
+[[price]]
+items = [
+    "mod_clothes/impressions-luzs-hair-flower", "mod_clothes/impressions-pants-handkerchief-1",
+    "mod_clothes/impressions-frecle-bitch-bowties", "mod_clothes/lets-pretend-sunshines-blood",
+    "mod_clothes/lets-pretend-troys-decorations",
+    "mod_clothes/lets-pretend-stilwater-nuclear-badge-back-pants-pocket-1",
+    "mod_clothes/lets-pretend-stilwater-nuclear-badge-back-pants-pocket-2",
+    "mod_clothes/lets-pretend-press-badge", "mod_clothes/lets-pretend-pilot-badge",
+    "mod_clothes/lets-pretend-doctor-badge", "mod_clothes/lets-pretend-baggagel-handler-badge",
+    "mod_clothes/lets-pretend-cop-rank-3", "mod_clothes/lets-pretend-cop-badge-for-shirt",
+    "mod_clothes/lets-pretend-cop-patches-for-shoulders",
+    "mod_clothes/lets-pretend-cop-microphone-that-attaches-to-belt",
+    "mod_clothes/lets-pretend-staff-badge-on-coat", "mod_clothes/lets-pretend-stewardess-wings",
+    "mod_clothes/lets-pretend-ultor-security-badge", "mod_clothes/lets-pretend-ultor-science-team-badge",
+    "mod_clothes/lets-pretend-ski-mask", "mod_clothes/lets-pretend-popped-collar",
+    "mod_clothes/lets-pretend-matts-burned-hand", "mod_clothes/lets-pretend-sunshines-bullet-holes-1",
+    "mod_clothes/lets-pretend-sunshines-bullet-holes-2",
+]
+costs = 25
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-basic-tee", "clothes/sloppy-seconds-hensley-muscle-shirt",
+    "clothes/sloppy-seconds-trucker-cap", "clothes/sloppy-seconds-womens-tank-top",
+    "clothes/sloppy-seconds-womens-baby-doll-tee-2",
+    "mod_clothes/impressions-hankerchief-for-single-breasted-coat",
+    "mod_clothes/impressions-womens-dress-scarf", "mod_clothes/on-the-rag-sunshines-short-necklace",
+    "mod_clothes/on-the-rag-save-earth-tee", "mod_clothes/lets-pretend-bandage",
+    "mod_clothes/lets-pretend-shogos-neckace",
+]
+costs = 30
+
+[[price]]
+items = ["mod_clothes/impressions-javiers-handkerchief", "mod_clothes/lets-pretend-knee-pads-for-swat-only"]
+costs = 35
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-womens-short-tube-top", "clothes/sloppy-seconds-womens-small-tank-top",
+    "clothes/sloppy-seconds-womens-sweat-pants-3", "clothes/sloppy-seconds-bandana",
+    "mod_clothes/on-the-rag-bandana-1", "mod_clothes/on-the-rag-bandana-2", "mod_clothes/on-the-rag-bandana-4",
+]
+costs = 40
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-backpack", "clothes/sloppy-seconds-fingerless-batting-gloves",
+    "clothes/sloppy-seconds-mens-jean-shorts-4", "clothes/sloppy-seconds-mens-jean-shorts-2",
+    "clothes/sloppy-seconds-running-shoes", "clothes/sloppy-seconds-plastic-sandals",
+    "clothes/branded-mens-boxers-2", "clothes/branded-womens-low-cut-briefs",
+    "clothes/on-thin-ice-beads-mid-length-chain", "clothes/on-thin-ice-beads-short-chain",
+    "clothes/on-the-rag-womens-fuzzy-slippers", "clothes/on-thin-ice-geezer-shades",
+    "clothes/on-thin-ice-mens-glasses", "clothes/on-thin-ice-mens-rectangular-shades",
+    "clothes/on-thin-ice-string", "clothes/on-thin-ice-nerd-glasses", "clothes/on-thin-ice-old-lady-glasses",
+    "clothes/on-thin-ice-oval-glasses", "clothes/on-thin-ice-retaliation-of-the-nerds-glasses",
+    "clothes/on-thin-ice-round-hand-clock-left-wrist", "clothes/on-thin-ice-round-hand-clock-right-wrist",
+    "clothes/on-thin-ice-round-shades-1", "clothes/on-thin-ice-round-watch-left-wrist",
+    "clothes/on-thin-ice-round-watch-right-wrist", "clothes/on-thin-ice-watch-band-left-wrist",
+    "clothes/on-thin-ice-watch-band-right-wrist", "clothes/on-thin-ice-fancy-shades",
+    "clothes/on-thin-ice-large-round-glasses", "clothes/on-thin-ice-sporty-shades",
+    "clothes/bling-bling-2015-shades", "clothes/bling-bling-beaded-bracelet-left-wrist",
+    "clothes/bling-bling-beaded-bracelet-right-wrist", "clothes/bling-bling-beaded-necklace",
+    "clothes/bling-bling-sectioned-bracelet-left-wrist", "clothes/bling-bling-sectioned-bracelet-right-wrist",
+    "clothes/bling-bling-bear-teeth-mid-length-chain", "clothes/bling-bling-bear-teeth-short-chain",
+    "clothes/nobody-loves-me-blood-vial", "clothes/nobody-loves-me-tribal-wristband-3-left-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-3-right-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-1-left-wrist",
+    "clothes/nobody-loves-me-tribal-wristband-1-right-wrist", "clothes/nobody-loves-me-nose-bridge",
+    "clothes/lets-pretend-protective-goggles", "clothes/leather-lace-leather-wrist-cuff-left-wrist",
+    "clothes/leather-lace-leather-wrist-cuff-right-wrist", "clothes/leather-lace-pasties",
+    "clothes/leather-lace-womens-bra-3", "clothes/leather-lace-womens-bra-4",
+    "tattoos/broken-chain-tattoo-left-forearm", "tattoos/broken-chain-tattoo-right-forearm",
+    "tattoos/anchor-left-forearm", "tattoos/armor-left-forearm", "tattoos/bling-left-forearm",
+    "tattoos/bolt-left-forearm", "tattoos/bullet-left-forearm", "tattoos/butterfly-knife-left-forearm",
+    "tattoos/devil-girl-left-forearm", "tattoos/feathers-left-forearm", "tattoos/fleur-de-lis-left-forearm",
+    "tattoos/flower-left-forearm", "tattoos/forgive-sins-left-forearm", "tattoos/hammerhead-left-forearm",
+    "tattoos/killa-left-forearm", "tattoos/knife-left-forearm", "tattoos/panther-left-forearm",
+    "tattoos/pirate-left-forearm", "tattoos/pirate-ship-left-forearm", "tattoos/skull-left-forearm",
+    "tattoos/snake-left-forearm", "tattoos/spider-smoke-left-forearm", "tattoos/spiderweb-left-forearm",
+    "tattoos/spray-can-left-forearm", "tattoos/tommy-gun-left-forearm", "tattoos/anchor-2-left-shin",
+    "tattoos/anchor-1-left-shin", "tattoos/armor-left-shin", "tattoos/bling-left-shin",
+    "tattoos/bolt-left-shin", "tattoos/bullet-left-shin", "tattoos/clover-left-shin",
+    "tattoos/clown-left-shin", "tattoos/dice-left-shin", "tattoos/dragon-left-shin", "tattoos/fairy-left-shin",
+    "tattoos/feathers-left-shin", "tattoos/geisha-left-shin", "tattoos/hammer-left-shin",
+    "tattoos/knife-left-shin", "tattoos/ninja-left-shin", "tattoos/red-skull-left-shin",
+    "tattoos/samurai-left-shin", "tattoos/skull-2-left-shin", "tattoos/skull-1-left-shin",
+    "tattoos/samedi-skull-left-shin", "tattoos/voodoo-left-shin", "tattoos/wheel-left-shin",
+    "tattoos/wing-left-shin", "tattoos/3rd-street-1-left-upper-arm", "tattoos/barbed-wire-left-upper-arm",
+    "tattoos/buddha-left-upper-arm", "tattoos/bullet-left-upper-arm", "tattoos/carlos-1-left-upper-arm",
+    "tattoos/carlos-3-left-upper-arm", "tattoos/clover-left-upper-arm", "tattoos/clown-left-upper-arm",
+    "tattoos/cross-2-left-upper-arm", "tattoos/dice-left-upper-arm", "tattoos/dog-left-upper-arm",
+    "tattoos/dragon-left-upper-arm", "tattoos/flower-left-upper-arm", "tattoos/flowers-left-upper-arm",
+    "tattoos/forgive-sins-left-upper-arm", "tattoos/geisha-left-upper-arm",
+    "tattoos/geisha-head-left-upper-arm", "tattoos/mask-2-left-upper-arm", "tattoos/mask-1-left-upper-arm",
+    "tattoos/mom-left-upper-arm", "tattoos/my-girl-left-upper-arm", "tattoos/panther-left-upper-arm",
+    "tattoos/red-skull-left-upper-arm", "tattoos/samurai-left-upper-arm",
+    "tattoos/samedi-skull-left-upper-arm", "tattoos/spider-left-upper-arm", "tattoos/tiger-left-upper-arm",
+    "tattoos/wheel-left-upper-arm", "tattoos/wing-1-left-upper-arm", "tattoos/wing-2-left-upper-arm",
+    "tattoos/anchor-right-forearm", "tattoos/armor-right-forearm", "tattoos/bling-right-forearm",
+    "tattoos/bolt-right-forearm", "tattoos/bullet-right-forearm", "tattoos/butterfly-knife-right-forearm",
+    "tattoos/devil-girl-right-forearm", "tattoos/feathers-right-forearm", "tattoos/fleur-de-lis-right-forearm",
+    "tattoos/flower-right-forearm", "tattoos/flowers-right-forearm", "tattoos/forgive-sins-right-forearm",
+    "tattoos/hammerhead-right-forearm", "tattoos/killa-right-forearm", "tattoos/knife-right-forearm",
+    "tattoos/panther-right-forearm", "tattoos/pirate-right-forearm", "tattoos/pirate-ship-right-forearm",
+    "tattoos/skull-right-forearm", "tattoos/snake-right-forearm", "tattoos/spider-smoke-right-forearm",
+    "tattoos/spiderweb-right-forearm", "tattoos/spray-can-right-forearm", "tattoos/tommy-gun-right-forearm",
+    "tattoos/anchor-2-right-shin", "tattoos/anchor-1-right-shin", "tattoos/armor-right-shin",
+    "tattoos/bling-right-shin", "tattoos/bolt-right-shin", "tattoos/bullet-right-shin",
+    "tattoos/clover-right-shin", "tattoos/clown-right-shin", "tattoos/dice-right-shin",
+    "tattoos/dragon-right-shin", "tattoos/fairy-right-shin", "tattoos/feathers-right-shin",
+    "tattoos/geisha-right-shin", "tattoos/hammer-right-shin", "tattoos/knife-right-shin",
+    "tattoos/ninja-right-shin", "tattoos/red-skull-right-shin", "tattoos/samurai-right-shin",
+    "tattoos/skull-2-right-shin", "tattoos/skull-1-right-shin", "tattoos/samedi-skull-right-shin",
+    "tattoos/voodoo-right-shin", "tattoos/wheel-right-shin", "tattoos/wing-right-shin",
+    "tattoos/3rd-street-1-right-upper-arm", "tattoos/barbed-wire-right-upper-arm",
+    "tattoos/buddha-right-upper-arm", "tattoos/bullet-right-upper-arm", "tattoos/carlos-1-right-upper-arm",
+    "tattoos/carlos-3-right-upper-arm", "tattoos/clover-right-upper-arm", "tattoos/clown-right-upper-arm",
+    "tattoos/cross-2-right-upper-arm", "tattoos/dice-right-upper-arm", "tattoos/dog-right-upper-arm",
+    "tattoos/dragon-right-upper-arm", "tattoos/flower-right-upper-arm", "tattoos/flowers-right-upper-arm",
+    "tattoos/forgive-sins-right-upper-arm", "tattoos/geisha-right-upper-arm",
+    "tattoos/geisha-head-right-upper-arm", "tattoos/mask-2-right-upper-arm", "tattoos/mask-1-right-upper-arm",
+    "tattoos/mom-right-upper-arm", "tattoos/my-girl-right-upper-arm", "tattoos/panther-right-upper-arm",
+    "tattoos/red-skull-right-upper-arm", "tattoos/samurai-right-upper-arm",
+    "tattoos/samedi-skull-right-upper-arm", "tattoos/spider-right-upper-arm", "tattoos/tiger-right-upper-arm",
+    "tattoos/wheel-right-upper-arm", "tattoos/wing-1-right-upper-arm", "tattoos/wing-2-right-upper-arm",
+    "tattoos/anchor-right-upper-arm", "tattoos/band-1-right-upper-arm", "tattoos/band-2-right-upper-arm",
+    "tattoos/band-3-right-upper-arm", "tattoos/band-4-right-upper-arm", "tattoos/anchor-left-upper-arm",
+    "tattoos/band-1-left-upper-arm", "tattoos/band-2-left-upper-arm", "tattoos/band-3-left-upper-arm",
+    "tattoos/band-4-left-upper-arm", "tattoos/tribal-left-forearm", "tattoos/tribal-4-left-forearm",
+    "tattoos/tribal-right-forearm", "tattoos/tribal-4-right-forearm",
+    "mod_clothes/sloppy-seconds-roller-skates", "mod_clothes/impressions-womens-hair-chopsticks-1",
+    "mod_clothes/impressions-womens-hair-chopsticks-2", "mod_clothes/impressions-womens-hair-chopsticks-3",
+    "mod_clothes/impressions-danes-accessories", "mod_clothes/on-the-rag-dreads-w-beads",
+    "mod_clothes/on-the-rag-round-shades-2", "mod_clothes/rustys-needle-star-right-forearm",
+    "mod_clothes/stilwater-u-gift-shop-skeeter-wings", "mod_clothes/nobody-loves-me-leather-choker-1",
+    "mod_clothes/lets-pretend-firefighter-helmet", "mod_clothes/lets-pretend-stethoscope",
+]
+costs = 50
+
+[[price]]
+items = ["mod_clothes/lets-pretend-ear-protection"]
+costs = 55
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-mens-jeans-3", "clothes/sloppy-seconds-mens-jeans-2",
+    "clothes/sloppy-seconds-womens-jeans-2",
+]
+costs = 60
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-mens-jeans-4", "clothes/sloppy-seconds-short-sleeve-baseball-jersey",
+    "clothes/sloppy-seconds-mens-tank-top-1",
+]
+costs = 70
+
+[[price]]
+items = [
+    "mod_clothes/sloppy-seconds-tool-belt", "mod_clothes/branded-basic-nail-polish",
+    "mod_clothes/impressions-chinese-sandals", "mod_clothes/on-the-rag-beads",
+    "mod_clothes/lets-pretend-swat-pants", "mod_clothes/lets-pretend-swat-helmet",
+    "mod_clothes/lets-pretend-fbi-ear-piece",
+]
+costs = 75
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-womens-lycra-tank", "clothes/on-the-rag-hippie-shirt",
+    "mod_clothes/lets-pretend-police-boat-shorts",
+]
+costs = 80
+
+[[price]]
+items = ["clothes/on-the-rag-womens-halter-swimtop"]
+costs = 90
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-basketball-jersey", "clothes/sloppy-seconds-football-jersey",
+    "clothes/sloppy-seconds-womens-basketball-jersey", "clothes/sloppy-seconds-womens-football-jersey",
+    "clothes/sloppy-seconds-sports-shorts", "clothes/branded-shin-high-socks",
+    "clothes/branded-three-quarter-tee", "clothes/branded-womens-chest-band",
+    "clothes/lets-pretend-boat-shoes", "clothes/on-the-rag-dread-cap-1", "clothes/on-the-rag-dread-cap-2",
+    "clothes/on-the-rag-mens-jean-shorts-5", "clothes/on-the-rag-mens-jean-shorts-1",
+    "clothes/on-the-rag-track-jacket", "clothes/on-the-rag-tie-dye-tee",
+    "clothes/on-the-rag-womens-hot-pants-2", "clothes/on-the-rag-womens-jeans-1",
+    "clothes/on-the-rag-womens-track-hot-pants", "clothes/on-the-rag-floppy-hat",
+    "clothes/on-the-rag-womens-large-floppy-cap", "clothes/on-the-rag-hoodie",
+    "clothes/on-the-rag-mens-denim-vest", "clothes/on-the-rag-womens-denim-vest",
+    "clothes/on-thin-ice-classy-shades-1", "clothes/on-thin-ice-classy-shades-2",
+    "clothes/on-thin-ice-mens-dress-watch-left-wrist", "clothes/on-thin-ice-mens-dress-watch-right-wrist",
+    "clothes/on-thin-ice-11-shades", "clothes/on-thin-ice-blackout-shades",
+    "clothes/on-thin-ice-trooper-shades", "clothes/spelunkers-miner-helmet", "clothes/spelunkers-stalagmite",
+    "clothes/stilwater-u-gift-shop-skeeter-antenna",
+    "clothes/nobody-loves-me-stitched-long-armband-left-wrist",
+    "clothes/nobody-loves-me-stitched-long-armband-right-wrist", "clothes/nobody-loves-me-tribal-buckle-belt",
+    "clothes/nobody-loves-me-riveted-belt", "clothes/lets-pretend-construction-gloves",
+    "clothes/lets-pretend-construction-hard-hat", "clothes/lets-pretend-novelty-cat-ears",
+    "clothes/lets-pretend-batters-helmet", "clothes/lets-pretend-beenie-w-propeller",
+    "clothes/lets-pretend-devil-horns", "clothes/lets-pretend-halo", "clothes/lets-pretend-lampshade",
+    "clothes/lets-pretend-safety-vest", "clothes/leather-lace-latex-gloves",
+    "clothes/leather-lace-mens-sexy-swimwear", "clothes/leather-lace-standard-bike-gloves",
+    "clothes/leather-lace-thong", "clothes/leather-lace-leather-gloves", "clothes/leather-lace-bikini-bottom",
+    "clothes/leather-lace-womens-g-string-1", "tattoos/flowers-entire-left-arm",
+    "tattoos/dragon-entire-left-arm", "tattoos/lilly-entire-left-arm", "tattoos/devil-entire-left-arm",
+    "tattoos/weapons-entire-left-arm", "tattoos/dragon-entire-right-arm", "tattoos/flowers-entire-right-arm",
+    "tattoos/lilly-entire-right-arm", "tattoos/devil-entire-right-arm", "tattoos/weapons-entire-right-arm",
+    "tattoos/tribal-2-entire-left-arm", "tattoos/tribal-3-entire-left-arm",
+    "tattoos/tribal-2-entire-right-arm", "tattoos/tribal-3-entire-right-arm",
+    "tattoos/tribal-10-entire-left-arm", "tattoos/tribal-11-entire-left-arm",
+    "tattoos/tribal-10-entire-right-arm", "tattoos/tribal-11-entire-right-arm",
+    "mod_clothes/rustys-needle-angel", "mod_clothes/on-thin-ice-j", "mod_clothes/on-thin-ice-s-pendant",
+    "mod_clothes/bling-bling-bear-teeth-long-chain", "mod_clothes/bling-bling-saints-leaf",
+    "mod_clothes/bling-bling-saints-oval", "mod_clothes/nobody-loves-me-maeros-face-left-tattoo-variant",
+    "mod_clothes/nobody-loves-me-maeros-face-right-tattoo-variant", "mod_clothes/nobody-loves-me-tribal-9",
+    "mod_clothes/nobody-loves-me-tribal-16", "mod_clothes/nobody-loves-me-tribal-12",
+    "mod_clothes/nobody-loves-me-tribal-14", "mod_clothes/nobody-loves-me-solid-silk-shirt",
+    "mod_clothes/lets-pretend-teeth", "mod_clothes/lets-pretend-gyro-goat-head",
+    "mod_clothes/lets-pretend-judge-glasses", "mod_clothes/lets-pretend-police-helicopter-helmet",
+    "mod_clothes/lets-pretend-maeros-face-tattoo-variant",
+]
+costs = 100
+
+[[price]]
+items = [
+    "mod_clothes/lets-pretend-beat-cop-hat", "mod_clothes/lets-pretend-engineer-belt",
+    "mod_clothes/lets-pretend-police-utility-belt",
+]
+costs = 110
+
+[[price]]
+items = [
+    "clothes/sloppy-seconds-athletic-shoes", "clothes/sloppy-seconds-track-pants",
+    "clothes/sloppy-seconds-womens-lycra-pants", "clothes/on-the-rag-bellbottom-jeans",
+    "clothes/on-the-rag-mens-jeans-1", "clothes/on-the-rag-sports-shoes-w-strap",
+    "clothes/on-the-rag-womens-track-pants", "clothes/on-the-rag-womens-tight-jeans",
+    "clothes/on-the-rag-hoodie-with-hat", "mod_clothes/lets-pretend-beat-cop-pants",
+    "mod_clothes/lets-pretend-hazmat-helmet", "mod_clothes/lets-pretend-parachute-suit",
+]
+costs = 120
+
+[[price]]
+items = ["mod_clothes/branded-human-eyes", "mod_clothes/on-the-rag-tobias-pants"]
+costs = 125
+
+[[price]]
+items = ["clothes/branded-caribbean-vest"]
+costs = 130
+
+[[price]]
+items = ["mod_clothes/impressions-aishas-belt", "mod_clothes/nobody-loves-me-shaundis-belt"]
+costs = 135
+
+[[price]]
+items = ["clothes/on-the-rag-womens-tied-button-shirt"]
+costs = 140
+
+[[price]]
+items = [
+    "clothes/branded-double-strapped-sandals", "clothes/branded-knit-cap-1", "clothes/branded-hensley-tee",
+    "clothes/branded-knit-cap-2", "clothes/branded-polo", "clothes/branded-womens-knitted-cap",
+    "clothes/branded-womens-banded-stockings", "clothes/on-the-rag-womens-short-denim-skirt",
+    "clothes/stilwater-u-gift-shop-skeeter-beerhat", "clothes/buy-jove-gladiator-helmet",
+    "clothes/buy-jove-gladiator-sandals", "clothes/nobody-loves-me-exotic-biker-gloves",
+    "clothes/lets-pretend-lab-coat", "clothes/lets-pretend-mens-straw-hat", "clothes/lets-pretend-scrubs-top",
+    "clothes/lets-pretend-scrubs", "clothes/leather-lace-knee-highs", "clothes/leather-lace-womens-camisole-2",
+    "tattoos/bling-chest", "tattoos/cards", "tattoos/chains", "tattoos/cross", "tattoos/daggers-chest",
+    "tattoos/dice-chest", "tattoos/dragon-chest", "tattoos/flower-chest", "tattoos/flowers-chest",
+    "tattoos/forgive", "tattoos/gloves", "tattoos/lil-angel-chest", "tattoos/lucky", "tattoos/mom-chest",
+    "tattoos/my-girl-chest", "tattoos/saints-chest", "tattoos/skull-1-chest", "tattoos/skull-2-chest",
+    "tattoos/samedi-skull-chest", "tattoos/spider-chest", "tattoos/clover-lower-back", "tattoos/curve-1",
+    "tattoos/curve-2", "tattoos/flower-1", "tattoos/flower-2", "tattoos/geisha-lower-back",
+    "tattoos/saints-lower-back", "tattoos/samurai-lower-back", "tattoos/skulls", "tattoos/snake-lower-back",
+    "tattoos/t-rex-lower-back", "tattoos/wing-1-lower-back", "tattoos/wing-2-lower-back",
+    "tattoos/winged-heart-lower-back", "tattoos/3rd-street-2", "tattoos/curves", "tattoos/flowers-stomach",
+    "tattoos/gun", "tattoos/guns", "tattoos/razor", "tattoos/saints-letters-stomach", "tattoos/skull-stomach",
+    "tattoos/snake-skull", "tattoos/winged-heart-stomach", "tattoos/bling-upper-back",
+    "tattoos/daggers-upper-back", "tattoos/demon", "tattoos/demon-4", "tattoos/fallen-angels", "tattoos/fish",
+    "tattoos/lil-angel-upper-back", "tattoos/masks", "tattoos/paw", "tattoos/saints-letters-upper-back",
+    "tattoos/shark", "tattoos/skull-1-upper-back", "tattoos/skull-2-upper-back", "tattoos/star-upper-back",
+    "tattoos/swallow", "tattoos/t-rex-upper-back", "tattoos/wings", "tattoos/yin-yang",
+    "tattoos/wolf-upper-back", "tattoos/snakes", "tattoos/swan", "tattoos/wolf-stomach",
+    "mod_clothes/impressions-javiers-bluetooth-headset", "mod_clothes/on-thin-ice-gats-necklaces",
+]
+costs = 150
+
+[[price]]
+items = ["mod_clothes/lets-pretend-stolen-beat-cop-uniform"]
+costs = 165
+
+[[price]]
+items = [
+    "clothes/branded-short-sleeve-workshirt-1", "clothes/branded-short-sleeve-workshirt-2",
+    "mod_clothes/impressions-chinese-traditional-pants",
+]
+costs = 180
+
+[[price]]
+items = [
+    "clothes/branded-baby-doll-blouse", "clothes/branded-chest-bandies", "clothes/branded-mens-cargo-pants",
+    "clothes/branded-mens-cargo-shorts-3", "clothes/branded-mens-cargo-shorts-1",
+    "clothes/branded-mens-cargo-shorts-2", "clothes/branded-mens-sweater-vest",
+    "clothes/branded-long-sleeve-workshirt", "clothes/branded-short-sleeve-workshirt-w-tie",
+    "clothes/branded-womens-shorts-2", "clothes/branded-womens-hot-pants-3", "clothes/branded-womens-pants",
+    "clothes/branded-womens-sweater-vest", "clothes/branded-womens-wrap-shirt", "clothes/branded-worker-boots",
+    "clothes/branded-womens-one-piece-swimsuit-3", "clothes/impressions-womens-fancy-stockings",
+    "clothes/impressions-mens-euro-boxers", "clothes/impressions-womens-designer-bra",
+    "clothes/impressions-womens-low-cut-panties", "clothes/impressions-womens-thong",
+    "clothes/on-thin-ice-designer-shades", "clothes/stilwater-u-gift-shop-skeeter-head",
+    "clothes/stilwater-u-gift-shop-womens-cheerleader-shirt",
+    "clothes/stilwater-u-gift-shop-cheerleader-skirt", "clothes/nobody-loves-me-dirt-bike-helmet",
+    "clothes/lets-pretend-judge-robe", "clothes/lets-pretend-bling-crown",
+    "clothes/lets-pretend-viking-helmet", "clothes/lets-pretend-sombrero",
+    "clothes/lets-pretend-soldier-helmet", "clothes/leather-lace-chaps",
+    "clothes/leather-lace-mens-leather-vest-1", "clothes/leather-lace-mens-leather-vest-2",
+    "clothes/leather-lace-mens-leather-vest-3", "clothes/leather-lace-womens-camisole-1",
+    "clothes/leather-lace-womens-camisole-3", "clothes/leather-lace-womens-camisole-4",
+    "clothes/leather-lace-womens-camisole-5", "clothes/leather-lace-womens-one-piece-swimsuit-1",
+    "clothes/leather-lace-womens-one-piece-swimsuit-2", "clothes/leather-lace-bikini-top",
+    "clothes/leather-lace-womens-g-string-2", "mod_clothes/nobody-loves-me-tribal-6",
+    "mod_clothes/nobody-loves-me-tribal-7", "mod_clothes/lets-pretend-test-sword-on-back",
+    "mod_clothes/lets-pretend-paintball-mask", "mod_clothes/leather-lace-combined-bikini-for-sunbather",
+]
+costs = 200
+
+[[price]]
+items = ["mod_clothes/impressions-chinese-traditional-jacket"]
+costs = 220
+
+[[price]]
+items = [
+    "clothes/branded-womens-sweat-pants-1", "clothes/branded-utility-boots",
+    "clothes/branded-womens-stretched-sweatshirt", "clothes/branded-womens-sweat-pants-2",
+]
+costs = 230
+
+[[price]]
+items = [
+    "clothes/branded-baggy-cargos", "clothes/branded-canvas-shoes", "clothes/branded-casual-slacks",
+    "clothes/branded-leather-hiking-boots", "clothes/branded-mens-baggy-canvas-pants",
+    "clothes/branded-mens-canvas-pants", "clothes/branded-long-sleeve-workshirt-w-tie",
+    "clothes/branded-womens-canvas-pants", "clothes/branded-womens-jeans-3",
+    "clothes/branded-womens-short-cloth-skirt", "clothes/impressions-womens-high-heels",
+    "clothes/nobody-loves-me-biker-helmet", "clothes/nobody-loves-me-modern-motorcycle-helmet",
+    "clothes/lets-pretend-cowboy-hat", "clothes/leather-lace-short-leather-skirt",
+    "clothes/leather-lace-womens-bondage-top-1", "clothes/leather-lace-womens-bondage-top-2",
+    "clothes/leather-lace-womens-bondage-top-3",
+]
+costs = 250
+
+[[price]]
+items = [
+    "clothes/branded-short-sleeve-jumpsuit", "clothes/branded-womens-mid-length-cloth-skirt",
+    "clothes/impressions-bowler-hat", "clothes/impressions-drivers-cap", "clothes/impressions-oval-belt-2",
+    "clothes/impressions-biach-belt", "clothes/impressions-rectangular-belt-3",
+    "clothes/impressions-womens-formal-gloves", "clothes/on-thin-ice-diamond-left-ear-piercing",
+    "clothes/on-thin-ice-diamond-right-ear-piercing", "clothes/on-thin-ice-single-diamond-left-ear-piercing",
+    "clothes/on-thin-ice-single-diamond-right-ear-piercing", "clothes/stilwater-u-gift-shop-lettermans-jacket",
+    "clothes/nobody-loves-me-biker-boots-1", "clothes/nobody-loves-me-biker-boots-2",
+    "clothes/nobody-loves-me-biker-boots-3", "clothes/nobody-loves-me-diamond",
+    "clothes/nobody-loves-me-diamonds-left-brow-piercing",
+    "clothes/nobody-loves-me-diamonds-right-brow-piercing", "clothes/nobody-loves-me-racing-pants",
+    "clothes/nobody-loves-me-punk-boots", "clothes/nobody-loves-me-asian-bike-helmet",
+    "clothes/nobody-loves-me-steel-toe-boots", "clothes/nobody-loves-me-womens-leather-boots",
+    "clothes/lets-pretend-flasher-coat", "clothes/lets-pretend-pirate-hat",
+    "clothes/lets-pretend-deep-sea-helmet", "clothes/leather-lace-laced-leather-biker-pants",
+    "clothes/leather-lace-leather-biker-pants", "clothes/leather-lace-mens-snakeskin-boots",
+    "clothes/leather-lace-mens-snakeskin-pants", "clothes/leather-lace-stripper-boots",
+    "clothes/leather-lace-leather-bra", "clothes/leather-lace-womens-snakeskin-pants",
+    "clothes/leather-lace-womens-tight-latex-pants", "clothes/leather-lace-womens-latex-pants",
+    "tattoos/b-girl-angel", "tattoos/dragon-entire-back", "tattoos/forgive-sins-entire-back",
+    "tattoos/samurai-girl", "tattoos/bb-angel", "tattoos/dragon-1", "tattoos/dragon-2",
+    "tattoos/geisha-entire-front", "tattoos/samurai-entire-front", "tattoos/tiger-entire-front",
+    "tattoos/wolf-entire-front", "mod_clothes/rustys-needle-samurai-swords",
+    "mod_clothes/stilwater-u-gift-shop-entire-front-sports-paint-1",
+]
+costs = 300
+
+[[price]]
+items = [
+    "clothes/impressions-fedora-1", "clothes/impressions-fedora-2", "clothes/impressions-fedora-3",
+    "mod_clothes/leather-lace-womens-ankle-warmer-boots",
+]
+costs = 350
+
+[[price]]
+items = [
+    "clothes/impressions-long-sleeve-button-shirt", "clothes/impressions-mens-dress-shoes",
+    "clothes/impressions-mens-flat-toed-dress-shoes", "clothes/impressions-pimp-hat",
+    "clothes/impressions-short-sleeve-dress-shirt-1", "clothes/impressions-short-sleeve-buttoned-shirt-2",
+    "clothes/impressions-patterned-silk-shirt", "clothes/impressions-womens-dress-hat",
+    "clothes/impressions-womens-hot-pants-1", "clothes/impressions-womens-shorts-3",
+    "clothes/impressions-womens-dress-slippers", "clothes/impressions-womens-sweater",
+    "clothes/impressions-womens-formal-heels", "clothes/impressions-top-hat",
+    "clothes/nobody-loves-me-futuristic-biker-boots",
+]
+costs = 400
+
+[[price]]
+items = [
+    "clothes/impressions-mens-loafers-1", "clothes/impressions-mens-loafers-2",
+    "clothes/impressions-short-sleeve-silk-shirt", "clothes/impressions-womens-shorts-1",
+    "clothes/impressions-womens-platform-shoes", "clothes/impressions-womens-pleated-dress-capris",
+    "mod_clothes/impressions-generals-shirt",
+]
+costs = 450
+
+[[price]]
+items = [
+    "clothes/impressions-womens-blazer", "clothes/impressions-mens-two-button-business-jacket",
+    "clothes/impressions-mens-pleated-dress-slacks", "clothes/impressions-mens-silk-pants",
+    "clothes/impressions-mens-blazer", "clothes/impressions-womens-long-skirt",
+    "clothes/impressions-womens-pleated-dress-slacks", "clothes/impressions-dress-shirt-w-bow-tie",
+    "clothes/nobody-loves-me-mens-leather-biker-jacket", "clothes/lets-pretend-hot-dog-suit",
+]
+costs = 500
+
+[[price]]
+items = ["mod_clothes/sloppy-seconds-crazy-salesman-s-jacket"]
+costs = 545
+
+[[price]]
+items = ["mod_clothes/impressions-generals-coat", "mod_clothes/lets-pretend-swat-overshirt"]
+costs = 550
+
+[[price]]
+items = ["mod_clothes/impressions-sunshines-one-off-jacket"]
+costs = 570
+
+[[price]]
+items = [
+    "crib_upgrades/he-loft-crib-bed", "clothes/impressions-long-slit-dress",
+    "clothes/impressions-womens-dress", "clothes/impressions-pimp-coat",
+]
+costs = 600
+
+[[price]]
+items = ["mod_clothes/lets-pretend-fire-fighter-suit"]
+costs = 650
+
+[[price]]
+items = [
+    "mod_clothes/on-the-rag-mens-biker-jacket-2", "mod_clothes/on-the-rag-mens-biker-jacket-3",
+    "mod_clothes/on-the-rag-womens-biker-jacket",
+]
+costs = 720
+
+[[price]]
+items = ["mod_clothes/lets-pretend-swat-vest", "mod_clothes/lets-pretend-police-bulletproof-vest"]
+costs = 765
+
+[[price]]
+items = [
+    "clothes/impressions-mens-double-breasted-jacket", "clothes/impressions-prom-dress",
+    "clothes/impressions-cocktail-dress",
+]
+costs = 800
+
+[[price]]
+items = [
+    "crib_upgrades/dt-loft-crib-entertainment", "crib_upgrades/dt-loft-crib-bed",
+    "crib_upgrades/dt-loft-crib-jacuzzi", "clothes/lets-pretend-ninja-suit",
+]
+costs = 1000
+
+[[price]]
+items = [
+    "crib_upgrades/he-loft-crib-table", "crib_upgrades/he-loft-crib-tv", "crib_upgrades/he-loft-crib-pole",
+    "crib_upgrades/pi-lighthouse-crib-bed", "crib_upgrades/pi-lighthouse-crib-entertainment",
+    "crib_upgrades/pi-lighthouse-crib-pole", "crib_upgrades/pi-lighthouse-crib-table",
+    "crib_upgrades/sr-mega-crib-bed", "crib_upgrades/sr-mega-crib-bar",
+    "crib_upgrades/sr-mega-crib-stripperpole", "crib_upgrades/sr-mega-crib-entertainment",
+    "crib_upgrades/sr-mega-crib-table", "crib_upgrades/rl-brownstone-crib-entertainment",
+    "crib_upgrades/rl-brownstone-crib-pole", "crib_upgrades/rl-brownstone-crib-bed",
+    "crib_upgrades/su-university-crib-entertainment", "crib_upgrades/su-university-crib-table",
+    "crib_upgrades/su-university-crib-pole", "crib_upgrades/su-university-crib-bed",
+    "crib_upgrades/ai-hotel-crib-entertainment", "crib_upgrades/ai-hotel-crib-table",
+    "crib_upgrades/ai-hotel-crib-pole", "crib_upgrades/ai-hotel-crib-bed",
+]
+costs = 1500
+
+[[price]]
+items = ["crib_upgrades/rl-brownstone-crib-style", "crib_upgrades/su-university-crib-style"]
+costs = 6000
+
+[[price]]
+items = ["crib_upgrades/he-loft-crib-style", "crib_upgrades/ai-hotel-crib-style"]
+costs = 8000
+
+[[price]]
+items = ["crib_upgrades/dt-loft-crib-style", "crib_upgrades/sr-mega-crib-style"]
+costs = 10000
+
+[[price]]
+items = ["crib_upgrades/pi-lighthouse-crib-style"]
+costs = 15000

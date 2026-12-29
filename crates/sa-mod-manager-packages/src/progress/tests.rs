@@ -408,6 +408,9 @@ item = [
     { id = "nine", name = "Nine together", state = { sum = ["entity[0].weight", "entity[2].weight"], at_least = 9 }, amount = { called = "tons" } },
     { id = "light", name = "Three or less", state = { field = "entity[0].weight", at_most = 3 } },
     { id = "lighter", name = "Two or less", state = { field = "entity[0].weight", at_most = 2 } },
+    { id = "either", name = "One way or the other", state = { any_of = [ { field = "entity[0].weight", equals = 9 }, { field = "entity[2].weight", equals = 5 } ] } },
+    { id = "neither", name = "Neither way", state = { any_of = [ { field = "entity[0].weight", equals = 9 }, { field = "entity[2].weight", equals = 9 } ] } },
+    { id = "untold", name = "One way that the save lacks", state = { any_of = [ { field = "entity[0].weight", equals = 9 }, { field = "entity[7].weight", equals = 9 } ] } },
 ]
 "#;
 
@@ -468,14 +471,14 @@ fn progress_reads_a_state_per_item_and_a_share_of_the_games_total()
     let loads = category_named(&report, "loads");
     assert_eq!(
         loads.item_states,
-        vec![Some(true), Some(false), Some(true), Some(false)],
-        "3 and 5 are 8 together, and 3 is not above 3"
+        vec![Some(true), Some(false), Some(true), Some(false), Some(true), Some(false), None],
+        "3 and 5 are 8 together, 3 is not above 3, and one way is enough"
     );
 }
 
-/// A state of several fields that is not whole is refused, and says why.
+/// A state of several fields or ways that is not whole is refused, and says why.
 #[test]
-fn a_sum_needs_two_fields_and_a_number()
+fn a_state_of_several_parts_needs_two_of_them_and_no_other_key()
 {
     let whole = r#"sum = ["entity[0].weight", "entity[2].weight"], at_least = 8 }"#;
     for (broken, reason) in [
@@ -483,6 +486,8 @@ fn a_sum_needs_two_fields_and_a_number()
         (r#"sum = ["entity[0].weight", "entity[2].weight"] }"#, "`sum` needs two fields"),
         (r#"sum = ["entity[0].weight", "entity[2].weight"], field = "word[0]", at_least = 8 }"#, "takes no other key"),
         (r#"field = "entity[0].weight", at_least = 8, at_most = 9 }"#, "only one of `equals`, `at_least` and `at_most`"),
+        (r#"any_of = [ { field = "word[0]" } ] }"#, "`any_of` needs two states"),
+        (r#"any_of = [ { field = "word[0]" }, { count_field = "relics" } ] }"#, "`any_of` needs two states"),
     ]
     {
         let text = TRACKED_PROGRESS.replace(whole, broken);

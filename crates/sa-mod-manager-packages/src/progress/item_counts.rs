@@ -156,7 +156,7 @@ fn item_states(category: &ProgressCategory, annotated: &AnnotatedLayout) -> Vec<
             return (0..category.items.len()).map(|index| return Some(is_done(index))).collect();
         }
     };
-    let searched = states.iter().filter_map(ItemState::searched_array).collect();
+    let searched = states.iter().flat_map(ItemState::searched_arrays).collect();
     let fields = SaveFields::new(annotated, &searched);
     return states
         .iter()

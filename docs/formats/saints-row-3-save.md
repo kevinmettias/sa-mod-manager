@@ -124,7 +124,7 @@ goal of its name, for all 41.*
 
 `0x3098`: 26 records of 16 bytes for survival: `u64` handle, `u32` value, `u32` state whose
 low byte is `2` once it was won, and whose second byte is `1` for all 26 after the start of the
-story. Challenge 39 counts the ones with `2`, and challenge 38 the 32 gang operations at `12856`.
+story. Challenge 39 counts the ones with `2`, and challenge 38 the 32 gang operations.
 Both agree in all three saves; only one survival is won in the later two. The value is `600` for the
 one that was won and `150` and `160` for two that were not. It is no sum of the cash or respect of their
 waves, so what it counts is *not known*, and no counter of the wins was found. A survival is therefore
@@ -177,6 +177,32 @@ Two of the 36 have a wrong place in the list of the phone. For Jake it says Cama
 of his message and the table both say Salander. For Ulysses it says Henry Steel Mills, while the point that
 the table names for him is in Salander. All other points lie in the hood that the list gives. *Verified* with
 the outlines of the hoods ([saints-row-3-city.md](saints-row-3-city.md)).
+
+## Gang operations, rewards and clothes
+
+Read 2026-12-28 from `SRTTR.exe` and the tables of the Remastered.
+
+**Gang operations.** The list at `0x3238` holds the operations that were *found*. The `u32` at `0x3338` has a bit
+for each at the same place, set once it is destroyed: the game writes both in the loop at `0x1402a6f00`, coming near
+one sets the first mark (`0x1404c3280`), and destroying it sets both (`0x1404c3192`). Until 2026-12-28 the checklist
+took the list alone, so it counted what was only found. *Verified in the program; the saves at hand have none or all.*
+
+**Rewards.** What missions, activities and cribs unlock stands among the unlockables, whose names and bits are under
+[Upgrades](#upgrades). The expansions and patches have the same two lists again: names at `0x16044` (350 places, 73
+used) and bits at `0x165BC`. What gives each is in the mission's own `script_mission_unlockables`, in `Reward` of the
+activity tables, or beside the crib in the zone files: the Morningstar, Deckers and Luchadores come with the cribs
+Safeword, Burns Hill Reactors and 3 Count, boats and aircraft with the two cribs that are for sale. *Verified: between
+two saves with "Gangstas in Space" between them, the rover, the space costume, the two other outfits and the Space
+Saints changed from 0 to 1.* That Safeword brings the Morningstar is inferred from the other two.
+- `M17_Vehicle_STAG_Tank_Upgrade` and `M22_Vehicle_STAG_NForcer` are 0 although their missions are done, so the
+  checklist leaves them out.
+
+**Clothes.** Two lists of 8 bytes for each garment, the hash of its name in `customization_items.xtbl` and its
+variant: the number at `0x4F6C` and the list from `0x4F70`, and for what `customization_stores.xtbl` marks as `dlc4`
+the number at `0x12040` and the list from `0x12044`. The five clothes stores sell 460 different ones. *Verified: of the
+43 that are owned here, 21 are in the first list and 22 in the second, just as the mark says.* The store table of the
+original has not been read, so the checklist looks in both lists. Whole outfits have lists of their own (`0x90C0` and
+`0x169CC`), but no store outfit was bought in the saves at hand, so what buying one writes is not known.
 
 ## Statistics
 

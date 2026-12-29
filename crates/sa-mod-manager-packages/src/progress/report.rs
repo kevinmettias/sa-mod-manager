@@ -253,7 +253,7 @@ fn searched_arrays<'a>(
         .flatten()
         .chain(events)
         .chain(prices)
-        .filter_map(ItemState::searched_array)
+        .flat_map(ItemState::searched_arrays)
         .collect();
 }
 

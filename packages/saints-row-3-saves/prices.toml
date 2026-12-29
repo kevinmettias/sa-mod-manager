@@ -727,3 +727,367 @@ only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades
 items = ["weapon-upgrades/grenade-molotov"]
 costs = 20000
 only_if = { array = "weapon_upgrades.levels", where = { array = "weapon_upgrades.names", any = [0x24BF8E5E] }, equals = 3 }
+
+# The clothes, from customization_items.xtbl, before the discount of a store.
+
+[[price]]
+items = [
+    "clothes/planet-saints-saints-briefs", "clothes/planet-saints-tee-shirt",
+    "clothes/lets-pretend-murderbrawl-wraps", "clothes/nobody-loves-me-party-time-bracelets-left-wrist",
+    "clothes/nobody-loves-me-disco-biscuit-beads", "clothes/nobody-loves-me-party-time-bracelets-right-wrist",
+    "clothes/nobody-loves-me-love2rave-beadz", "clothes/nobody-loves-me-rave-x-glowstick-bracelet",
+]
+costs = 10
+
+[[price]]
+items = [
+    "clothes/planet-saints-flower-power-sandals", "clothes/planet-saints-lazy-day-capris",
+    "clothes/planet-saints-sweatband-left-wrist", "clothes/planet-saints-sweatband-right-wrist",
+    "clothes/planet-saints-shaundi-panties", "clothes/planet-saints-fleur-de-lis-logos",
+    "clothes/planet-saints-leather-gloves", "clothes/lets-pretend-show-off-your-guns-armband",
+    "clothes/lets-pretend-buggin-out-rings", "clothes/lets-pretend-military-man",
+    "clothes/leather-lace-neon-jungle", "clothes/leather-lace-wristband",
+    "clothes/leather-lace-leather-and-lace-wristband-left-wrist",
+    "clothes/leather-lace-leather-and-lace-wristband-right-wrist", "clothes/nobody-loves-me-anarchy-bangle",
+    "clothes/nobody-loves-me-anarchist-band", "clothes/nobody-loves-me-rawk-wristband",
+    "clothes/nobody-loves-me-rawk-wrist-bracelet", "clothes/nobody-loves-me-rawk-shirt",
+    "clothes/nobody-loves-me-candy-kid-shades", "clothes/nobody-loves-me-broseph-skully-knit",
+    "clothes/nobody-loves-me-og-pants", "clothes/nobody-loves-me-hot-pink-low-rise",
+]
+costs = 20
+
+[[price]]
+items = [
+    "clothes/planet-saints-fleur-de-saints-cap", "clothes/planet-saints-z-style",
+    "clothes/planet-saints-logo-boxers", "clothes/planet-saints-saints-gone-wild-g-string",
+    "clothes/planet-saints-barely-there-saints-g-string", "clothes/planet-saints-scandalous-saints-thong",
+    "clothes/planet-saints-the-bandit", "clothes/planet-saints-thug-hat",
+    "clothes/lets-pretend-murderbrawl-arm-gauntlet-left-wrist",
+    "clothes/lets-pretend-murderbrawl-arm-gauntlet-right-wrist",
+    "clothes/lets-pretend-knockout-bandages-right-wrist", "clothes/lets-pretend-knockout-bandages-left-wrist",
+    "clothes/lets-pretend-steelport-heroine-boots", "clothes/lets-pretend-steelport-heroine-gloves",
+    "clothes/lets-pretend-steelport-hero-boots", "clothes/lets-pretend-steelport-hero-gloves",
+    "clothes/lets-pretend-black-widow-earrings", "clothes/lets-pretend-out-of-this-world-ring",
+    "clothes/lets-pretend-shark-bite-ring", "clothes/lets-pretend-private-eye-ring",
+    "clothes/lets-pretend-ladybug-earrings", "clothes/lets-pretend-everyday-boxer",
+    "clothes/lets-pretend-funtime-g-string", "clothes/lets-pretend-private-eye-earrings",
+    "clothes/lets-pretend-aliens-exist-earrings", "clothes/lets-pretend-acid-house-rings",
+    "clothes/leather-lace-love-machine-boxer", "clothes/leather-lace-so-devilish-swim-bottom",
+    "clothes/leather-lace-be-my-valentine-g-string", "clothes/leather-lace-all-my-love-thong",
+    "clothes/leather-lace-tube-top", "clothes/leather-lace-naughty-girl-gloves",
+    "clothes/leather-lace-thrust-gloves", "clothes/leather-lace-naughty-bunny-slippers",
+    "clothes/leather-lace-just-woke-up", "clothes/leather-lace-biker-gloves",
+    "clothes/leather-lace-small-heart-set", "clothes/nobody-loves-me-rebel-vest",
+    "clothes/nobody-loves-me-mizunderstood-choker", "clothes/nobody-loves-me-rawk-lip-ring",
+    "clothes/nobody-loves-me-rawk-canvas-shoes", "clothes/nobody-loves-me-peace-pipe-sandals",
+    "clothes/nobody-loves-me-camo-capris", "clothes/nobody-loves-me-broseph-shorts",
+    "clothes/nobody-loves-me-acid-house-hat", "clothes/nobody-loves-me-stylish-punk-earrings",
+    "clothes/nobody-loves-me-punker-septum-ring", "clothes/nobody-loves-me-emo-sneaks",
+    "clothes/nobody-loves-me-brite-and-tite-thong", "clothes/nobody-loves-me-party-time-thong",
+    "clothes/nobody-loves-me-edge-of-darkness-rings", "clothes/nobody-loves-me-chin-stud",
+    "clothes/nobody-loves-me-eyebrow-ring-left", "clothes/nobody-loves-me-eyebrow-ring-right",
+    "clothes/nobody-loves-me-nose-stud-left", "clothes/nobody-loves-me-nose-stud-right",
+    "clothes/nobody-loves-me-life-sucks-earrings", "clothes/nobody-loves-me-trash-t-shirt",
+]
+costs = 30
+
+[[price]]
+items = [
+    "clothes/planet-saints-work-it-pants", "clothes/planet-saints-cant-touch-this-glasses",
+    "clothes/planet-saints-baggy-shorts", "clothes/planet-saints-bro-hat", "clothes/planet-saints-saints-cap",
+    "clothes/planet-saints-stunna-shades", "clothes/planet-saints-steelport-stunners-cap",
+    "clothes/planet-saints-poet-hat", "clothes/planet-saints-lazy-bum-hoodie",
+    "clothes/planet-saints-lounge-hoodie", "clothes/planet-saints-steelport-street-cap",
+    "clothes/planet-saints-grandpa-hat", "clothes/planet-saints-beep-boop-bracelet-left-wrist",
+    "clothes/planet-saints-beep-boop-bracelet-right-wrist", "clothes/planet-saints-tank-top",
+    "clothes/planet-saints-fugly-shades", "clothes/planet-saints-manicured-nails",
+    "clothes/lets-pretend-super-heroine-mask", "clothes/lets-pretend-cowgirl-style",
+    "clothes/lets-pretend-go-team-shoes", "clothes/lets-pretend-superhero-mask",
+    "clothes/lets-pretend-time-to-get-wet-swim-bottom", "clothes/leather-lace-show-you-my-love-g-string",
+    "clothes/leather-lace-hobo-gloves", "clothes/leather-lace-naughty-naughty-gloves",
+    "clothes/leather-lace-disco-man-heels", "clothes/nobody-loves-me-darker-side-boots",
+    "clothes/nobody-loves-me-dark-side-shirt", "clothes/nobody-loves-me-wake-and-bake-hoodie",
+    "clothes/nobody-loves-me-thug-hoodie", "clothes/nobody-loves-me-party-time-shag-boots",
+    "clothes/nobody-loves-me-candy-girl-skirt", "clothes/nobody-loves-me-candy-girl-tank-top",
+    "clothes/nobody-loves-me-broseph-sneaks", "clothes/nobody-loves-me-broseph-shirt-combo",
+    "clothes/nobody-loves-me-day-glo-pants", "clothes/nobody-loves-me-og-sweatshirt",
+    "clothes/nobody-loves-me-og-sweatshirt-up", "clothes/nobody-loves-me-top-dog-choker",
+]
+costs = 40
+
+[[price]]
+items = [
+    "clothes/planet-saints-hipster-shades", "clothes/planet-saints-hi-tops",
+    "clothes/planet-saints-detective-hat", "clothes/planet-saints-marshmallow-vest",
+    "clothes/planet-saints-free-throw-shorts", "clothes/planet-saints-gat-style-shades",
+    "clothes/planet-saints-saints-loose-fit", "clothes/planet-saints-ultras",
+    "clothes/planet-saints-basic-jeans", "clothes/planet-saints-hoochie-shorts",
+    "clothes/planet-saints-pole-dancer-heels", "clothes/planet-saints-tight-shorts",
+    "clothes/planet-saints-street-gliders", "clothes/planet-saints-music-junkie",
+    "clothes/planet-saints-saint-of-saints-bra", "clothes/planet-saints-v-i-p-watch",
+    "clothes/planet-saints-lazy-day-shoes", "clothes/planet-saints-joystick-junkies-hot-saint",
+    "clothes/planet-saints-ripple-junction-3rd-street", "clothes/planet-saints-ripple-junction-gangbusters-t",
+    "clothes/planet-saints-crooks-castles-baseball-cap", "clothes/planet-saints-crooks-castles-t-shirt-a",
+    "clothes/planet-saints-crooks-castles-t-shirt-b", "clothes/planet-saints-crooks-castles-t-shirt-c",
+    "clothes/planet-saints-crooks-castles-t-shirt-d", "clothes/planet-saints-fleur-de-saints-earrings",
+    "clothes/planet-saints-vampire-repellant-earrings", "clothes/planet-saints-jersey-girl-hoops",
+    "clothes/planet-saints-planet-saints-hoops", "clothes/planet-saints-light-chain",
+    "clothes/planet-saints-dad-shoes", "clothes/planet-saints-21st-century-jeans",
+    "clothes/planet-saints-choker-chain", "clothes/lets-pretend-deathmatch-boots",
+    "clothes/lets-pretend-steelport-heroine-tights", "clothes/lets-pretend-steelport-heroine-shirt",
+    "clothes/lets-pretend-young-soldier-boots", "clothes/lets-pretend-rodeo-queen-boots",
+    "clothes/lets-pretend-steelport-hero-pants", "clothes/lets-pretend-steelport-hero-shirt",
+    "clothes/lets-pretend-captains-gloves", "clothes/lets-pretend-captains-pants",
+    "clothes/lets-pretend-swashbuckler", "clothes/lets-pretend-shark-bite-earrings",
+    "clothes/lets-pretend-spider-bite", "clothes/lets-pretend-truly-venomous",
+    "clothes/lets-pretend-beach-bandeau", "clothes/lets-pretend-genki-girl-earrings",
+    "clothes/lets-pretend-flower-power-earrings", "clothes/lets-pretend-falconman",
+    "clothes/leather-lace-striped-dangles", "clothes/leather-lace-bad-cop-earrings",
+    "clothes/leather-lace-lovestruck", "clothes/leather-lace-true-love", "clothes/leather-lace-touch-my-heart",
+    "clothes/leather-lace-naughty-girl-heels", "clothes/leather-lace-seductress-choker",
+    "clothes/leather-lace-mamba-heels", "clothes/leather-lace-disco-diva-pants",
+    "clothes/leather-lace-diamond-in-the-rough", "clothes/leather-lace-promise-necklace",
+    "clothes/nobody-loves-me-hipster-jeans", "clothes/nobody-loves-me-bad-kitty",
+    "clothes/nobody-loves-me-happy-raver-pantz", "clothes/nobody-loves-me-rave-x-kandy-konstruction",
+    "clothes/nobody-loves-me-network-cargo-pants", "clothes/nobody-loves-me-broken-heart",
+    "clothes/nobody-loves-me-purple-flames", "clothes/nobody-loves-me-left-brow-stud-and-nose-stud",
+    "clothes/nobody-loves-me-right-brow-stud-and-nose-stud", "clothes/nobody-loves-me-double-pierced",
+    "clothes/nobody-loves-me-right-brow-ring-and-nose-stud", "clothes/nobody-loves-me-pierced-everywhere",
+    "clothes/nobody-loves-me-i-haz-a-sad-hoodie", "clothes/nobody-loves-me-joystick-junkies-code-control",
+    "clothes/nobody-loves-me-mystery-man-t", "clothes/nobody-loves-me-need-to-bleed-earrings",
+    "clothes/nobody-loves-me-preppy-studs", "clothes/nobody-loves-me-sad-to-the-bone-hoodie",
+    "clothes/nobody-loves-me-shoot-em-up-t", "clothes/nobody-loves-me-washed-up-rocker-t",
+    "clothes/nobody-loves-me-og-hoodie", "clothes/nobody-loves-me-skull-crusher-earrings",
+]
+costs = 50
+
+[[price]]
+items = [
+    "clothes/planet-saints-hipster-glasses", "clothes/planet-saints-dark-skinnies",
+    "clothes/planet-saints-kicks", "clothes/planet-saints-gym-pants", "clothes/planet-saints-track-jacket",
+    "clothes/planet-saints-not-so-innocent-bootie", "clothes/planet-saints-saints-hoodie-down",
+    "clothes/planet-saints-saints-hoodie-up", "clothes/planet-saints-sausage-casing",
+    "clothes/planet-saints-phys-ed-pants", "clothes/planet-saints-womens-track-top-down",
+    "clothes/planet-saints-womens-track-top-up", "clothes/planet-saints-hipster-trucker-hat",
+    "clothes/planet-saints-hip-hop-jeans", "clothes/planet-saints-t-roy-style",
+    "clothes/planet-saints-catwalk-scarf", "clothes/planet-saints-astro-a40-saints-headset",
+    "clothes/impressions-dominatrix-gloves", "clothes/lets-pretend-heavyweight-boots",
+    "clothes/lets-pretend-high-noon-hat", "clothes/lets-pretend-go-team-sweater",
+    "clothes/lets-pretend-varsity-spirit-shirt", "clothes/leather-lace-creeper-glasses",
+    "clothes/leather-lace-grandma-glasses", "clothes/leather-lace-old-lady-biker-boots",
+    "clothes/leather-lace-fancy-fishnets", "clothes/leather-lace-biker-shades",
+    "clothes/leather-lace-5-0-glasses", "clothes/leather-lace-pocket-rocket-gloves",
+    "clothes/leather-lace-true-love-set", "clothes/nobody-loves-me-wild-child-pants",
+    "clothes/nobody-loves-me-deathcore-boots", "clothes/nobody-loves-me-network-sunglasses",
+    "clothes/nobody-loves-me-heavy-metal-rings", "clothes/nobody-loves-me-astro-a40-deckers-headset",
+]
+costs = 60
+
+[[price]]
+items = [
+    "clothes/planet-saints-all-business-hoodie", "clothes/planet-saints-hoodie-up-with-shirt-and-tie",
+    "clothes/planet-saints-jumps", "clothes/planet-saints-fleur-chain",
+    "clothes/planet-saints-saints-luxury-watch", "clothes/planet-saints-womens-zip-up-jacket",
+    "clothes/planet-saints-hater-blockers", "clothes/planet-saints-business-casual-pants",
+    "clothes/planet-saints-kabana-sandals", "clothes/planet-saints-kabana-hat",
+    "clothes/planet-saints-kabana-shorts", "clothes/planet-saints-kabana-polo-shirt",
+    "clothes/planet-saints-metro-fedora", "clothes/planet-saints-stylish-coat-with-vest",
+    "clothes/planet-saints-classic-stripe-bracelet-left-wrist",
+    "clothes/planet-saints-classic-stripe-bracelet-right-wrist", "clothes/planet-saints-saints-fleur-chain",
+    "clothes/lets-pretend-three-count-top", "clothes/lets-pretend-go-team-skirt",
+    "clothes/leather-lace-skintight-short-shorts", "clothes/leather-lace-gang-smash-booties",
+    "clothes/leather-lace-naughty-boy-shirt", "clothes/leather-lace-the-bath-robe",
+    "clothes/nobody-loves-me-rebel-kid-boots", "clothes/nobody-loves-me-honest-abe-hat",
+    "clothes/nobody-loves-me-network-combat-boots",
+]
+costs = 70
+
+[[price]]
+items = [
+    "clothes/planet-saints-koala-kiks", "clothes/planet-saints-work-zone-boots",
+    "clothes/planet-saints-team-saints-jersey", "clothes/planet-saints-combat-chic-boots",
+    "clothes/planet-saints-peep-toe-heels", "clothes/planet-saints-track-top-combo",
+    "clothes/planet-saints-womens-sports-jersey", "clothes/planet-saints-party-girl-heels",
+    "clothes/planet-saints-bomber-jacket", "clothes/planet-saints-dress-shoes",
+    "clothes/planet-saints-south-beach-fedora", "clothes/planet-saints-bug-eyes",
+    "clothes/lets-pretend-girl-fight-tights", "clothes/lets-pretend-heavyweight-tights",
+    "clothes/lets-pretend-steelport-fighter-gloves", "clothes/leather-lace-rebel-sandals",
+    "clothes/leather-lace-naughty-time-bustier", "clothes/leather-lace-safeword-boots",
+    "clothes/leather-lace-safeword-pants", "clothes/leather-lace-strapped",
+    "clothes/leather-lace-disco-fever-shirt", "clothes/nobody-loves-me-steampunk-fingerless-gloves",
+    "clothes/nobody-loves-me-steampunk-goggles", "clothes/nobody-loves-me-steampunk-glove",
+]
+costs = 80
+
+[[price]]
+items = [
+    "clothes/planet-saints-puffer-coat", "clothes/planet-saints-marshmallow-coat",
+    "clothes/planet-saints-saints-streetwalks", "clothes/planet-saints-sweater-vest-and-shirt",
+    "clothes/planet-saints-true-fit-jeans", "clothes/planet-saints-hills-casualwear",
+    "clothes/planet-saints-hills-jacket-with-vest", "clothes/planet-saints-mod-male",
+    "clothes/planet-saints-hills-parisian-style", "clothes/planet-saints-hills-magician-vest",
+    "clothes/planet-saints-nightclub-shirt", "clothes/planet-saints-snazzy-pants",
+    "clothes/planet-saints-business-casual", "clothes/planet-saints-all-cleaned-up",
+    "clothes/planet-saints-high-class", "clothes/planet-saints-dressed-to-impress",
+    "clothes/planet-saints-dressed-up-in-cashmere", "clothes/planet-saints-dinner-in-paris",
+    "clothes/planet-saints-fitted-cashmere-v-neck", "clothes/planet-saints-trifle-turtleneck",
+    "clothes/planet-saints-mod-male-with-shirt", "clothes/planet-saints-mod-male-with-sweater",
+    "clothes/planet-saints-parisian-catwalk-jacket", "clothes/planet-saints-male-model-shirt",
+    "clothes/planet-saints-kabana-sunglasses", "clothes/planet-saints-metro-pants",
+    "clothes/planet-saints-modern-jacket-with-sweater", "clothes/planet-saints-modern-coat-jacket-with-tie",
+    "clothes/planet-saints-special-investigator", "clothes/planet-saints-cucumber-cool",
+    "clothes/planet-saints-modern-male-dress-shirt", "clothes/planet-saints-modern-unbuttoned-dress-shirt",
+    "clothes/planet-saints-hills-jacket-with-t-shirt", "clothes/planet-saints-hills-casual-t",
+    "clothes/planet-saints-hills-t-shirt", "clothes/planet-saints-hills-turtleneck",
+    "clothes/planet-saints-anime-kitty", "clothes/lets-pretend-combat-pants",
+    "clothes/lets-pretend-captains-boots", "clothes/leather-lace-tube-top-with-jacket",
+    "clothes/leather-lace-hot-boots", "clothes/leather-lace-safeword-special",
+    "clothes/nobody-loves-me-steampunk-inventor", "clothes/nobody-loves-me-steampunk-boots",
+    "clothes/nobody-loves-me-steampunk-fighter",
+]
+costs = 90
+
+[[price]]
+items = [
+    "clothes/planet-saints-saints-fleur-rings", "clothes/planet-saints-south-beach-shirt",
+    "clothes/planet-saints-european-model-pants", "clothes/planet-saints-mod-male-with-shirt-and-bowtie",
+    "clothes/planet-saints-male-model-shirt-and-bowtie", "clothes/planet-saints-crooks-castles-sneakers",
+    "clothes/planet-saints-crooks-castles-varsity-jacket", "clothes/planet-saints-street-comfort-bra",
+    "clothes/planet-saints-classy-necklace", "clothes/planet-saints-wild-west-hat",
+    "clothes/lets-pretend-young-soldier", "clothes/lets-pretend-glam-girl", "clothes/lets-pretend-big-red",
+    "clothes/lets-pretend-steelport-guard-uniform", "clothes/lets-pretend-spd-uniform",
+    "clothes/leather-lace-tough-chick", "clothes/leather-lace-cover-your-nips",
+    "clothes/leather-lace-vixen-corset", "clothes/nobody-loves-me-steampunk-chic",
+]
+costs = 100
+
+[[price]]
+items = [
+    "clothes/planet-saints-urban-safari-platforms", "clothes/planet-saints-miami-shoes",
+    "clothes/planet-saints-modern-male-sweater", "clothes/lets-pretend-murderbrawl-mask",
+    "clothes/lets-pretend-heavyweight-mask", "clothes/leather-lace-bondage-pants",
+    "clothes/leather-lace-tough-rider-boots", "clothes/leather-lace-kickstand-pants",
+    "clothes/nobody-loves-me-goth-lyfe-pants", "clothes/nobody-loves-me-stylish-steampunk",
+]
+costs = 110
+
+[[price]]
+items = [
+    "clothes/planet-saints-party-heels", "clothes/planet-saints-valley-girl-heels",
+    "clothes/planet-saints-high-class-slacks", "clothes/planet-saints-wild-runway-sweater",
+    "clothes/planet-saints-parisian-runway-turtleneck", "clothes/planet-saints-urban-loafers",
+    "clothes/planet-saints-bad-girl-boots", "clothes/planet-saints-diva-hoops",
+    "clothes/lets-pretend-mighty-vest", "clothes/lets-pretend-sexy-cowgirl",
+    "clothes/leather-lace-junk-in-the-trunk-pants", "clothes/leather-lace-oktoberfest-skirt",
+    "clothes/leather-lace-leather-biker-pants", "clothes/leather-lace-chopper-helmet",
+    "clothes/nobody-loves-me-steampunk-victorian-boots", "clothes/nobody-loves-me-steampunk-maiden-corset",
+]
+costs = 120
+
+[[price]]
+items = [
+    "clothes/planet-saints-indie-kicks", "clothes/planet-saints-impressive-latex-bracelet",
+    "clothes/planet-saints-south-beach-aviators", "clothes/planet-saints-preppy-slacks",
+    "clothes/nobody-loves-me-punker-anarchy-jacket",
+]
+costs = 130
+
+[[price]]
+items = [
+    "clothes/planet-saints-runway-aviators", "clothes/planet-saints-old-man-moccasins",
+    "clothes/planet-saints-neighbor-jacket-and-vest", "clothes/planet-saints-neighbor-shirt-with-tie",
+    "clothes/lets-pretend-captains-hat", "clothes/leather-lace-super-tite-jacket",
+]
+costs = 140
+
+[[price]]
+items = [
+    "clothes/planet-saints-saints-style-rings", "clothes/planet-saints-urban-safari-tank-top",
+    "clothes/planet-saints-urban-safari-t-shirt", "clothes/planet-saints-urban-safari-3-4-length-t-shirt",
+    "clothes/planet-saints-urban-safari-turtle-neck", "clothes/planet-saints-urban-safari-collared-shirt",
+    "clothes/planet-saints-hills-pants", "clothes/planet-saints-neighbor-cardigan",
+    "clothes/planet-saints-gat-bobble-head", "clothes/planet-saints-girls-best-friend-left",
+    "clothes/planet-saints-girls-best-friend-right", "clothes/lets-pretend-monkey-business",
+]
+costs = 150
+
+[[price]]
+items = ["clothes/leather-lace-biker-babe-jacket", "clothes/leather-lace-pocket-rocket-pants"]
+costs = 160
+
+[[price]]
+items = ["clothes/nobody-loves-me-stratagem-combo", "clothes/nobody-loves-me-subterfuge"]
+costs = 180
+
+[[price]]
+items = ["clothes/leather-lace-gang-leathertop"]
+costs = 190
+
+[[price]]
+items = [
+    "clothes/planet-saints-hitched", "clothes/planet-saints-sky-high-heels",
+    "clothes/planet-saints-urban-safari-shorts", "clothes/planet-saints-urban-safari-lo-cut",
+    "clothes/planet-saints-urban-safari-with-tee", "clothes/planet-saints-urban-safari-with-straight-neck",
+    "clothes/planet-saints-urban-safari-with-turtle-neck",
+    "clothes/planet-saints-urban-safari-with-collared-shirt", "clothes/planet-saints-kabana-watch",
+    "clothes/planet-saints-golfer-pants", "clothes/planet-saints-heyday-super-shift",
+    "clothes/planet-saints-johnny-gat-mascot", "clothes/lets-pretend-big-pussy-mask",
+    "clothes/lets-pretend-doggy-style", "clothes/lets-pretend-lamb-mask", "clothes/lets-pretend-big-mane-mask",
+    "clothes/lets-pretend-the-squealer", "clothes/lets-pretend-big-bunny", "clothes/lets-pretend-big-bad-wolf",
+    "clothes/leather-lace-queen-of-hearts-earrings", "clothes/leather-lace-tru-love-studs",
+]
+costs = 200
+
+[[price]]
+items = ["clothes/planet-saints-male-model-shoes", "clothes/leather-lace-biker-jacket"]
+costs = 230
+
+[[price]]
+items = ["clothes/planet-saints-the-golddigger"]
+costs = 240
+
+[[price]]
+items = ["clothes/planet-saints-diva-heels", "clothes/leather-lace-mamba-leather-jacket"]
+costs = 250
+
+[[price]]
+items = ["clothes/planet-saints-gone-wild-hat"]
+costs = 260
+
+[[price]]
+items = ["clothes/planet-saints-flawless-beauty"]
+costs = 270
+
+[[price]]
+items = ["clothes/leather-lace-pocket-rocket-jacket"]
+costs = 290
+
+[[price]]
+items = [
+    "clothes/planet-saints-petite-hoops", "clothes/planet-saints-diamond-studs",
+    "clothes/lets-pretend-party-animal",
+]
+costs = 300
+
+[[price]]
+items = [
+    "clothes/planet-saints-family-jewels", "clothes/planet-saints-gem-earrings",
+    "clothes/planet-saints-primp-and-proper",
+]
+costs = 350
+
+[[price]]
+items = ["clothes/planet-saints-elegant-couture", "clothes/planet-saints-womens-stylish-jacket"]
+costs = 450
+
+[[price]]
+items = ["clothes/planet-saints-the-go-go"]
+costs = 500
+
+[[price]]
+items = ["clothes/planet-saints-the-ringwald"]
+costs = 550
+
+[[price]]
+items = ["clothes/planet-saints-casual-skirt"]
+costs = 700

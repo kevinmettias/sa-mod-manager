@@ -14,6 +14,7 @@
 //! - `{ array, contains }`: done when the array holds the value.
 //! - `{ handles, first, into, generation, removed }`: done when the stored
 //!   handle no longer names a live element.
+//! - `{ any_of = [...] }`: done when any of the states in the list is.
 //! - `{ count_field }`: the save has only a count. With `in_order = true` the
 //!   items are numbered as they are done, so the first ones are done. `verify_count`
 //!   beside another form names the save's own count, which checks and completes
@@ -53,6 +54,8 @@ pub(super) struct StateSchema
     into: Option<String>,
     generation: Option<String>,
     removed: Option<RemovedSchema>,
+    /// Several states, of which one is enough.
+    any_of: Option<Vec<StateSchema>>,
 }
 
 /// The value that names the array element to read: `equals` or `any` for one
@@ -180,6 +183,16 @@ fn resolve_item_state(
         bit: state.bit,
     };
     validate_condition(category_id, &condition)?;
+    if let Some(states) = &state.any_of
+    {
+        let alone = StateSchema { any_of: None, ..state.clone() };
+        if alone.declares_item_state() || states.len() < 2 || states.iter().any(StateSchema::belongs_to_category)
+        {
+            return Err(invalid(category_id, "`any_of` needs two states or more of an item, and takes no other key"));
+        }
+        let states = states.iter().map(|state| return resolve_item_state(category_id, state, index)).collect::<Result<_, _>>()?;
+        return Ok(ItemState::AnyOf(states));
+    }
     if let Some(paths) = &state.sum
     {
         return resolve_sum_state(category_id, state, &condition, paths);
@@ -404,6 +417,13 @@ fn resolve_handle_state(
 
 impl StateSchema
 {
+    /// Whether a key of the state speaks for the whole category.
+    fn belongs_to_category(&self) -> bool
+    {
+        let counts_up = self.element.as_ref().is_some_and(|element| return element.first.is_some());
+        return self.count_field.is_some() || self.verify_count.is_some() || self.in_order || counts_up;
+    }
+
     fn declares_condition(&self) -> bool
     {
         return self.equals.is_some() || self.at_least.is_some() || self.at_most.is_some() || self.bit.is_some();
@@ -417,6 +437,7 @@ impl StateSchema
             || self.verify_count.is_some()
             || self.exceeds.is_some()
             || self.sum.is_some()
+            || self.any_of.is_some()
             || self.element.is_some()
             || self.gone
             || self.contains.is_some()

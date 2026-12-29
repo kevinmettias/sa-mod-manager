@@ -208,6 +208,8 @@ pub enum ItemState
         array: String,
         value: ElementKey,
     },
+    /// Done when any of these is.
+    AnyOf(Vec<ItemState>),
 }
 
 /// An item tracked by a stored handle to an array element. The low 16 bits of
@@ -279,14 +281,15 @@ impl StateSpec
 
 impl ItemState
 {
-    /// The array this state searches, and the subfield it searches by.
-    pub(super) fn searched_array(&self) -> Option<ElementIndexKey<'_>>
+    /// The arrays this state searches, each with the subfield it searches by.
+    pub(super) fn searched_arrays(&self) -> Vec<ElementIndexKey<'_>>
     {
         return match self
         {
-            ItemState::Element(element) => Some(element.index()),
-            ItemState::Contains { array, .. } => Some((array.as_str(), None)),
-            ItemState::Field { .. } | ItemState::Exceeds { .. } | ItemState::Sum { .. } | ItemState::Handle(_) => None,
+            ItemState::Element(element) => vec![element.index()],
+            ItemState::Contains { array, .. } => vec![(array.as_str(), None)],
+            ItemState::AnyOf(states) => states.iter().flat_map(ItemState::searched_arrays).collect(),
+            ItemState::Field { .. } | ItemState::Exceeds { .. } | ItemState::Sum { .. } | ItemState::Handle(_) => Vec::new(),
         };
     }
 
@@ -324,6 +327,12 @@ impl ItemState
                     ElementMatch::Absent => Some(false),
                     ElementMatch::One(_) | ElementMatch::Several => Some(true),
                 }
+            }
+            // One that is done settles it. Else the save has to answer for all of them.
+            ItemState::AnyOf(states) =>
+            {
+                let found: Vec<Option<bool>> = states.iter().map(|state| return state.evaluate(fields)).collect();
+                if found.contains(&Some(true)) { Some(true) } else { (!found.contains(&None)).then_some(false) }
             }
         };
     }
