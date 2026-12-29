@@ -162,6 +162,7 @@ impl ManagerWindow
                 diff_report: None,
                 sessions_checked: false,
                 policy: None,
+                policy_of: None,
                 files: Vec::new(),
                 files_error: None,
                 set: None,

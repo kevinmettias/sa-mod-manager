@@ -93,6 +93,32 @@ fn the_saves_panel_shows_why_it_lists_no_saves()
 }
 
 #[test]
+fn typed_backup_settings_stay_until_they_are_saved_or_another_profile_is_open()
+{
+    // "Snapshot now" reads everything again, and took what was typed with it.
+    let game = SaveGame::install("ui-saves-typed", "{}", "{}");
+    let mut app = open(&game);
+    app.refresh_saves();
+    assert!(!app.is_save_policy_changed(), "the fields begin with what is kept");
+    app.inputs.save.retention_input = "7".to_string();
+    assert!(app.is_save_policy_changed());
+
+    app.snapshot_saves_now();
+    assert_eq!(app.inputs.save.retention_input, "7");
+
+    app.save_profile_save_policy_from_ui();
+    assert!(!app.is_save_policy_changed(), "status: {}", app.status);
+    assert_eq!(app.save_panel.policy.as_ref().map(|policy| return policy.retention), Some(7));
+
+    app.inputs.save.retention_input = "9".to_string();
+    app.selected_profile = "default".to_string();
+    app.refresh_saves();
+    assert!(!app.is_save_policy_changed(), "what was typed was about the other profile");
+    drop(app);
+    game.remove();
+}
+
+#[test]
 fn the_saves_panel_shows_why_the_save_folder_could_not_be_looked_up()
 {
     let game = SaveGame::install("ui-saves-panel-lookup", "{}", "{}");

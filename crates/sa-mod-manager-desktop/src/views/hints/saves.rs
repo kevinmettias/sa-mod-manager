@@ -59,7 +59,7 @@ hints! {
         when: "When you remember on which day your save was still good.",
     }
     SNAPSHOT = "Snapshot" {
-        what: "One copy of all your saves at the time given on the left. Beside it stand the newest save in it with its progress, how many files it holds and how big it is. Nothing saved since means that it equals the copy before.",
+        what: "One copy of all your saves at the time given on the left. Below it stands the newest save in it with its progress. Nothing saved since means that it equals the copy before.",
         why: "Time and progress together tell you which copy is the one you want back.",
         when: "Read it before you press Restore, to be sure that you take the right one.",
     }
@@ -116,7 +116,7 @@ hints! {
     }
     KEEP_POLICY = "Save for this profile" {
         what: "Stores the four settings above in the open profile. They count from the next copy on. Other profiles, your saves and the copies that exist stay as they are.",
-        why: "Until you press it, what you typed above has no effect.",
+        why: "Until you press it, what you typed above has no effect. The button is here only while something is changed.",
         when: "After you changed one of the four settings.",
     }
     GENERAL_POLICY = "Use the general settings" {

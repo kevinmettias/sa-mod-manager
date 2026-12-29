@@ -4,12 +4,15 @@ use eframe::egui;
 use super::cards::CARD_GAP;
 use super::game_facts::GameFacts;
 use super::hints;
-use super::page_columns::{PageColumn, page_columns};
+use super::page_columns::{PageColumn, columns_from, page_columns};
 use super::page_parts::{card_group, page_head};
 use super::moments::lasting;
 use super::telemetry_tab::run_chart::{run_chart, whole_time};
 use super::super::window::ManagerWindow;
 use super::{CowStatus, human_bytes, LAUNCH_ARGS_FIELD_WIDTH, BTreeSet, WIDE_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, list_profile_patches, COMPACT_FIELD_WIDTH, PresetDifference, PresetValueAt, ANALYSIS_NOTES_MAX_HEIGHT, DeploymentMode, vfs_provider_status};
+
+/// The least a card about the game folder takes, where three stand beside each other.
+const LEAST_FOLDER_CARD: f32 = 360.0;
 
 mod before_play;
 mod isolated_copy;
@@ -80,9 +83,9 @@ impl ManagerWindow
                     }
                     window.executables_editor(ui);
                 });
-                window.what_is_in_the_folder(ui);
             }),
         ]);
+        self.what_is_in_the_folder(ui);
         let root = self.game_root();
         self.completion.follow(ui.ctx(), &self.save_source, &root);
         let brought = self.progress_of_runs();
@@ -93,18 +96,26 @@ impl ManagerWindow
         run_chart(ui, hints::telemetry::RUN_CHART.named(title), room, &of_this, &brought);
     }
 
+    /// Beside each other below the two columns, which end at about the same height.
     fn what_is_in_the_folder(&mut self, ui: &mut egui::Ui)
     {
         card_group(ui, &hints::launch::GAME_FOLDER_NOW, |ui| {
-            if !self.state.infrastructure.is_empty()
-            {
-                self.run_panel_infrastructure(ui);
-            }
-            self.overwrite_panel(ui);
-            if self.pending_runs.is_empty()
-            {
-                self.no_pending_runs(ui);
-            }
+            // Those that can be missing stand last, so that no gap is left between the others.
+            columns_from(LEAST_FOLDER_CARD, ui, self, [
+                PageColumn::new(1.0, |window, ui| window.overwrite_panel(ui)),
+                PageColumn::new(1.0, |window, ui| {
+                    if !window.state.infrastructure.is_empty()
+                    {
+                        window.run_panel_infrastructure(ui);
+                    }
+                }),
+                PageColumn::new(1.0, |window, ui| {
+                    if window.pending_runs.is_empty()
+                    {
+                        window.no_pending_runs(ui);
+                    }
+                }),
+            ]);
         });
     }
 }

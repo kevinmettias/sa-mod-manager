@@ -12,7 +12,7 @@ use super::moments::ago;
 use super::map_view::saved_spot::SpotPictures;
 use self::save_card::{KnownOfSaves, SaveAction, SaveLine};
 use super::page_columns::{PageColumn, page_columns};
-use super::page_parts::{ListLine, LongList, card_group, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
+use super::page_parts::{ListLine, LongList, card_group, counted, left_label, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow, SavePlace,
 };
@@ -21,7 +21,7 @@ use crate::prelude::{local_day, unix_now};
 use crate::workspace::{SaveFile, SaveSnapshotSummary, SetRevisionSaves};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use super::{COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, local_datetime, human_bytes};
+use super::{LAUNCH_ARGS_FIELD_WIDTH, local_datetime, human_bytes};
 
 mod save_card;
 
@@ -31,6 +31,8 @@ const FIRST_DAYS: usize = 5;
 const FIRST_RECORDS: usize = 10;
 
 const DAY_SECONDS: u64 = 24 * 60 * 60;
+/// The names of the backup settings stand in a column.
+const POLICY_LABEL: f32 = 124.0;
 
 /// The snapshots by the day they were taken, the newest first as they come.
 fn days_of(snapshots: &[SaveSnapshotSummary], now: u64) -> Vec<(String, Vec<&SaveSnapshotSummary>)>
@@ -120,11 +122,11 @@ impl ManagerWindow
             return;
         }
         page_columns(ui, self, [
-            PageColumn::new(1.0, |window, ui| window.lists_of_saves(ui)),
             PageColumn::new(1.0, |window, ui| {
-                window.save_snapshots(ui);
+                window.lists_of_saves(ui);
                 window.more_about_saves(ui);
             }),
+            PageColumn::new(1.0, |window, ui| window.save_snapshots(ui)),
         ]);
         let root = self.game_root();
         self.save_titles.read_wanted(ui.ctx(), &root);
@@ -366,10 +368,11 @@ impl ManagerWindow
                 let title = newest.and_then(|save| {
                     return self.save_titles.of(&SavePlace::File(PathBuf::from(&save.path)), save.mtime_unix)?.line();
                 });
-                let files = if snapshot.files == 1 { "1 file".to_string() } else { format!("{} files", snapshot.files) };
+                // How large it is is almost the same for all of them, so the hint says that.
+                let size = format!("{}, {}", counted(snapshot.files, "file", "files"), human_bytes(snapshot.bytes));
                 let same = is_the_same.then(|| return "nothing saved since the one before".to_string());
-                let parts = [title, same, Some(files), Some(human_bytes(snapshot.bytes))];
-                let about = parts.into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
+                let known: Vec<String> = [title, same].into_iter().flatten().collect();
+                let about = if known.is_empty() { size.clone() } else { known.join("  ·  ") };
                 let taken = local_datetime(snapshot.created_unix);
                 let line = ListLine { icon: Icon::Copy, color, title: time_of(&taken), told: &about, is_chosen: false };
                 let response = line.show(ui, |ui| {
@@ -379,7 +382,7 @@ impl ManagerWindow
                     }
                 });
                 let saved = newest.map(|save| return format!("Its newest save is {}, from {}\n", save.name, local_datetime(save.mtime_unix)));
-                let known = format!("{}{}", saved.unwrap_or_default(), snapshot.id);
+                let known = format!("{}{size}\n{}", saved.unwrap_or_default(), snapshot.id);
                 response.explained(hints::saves::SNAPSHOT.named(format!("Snapshot of {taken}")).about(known));
             }
         });
@@ -388,8 +391,8 @@ impl ManagerWindow
 
     fn save_policy(&mut self, ui: &mut egui::Ui)
     {
-        egui::Grid::new("save_policy_grid").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-            ui.label("Before each launch").explained(&hints::saves::BEFORE_LAUNCH);
+        ui.horizontal(|ui| {
+            left_label(ui, &hints::saves::BEFORE_LAUNCH, POLICY_LABEL);
             ui.horizontal(|ui| {
                 // Asking does the same as copying, so it stands here only where it was chosen once.
                 let asks = (self.inputs.save.mode == "prompt").then_some(("prompt", &hints::saves::ASK));
@@ -398,35 +401,29 @@ impl ManagerWindow
                     choice(ui, &mut self.inputs.save.mode, mode.to_string(), hint.name, None).explained(hint);
                 }
             });
-            ui.end_row();
-            ui.label("Snapshots to keep").explained(&hints::saves::KEEP);
-            ui.add_sized(
-                [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                text_field(&mut self.inputs.save.retention_input),
-            )
-            .explained(&hints::saves::KEEP);
-            ui.end_row();
-            ui.label("Save folder").explained(&hints::saves::SAVE_FOLDER);
-            ui.add_sized(
-                [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                text_field(&mut self.inputs.save.root_input),
-            )
-            .explained(&hints::saves::SAVE_FOLDER);
-            ui.end_row();
-            ui.label("Backup folder").explained(&hints::saves::BACKUP_FOLDER);
-            ui.add_sized(
-                [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                text_field(&mut self.inputs.save.backup_dir_input),
-            )
-            .explained(&hints::saves::BACKUP_FOLDER);
-            ui.end_row();
         });
+        let typed = &mut self.inputs.save;
+        for (hint, text, example) in [
+            (&hints::saves::KEEP, &mut typed.retention_input, "10"),
+            (&hints::saves::SAVE_FOLDER, &mut typed.root_input, "Where the game usually keeps them"),
+            (&hints::saves::BACKUP_FOLDER, &mut typed.backup_dir_input, "In the folder of the game"),
+        ]
+        {
+            ui.horizontal(|ui| {
+                left_label(ui, hint, POLICY_LABEL);
+                let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+                ui.add_sized(size, text_field(text).hint_text(example)).explained(hint);
+            });
+        }
         ui.horizontal(|ui| {
-            if labeled_button(ui, Icon::Check, "Save for this profile", Weight::Main).explained(&hints::saves::KEEP_POLICY).clicked()
+            ui.spacing_mut().item_spacing.x = 6.0;
+            // Without a change there is nothing to save.
+            if self.is_save_policy_changed()
+                && labeled_button(ui, Icon::Check, "Save for this profile", Weight::Main).explained(&hints::saves::KEEP_POLICY).clicked()
             {
                 self.save_profile_save_policy_from_ui();
             }
-            if ui.button("Use the general settings").explained(&hints::saves::GENERAL_POLICY).clicked()
+            if labeled_button(ui, Icon::Undo, "Use the general settings", Weight::Plain).explained(&hints::saves::GENERAL_POLICY).clicked()
             {
                 self.clear_profile_save_policy();
             }

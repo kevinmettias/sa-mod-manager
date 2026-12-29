@@ -56,6 +56,8 @@ pub(crate) struct SavePanelState
     pub(crate) sessions_checked: bool,
     /// Save policy and discovered slots for the Saves tab.
     pub(crate) policy: Option<ResolvedSavePolicy>,
+    /// The game folder and the profile that it is of.
+    pub(crate) policy_of: Option<[String; 2]>,
     pub(crate) files: Vec<SaveFile>,
     /// Why the save folder could not be listed; `files` is empty then too.
     pub(crate) files_error: Option<String>,

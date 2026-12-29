@@ -4,27 +4,54 @@ use super::super::super::window::{
     ConfirmAction, PendingConfirm, ManagerWindow,
 };
 use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
-use crate::prelude::{SnapshotOrigin, log_warn, scan_saves_for_rules};
+use crate::prelude::{ResolvedSavePolicy, SnapshotOrigin, local_datetime, log_warn, scan_saves_for_rules};
 use crate::workspace::{newest_saves_in_snapshots, order_newest_first, play_history_with, profile_set_history};
+
+/// The backup settings as the fields show them: the mode, the save folder, the backup
+/// folder and how many copies stay.
+fn fields_of(policy: &ResolvedSavePolicy) -> [String; 4]
+{
+    let save_root = policy.save_root.as_ref().map(|path| return path.display().to_string()).unwrap_or_default();
+    return [policy.mode.label().to_string(), save_root, policy.backup_dir.display().to_string(), policy.retention.to_string()];
+}
 
 impl ManagerWindow
 {
+    fn typed_save_policy(&self) -> [String; 4]
+    {
+        let typed = &self.inputs.save;
+        return [&typed.mode, &typed.root_input, &typed.backup_dir_input, &typed.retention_input].map(|field| return field.trim().to_string());
+    }
 
+    /// Whether the fields hold something else than what is kept.
+    pub(crate) fn is_save_policy_changed(&self) -> bool
+    {
+        return self.save_panel.policy.as_ref().is_some_and(|policy| return fields_of(policy) != self.typed_save_policy());
+    }
+
+    /// Read the settings, the saves and their copies again. What somebody typed into the
+    /// fields and did not save yet stays, as long as it is about the same profile.
     pub(crate) fn refresh_saves(&mut self)
     {
-        let game_root = self.game_root();
-        let profile = self.selected_profile.clone();
-        let policy = resolve_save_policy(&game_root, &profile, &SavePolicyOverrides::default());
-        self.save_panel.policy = Some(policy.clone());
+        let subject = [self.inputs.game_root.clone(), self.selected_profile.clone()];
+        let is_typed = self.save_panel.policy_of.as_ref() == Some(&subject) && self.is_save_policy_changed();
+        let policy = resolve_save_policy(&self.game_root(), &self.selected_profile, &SavePolicyOverrides::default());
+        let fields = fields_of(&policy);
+        self.save_panel.policy = Some(policy);
+        self.save_panel.policy_of = Some(subject);
         self.refresh_save_files();
-        self.inputs.save.mode = policy.mode.label().to_string();
-        self.inputs.save.root_input = policy
-            .save_root
-            .as_ref()
-            .map(|path| path.display().to_string())
-            .unwrap_or_default();
-        self.inputs.save.backup_dir_input = policy.backup_dir.display().to_string();
-        self.inputs.save.retention_input = policy.retention.to_string();
+        if !is_typed
+        {
+            let typed = &mut self.inputs.save;
+            [typed.mode, typed.root_input, typed.backup_dir_input, typed.retention_input] = fields;
+        }
+    }
+
+    /// The same, with the fields as they are kept now.
+    fn refresh_save_policy(&mut self)
+    {
+        self.save_panel.policy_of = None;
+        self.refresh_saves();
     }
 
     /// Read the save folder, the snapshots and the history again. The policy
@@ -125,7 +152,7 @@ impl ManagerWindow
             Ok(()) => {
                 self.last_error = None;
                 self.status = format!("{profile}: save policy saved");
-                self.refresh_saves();
+                self.refresh_save_policy();
             }
             Err(err) => self.record_error(err),
         }
@@ -144,7 +171,7 @@ impl ManagerWindow
             Ok(()) => {
                 self.last_error = None;
                 self.status = format!("{profile}: save policy cleared");
-                self.refresh_saves();
+                self.refresh_save_policy();
             }
             Err(err) => self.record_error(err),
         }
@@ -156,10 +183,12 @@ impl ManagerWindow
 
     pub(crate) fn request_restore_save_snapshot(&mut self, snapshot: &str)
     {
+        let taken = self.save_panel.snapshots.iter().find(|known| return known.id == snapshot);
+        let named = taken.map_or_else(|| return snapshot.to_string(), |taken| return local_datetime(taken.created_unix));
         self.request_confirm(PendingConfirm {
             title: "Restore save snapshot".to_string(),
             message: format!(
-                "Overwrite live saves with snapshot `{snapshot}`? The current saves are copied first; a newer live save is refused unless 'Allow overwriting newer saves' is checked."
+                "Put the saves of {named} in place of those the game has now? The ones of now are copied first. A save that is newer than its copy stays, unless “Allow overwriting newer saves” is on."
             ),
             confirm_label: "Restore".to_string(),
             action: ConfirmAction::RestoreSave(snapshot.to_string()),
