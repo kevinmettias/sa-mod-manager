@@ -52,7 +52,7 @@ impl WorldFiles for Plain
         return Ok(Some(world));
     }
 
-    fn shapes(&self, names: &[&str]) -> Result<Option<Vec<Shape>>, AppError>
+    fn shapes(&self, names: &[&str], _: f32) -> Result<Option<Vec<Shape>>, AppError>
     {
         self.asked.fetch_add(names.len(), Ordering::Relaxed);
         if !self.has_shapes
@@ -160,6 +160,43 @@ fn a_world_that_nobody_waits_for_or_that_cannot_be_read_is_not_made()
     let reason = torn.make(&|_| return true).expect_err("its shapes cannot be read").to_string();
     assert!(reason.contains("the archive is torn"), "{reason}");
     assert!(!torn.is_made());
+}
+
+#[test]
+fn a_game_whose_numbers_grow_the_other_way_has_its_corner_told_the_same_way()
+{
+    let points = |world: [[f64; 2]; 2]| {
+        let [upper, lower] = world;
+        let map = MAP.replace("world_min = [-600.0, -600.0]\nworld_max = [600.0, 600.0]\n", "");
+        let pairs = format!("calibration = [{{ world = {upper:?}, pixel = [0.0, 0.0] }}, {{ world = {lower:?}, pixel = [600.0, 600.0] }}]\n");
+        let source = parse_world_map(&format!("{map}{pairs}")).expect("the map parses").satellite.expect("it has a satellite view");
+        return straight_over(&MapTransform::fit(&source.transform, 600.0, 600.0).expect("it fits"), [600, 600]);
+    };
+    assert_eq!(points([[-600.0, 600.0], [600.0, -600.0]]), Some(([-600.0, 600.0], [1200.0, 1200.0])));
+    // The first number grows to the left and the second one downwards, and the picture is a little too high.
+    assert_eq!(points([[700.0, -500.0], [-500.0, 660.0]]), Some(([-700.0, 500.0], [1200.0, 1160.0])));
+    assert_eq!(points([[700.0, -500.0], [-500.0, 100.0]]), None, "half as high as wide");
+}
+
+#[test]
+fn squares_beside_each_other_are_painted_after_each_other()
+{
+    let mut places: Vec<[usize; 2]> = (0..4).flat_map(|row| return (0..4).map(move |column| return [column, row])).collect();
+    places.sort_by_key(|place| return along_a_z(*place));
+    assert_eq!(places.get(..8), Some([[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [3, 0], [2, 1], [3, 1]].as_slice()));
+}
+
+#[test]
+fn of_the_whole_world_a_set_is_read_once_and_of_one_place_only_what_is_there()
+{
+    let folder = test_fixture_root("satellite-sets");
+    let (whole, asked) = satellite(&folder, "files 1", true);
+    whole.make(&|_| return true).expect("it is painted");
+    assert_eq!(asked.load(Ordering::Relaxed), 2, "the plain and the square, once each");
+    let (close, asked) = satellite(&folder, "files 2", true);
+    let finest = close.pyramid().finest();
+    assert!(!is_red(&close, finest, [-500.0, -500.0]));
+    assert_eq!(asked.load(Ordering::Relaxed), 1, "the square stands far from there");
 }
 
 #[test]

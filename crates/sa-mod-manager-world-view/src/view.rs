@@ -11,11 +11,16 @@ use crate::samples::{NOWHERE, Samples, Standing};
 use crate::solid::Solid;
 use crate::spans::Triangle;
 
+/// What reaches from its middle less far than this, in points, is not made out, and neither
+/// is its shadow.
+const LEAST_REACH: f32 = 0.5;
+
 /// Whoever has the shapes of the models, and gets them when somebody asks.
 pub trait Solids
 {
-    /// One for each of `models`, in their order; `None` for one that has no shape.
-    fn solids(&self, models: &[u32]) -> Vec<Option<Arc<Solid>>>;
+    /// One for each of `models`, in their order; `None` for one that has no shape. Of what
+    /// else is in the world, only what reaches at least as far as `least` can be seen as well.
+    fn solids(&self, models: &[u32], least: f32) -> Vec<Option<Arc<Solid>>>;
 }
 
 /// Something that stands where it is seen, with its shape.
@@ -32,26 +37,27 @@ pub fn paint(world: &World, solids: &dyn Solids, area: Area, finer: usize) -> Ve
 {
     let finer = finer.max(1);
     let mut samples = Samples::new(area.finer(finer));
-    let is_near = |middle: [f32; 3], reach: f32| return area.is_touched([middle[0], middle[1]], reach);
-    draw_things(&mut samples, &standing_in(world, &world.placed, solids, is_near));
+    let least_reach = area.step[0].min(area.step[1]) * LEAST_REACH;
+    let is_near = |middle: [f32; 3], reach: f32| return reach >= least_reach && area.is_touched([middle[0], middle[1]], reach);
+    draw_things(&mut samples, &standing_in(world, &world.placed, (solids, least_reach), is_near));
     if samples.heights.contains(&NOWHERE)
     {
         let mut behind = Samples::new(samples.area);
-        draw_things(&mut behind, &standing_in(world, &world.far, solids, is_near));
+        draw_things(&mut behind, &standing_in(world, &world.far, (solids, least_reach), is_near));
         samples.fill_from(&behind);
     }
     let waters = waters(world, &samples.area);
     let water_range = waters.iter().copied().filter(|water| return *water > NOWHERE).fold([f32::MAX, f32::MIN], |[least, most], water| return [least.min(water), most.max(water)]);
     let shade = samples.height_range().map(|[least, most]| {
         let range = [least.max(water_range[0].min(least.max(-20.0))), most.max(water_range[1])];
-        return shade_over(world, solids, &samples.area, range);
+        return shade_over(world, solids, &samples.area, (range, least_reach));
     });
     let colors: Vec<[f32; 3]> = samples_in_light(&samples, &waters, shade.as_ref());
     return mixed(&colors, area, finer);
 }
 
 /// Everything whose ball around it `is_near` lets through, with its shape.
-fn standing_in<'a>(world: &World, things: &'a [Placed], solids: &dyn Solids, is_near: impl Fn([f32; 3], f32) -> bool) -> Vec<Seen<'a>>
+fn standing_in<'a>(world: &World, things: &'a [Placed], (solids, least): (&dyn Solids, f32), is_near: impl Fn([f32; 3], f32) -> bool) -> Vec<Seen<'a>>
 {
     let model_of = |placed: &Placed| return world.models.get(usize::try_from(placed.model).ok()?);
     let near: Vec<&Placed> = things
@@ -59,7 +65,7 @@ fn standing_in<'a>(world: &World, things: &'a [Placed], solids: &dyn Solids, is_
         .filter(|placed| return model_of(placed).is_some_and(|model| return is_near(placed.in_world(model.middle), model.reach)))
         .collect();
     let models: Vec<u32> = near.iter().map(|placed| return placed.model).collect::<BTreeSet<_>>().into_iter().collect();
-    let shapes = solids.solids(&models);
+    let shapes = solids.solids(&models, least);
     return near
         .into_iter()
         .filter_map(|placed| {
@@ -77,16 +83,16 @@ fn draw_things(samples: &mut Samples, seen: &[Seen<'_>])
     {
         for (side, of) in thing.solid.sides.iter().enumerate()
         {
-            let standing = Standing::new(thing.placed, of);
+            let Some((standing, look)) = Standing::new(thing.placed, &thing.solid, of).zip(thing.solid.look_of(of)) else
+            {
+                continue;
+            };
             if of.is_open
             {
                 open.push((standing.height(), number, side));
                 continue;
             }
-            if let Some(look) = thing.solid.looks.get(of.look)
-            {
-                samples.draw(&standing, look, false);
-            }
+            samples.draw(&standing, look, false);
         }
     }
     open.sort_by(|(one, ..), (other, ..)| return one.total_cmp(other));
@@ -96,29 +102,29 @@ fn draw_things(samples: &mut Samples, seen: &[Seen<'_>])
         {
             continue;
         };
-        if let Some(look) = thing.solid.looks.get(side.look)
+        if let Some((standing, look)) = Standing::new(thing.placed, &thing.solid, side).zip(thing.solid.look_of(side))
         {
-            samples.draw(&Standing::new(thing.placed, side), look, true);
+            samples.draw(&standing, look, true);
         }
     }
 }
 
 /// The shadows of everything between the sun and what is seen.
-fn shade_over(world: &World, solids: &dyn Solids, area: &Area, [least, most]: [f32; 2]) -> Shade
+fn shade_over(world: &World, solids: &dyn Solids, area: &Area, ([least, most], least_reach): ([f32; 2], f32)) -> Shade
 {
-    let mut shade = Shade::over(area, [least, most], area.step);
+    let mut shade = Shade::over(area, [least, most], area.step[0].min(area.step[1]));
     let shaded = shade.area;
     let longer = leaning().iter().fold(1.0, |sum, side| return sum + side.abs());
-    let between = standing_in(world, &world.placed, solids, |middle, reach| {
-        return middle[2] + reach > least && shaded.is_touched(shadow_place(middle), reach * longer);
+    let between = standing_in(world, &world.placed, (solids, least_reach), |middle, reach| {
+        return reach >= least_reach && middle[2] + reach > least && shaded.is_touched(shadow_place(middle), reach * longer);
     });
     for thing in &between
     {
         for side in &thing.solid.sides
         {
-            if let Some(look) = thing.solid.looks.get(side.look)
+            if let Some((standing, look)) = Standing::new(thing.placed, &thing.solid, side).zip(thing.solid.look_of(side))
             {
-                shade.draw(&Standing::new(thing.placed, side), look, side.is_open);
+                shade.draw(&standing, look, side.is_open);
             }
         }
     }

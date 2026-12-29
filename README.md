@@ -204,7 +204,7 @@ would want it. The search finds these explanations as well, under "What things d
   card also takes a note. Its small buttons start a route there, change the note and fade or hide the place, and the last
   one has what is seldom asked for: the save editor, the position, and why something cannot be marked in the save. The button in the corner of the map folds the list away. Closer than the game's own
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth.
-  "Satellite" in the corner, or `V`, shows the world of San Andreas itself from above instead: every house, road and
+  "Satellite" in the corner, or `V`, shows the world of San Andreas or Saints Row 2 itself from above instead: every house, road and
   tree of your own game files, down to about 10 cm a point, with shadows and water, and your markers, routes and areas
   where they were. The first time it is painted, which takes a little while and shows how far it is; after that it is there at
   once, until the game's files change. Close up, a small map in the

@@ -33,6 +33,20 @@ impl PixelForm
         };
     }
 
+    /// How many bytes a picture of this size takes. Blocks reach over its sides.
+    #[must_use]
+    pub fn bytes_of(self, width: u32, height: u32) -> usize
+    {
+        let [wide, high] = [width, height].map(|side| return usize::try_from(side).unwrap_or(usize::MAX));
+        let blocks = wide.div_ceil(4).saturating_mul(high.div_ceil(4));
+        return match self
+        {
+            Self::Dxt1 => blocks.saturating_mul(8),
+            Self::Dxt3 | Self::Dxt5 => blocks.saturating_mul(16),
+            Self::Bgra => wide.saturating_mul(high).saturating_mul(4),
+        };
+    }
+
     fn of_number(number: u32) -> Option<Self>
     {
         return Self::ALL.into_iter().find(|form| return form.number() == number);

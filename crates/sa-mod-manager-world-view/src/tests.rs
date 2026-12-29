@@ -11,9 +11,21 @@ const GREEN: [u8; 4] = [30, 200, 30, 255];
 /// The shapes of a made-up world, by the number of their model.
 struct Made(Vec<Arc<Solid>>);
 
+/// The same, which notes how small the things are that are asked for.
+struct Asked(Made, std::cell::RefCell<Vec<f32>>);
+
+impl Solids for Asked
+{
+    fn solids(&self, models: &[u32], least: f32) -> Vec<Option<Arc<Solid>>>
+    {
+        self.1.borrow_mut().push(least);
+        return self.0.solids(models, least);
+    }
+}
+
 impl Solids for Made
 {
-    fn solids(&self, models: &[u32]) -> Vec<Option<Arc<Solid>>>
+    fn solids(&self, models: &[u32], _: f32) -> Vec<Option<Arc<Solid>>>
     {
         return models.iter().map(|model| return self.0.get(usize::try_from(*model).ok()?).cloned()).collect();
     }
@@ -44,7 +56,7 @@ fn world(places: &[(u32, [f32; 3])], reach: f32) -> World
 }
 
 /// A square of 40 by 40 metres in 40 by 40 points, from (-20, 20) at its upper left.
-const AREA: Area = Area { left: -20.0, far: 20.0, step: 1.0, width: 40, height: 40 };
+const AREA: Area = Area { left: -20.0, far: 20.0, step: [1.0; 2], width: 40, height: 40 };
 
 /// The colour at a place of the world.
 fn at(points: &[[u8; 3]], x: f32, y: f32) -> [u8; 3]
@@ -94,6 +106,19 @@ fn a_roof_throws_its_shadow_away_from_the_sun()
 }
 
 #[test]
+fn what_is_too_small_to_be_made_out_is_the_same_for_things_and_for_their_shadows()
+{
+    let solids = Asked(Made(vec![plate(19.0, GREEN, None), plate(3.0, RED, None)]), std::cell::RefCell::default());
+    // The heights have nothing to do with it, and the small one is not made out from here.
+    let mut world = world(&[(0, [0.0, 0.0, 25.0]), (1, [0.0, 0.0, 45.0])], 30.0);
+    world.models.last_mut().expect("two").reach = 0.4;
+    let points = paint(&world, &solids, AREA, 1);
+    assert!(is_green(at(&points, 0.0, 0.0)) && is_green(at(&points, 7.5, -7.5)));
+    let asked = solids.1.into_inner();
+    assert!(asked.len() >= 2 && asked.iter().all(|least| return (least - 0.5).abs() < 0.001), "{asked:?}");
+}
+
+#[test]
 fn a_texture_lies_on_the_ground_the_right_way_round()
 {
     // Two by two pixels, blue first: red and green above, green and red below.
@@ -126,6 +151,18 @@ fn shallow_water_shows_its_ground_and_deep_water_does_not()
     assert!(is_red(water(-1.0)), "it lies under the ground");
     let ([shallow, ..], [deep, _, blue]) = (water(0.6), water(40.0));
     assert!(shallow > 100 && deep < 40 && blue > deep, "{shallow} and {deep}");
+}
+
+#[test]
+fn a_stretched_picture_has_everything_in_its_place()
+{
+    let solids = Made(vec![plate(18.0, GREEN, None), plate(5.0, RED, None)]);
+    let stretched = Area { step: [1.0, 0.5], height: 80, ..AREA };
+    let points = paint(&world(&[(0, [0.0; 3]), (1, [10.0, 10.0, 1.0])], 30.0), &solids, stretched, 1);
+    let at = |column: usize, row: usize| return points.chunks(40).nth(row).and_then(|row| return row.get(column).copied()).expect("it is in the picture");
+    // Ten metres to the right and up are ten columns and twenty rows from the middle.
+    assert!(is_red(at(30, 20)) && is_red(at(26, 28)));
+    assert!(is_green(at(30, 32)) && is_green(at(10, 60)));
 }
 
 #[test]

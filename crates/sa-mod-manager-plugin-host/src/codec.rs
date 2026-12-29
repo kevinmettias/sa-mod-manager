@@ -106,6 +106,8 @@ struct Fields<'a>
     names: Option<&'a [&'a str]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     part: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    least: Option<f32>,
 }
 
 #[derive(Serialize)]
@@ -277,9 +279,10 @@ impl Codec<'_>
     /// # Errors
     ///
     /// See [`Self::item_names`].
-    pub fn world_shapes(&self, names: &[&str]) -> Result<Option<Vec<Shape>>, PluginError>
+    pub fn world_shapes(&self, names: &[&str], least: f32) -> Result<Option<Vec<Shape>>, PluginError>
     {
-        let run = self.ask(CodecOperation::WorldShapes, Fields { names: Some(names), ..Fields::default() })?;
+        let least = Some(least).filter(|least| return *least > 0.0);
+        let run = self.ask(CodecOperation::WorldShapes, Fields { names: Some(names), least, ..Fields::default() })?;
         return world_scene::decode_shapes(run.text(), run.memory(), names.len()).map_err(|reason| return self.invalid(CodecOperation::WorldShapes, reason));
     }
 

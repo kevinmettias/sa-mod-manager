@@ -9,8 +9,8 @@ pub struct Area
     pub left: f32,
     /// The greatest of the world's second number.
     pub far: f32,
-    /// How much of the world one point covers along each side.
-    pub step: f32,
+    /// How much of the world one point covers, to the right and down.
+    pub step: [f32; 2],
     pub width: usize,
     pub height: usize,
 }
@@ -21,7 +21,7 @@ impl Area
     pub(crate) fn finer(self, times: usize) -> Self
     {
         return Self {
-            step: self.step / counted(times.max(1)),
+            step: self.step.map(|step| return step / counted(times.max(1))),
             width: self.width.saturating_mul(times),
             height: self.height.saturating_mul(times),
             ..self
@@ -31,20 +31,20 @@ impl Area
     /// Where a place of the world lies, in points from the upper left corner.
     pub(crate) fn point(&self, [x, y]: [f32; 2]) -> [f32; 2]
     {
-        return [(x - self.left) / self.step, (self.far - y) / self.step];
+        return [(x - self.left) / self.step[0], (self.far - y) / self.step[1]];
     }
 
     /// The place in the world of the middle of a point.
     pub(crate) fn place(&self, column: usize, row: usize) -> [f32; 2]
     {
-        return [self.left + (counted(column) + 0.5) * self.step, self.far - (counted(row) + 0.5) * self.step];
+        return [self.left + (counted(column) + 0.5) * self.step[0], self.far - (counted(row) + 0.5) * self.step[1]];
     }
 
     /// How far the part reaches: the least and the greatest of both numbers.
     pub(crate) fn bounds(&self) -> [[f32; 2]; 2]
     {
-        let right = self.left + counted(self.width) * self.step;
-        let near = self.far - counted(self.height) * self.step;
+        let right = self.left + counted(self.width) * self.step[0];
+        let near = self.far - counted(self.height) * self.step[1];
         return [[self.left, near], [right, self.far]];
     }
 

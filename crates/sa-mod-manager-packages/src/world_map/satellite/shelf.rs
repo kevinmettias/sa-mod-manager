@@ -1,24 +1,60 @@
 //! The shapes and textures that were read lately. A world is painted square by square,
 //! and what stands in one mostly stands in the next one too.
 
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use sa_mod_manager_world_scene::{Model, World};
 use sa_mod_manager_world_view::{Look, Skin, Solid, Solids};
 
+use super::readers::Readers;
 use super::world_files::WorldFiles;
 use crate::prelude::AppError;
 
 /// How much the shapes and the textures may take each before the ones that were not
 /// used for the longest time are let go.
-const MOST_BYTES: usize = 320 * 1024 * 1024;
+const MOST_BYTES: usize = 256 * 1024 * 1024;
 /// How much of that is left then.
-const LEFT_BYTES: usize = 220 * 1024 * 1024;
+const LEFT_BYTES: usize = 180 * 1024 * 1024;
 
-/// How many a module is asked for at once.
-const SHAPES_AT_ONCE: usize = 48;
-const TEXTURES_AT_ONCE: usize = 12;
+/// A triangle that is smaller than this many times what the smallest thing reaches from its
+/// middle is not made out either.
+const SMALLEST: f32 = 1.4;
+
+/// A world, and which of its models have their textures in the same set. What is in one set
+/// mostly stands together and is read out of the same file.
+pub(super) struct SortedWorld
+{
+    pub(super) world: World,
+    together: HashMap<String, Vec<u32>>,
+}
+
+impl SortedWorld
+{
+    pub(super) fn of(world: World) -> Self
+    {
+        let mut together: HashMap<String, Vec<u32>> = HashMap::new();
+        for (number, model) in (0..).zip(&world.models)
+        {
+            match together.get_mut(&model.textures)
+            {
+                Some(models) => models.push(number),
+                None => drop(together.insert(model.textures.clone(), vec![number])),
+            }
+        }
+        return Self { world, together };
+    }
+}
+
+/// What is going to be painted, which says what is worth reading.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Wanted
+{
+    /// All of it, piece by piece. What stands beside a piece is needed for the next one.
+    AllOfTheWorld,
+    OnePlace,
+}
 
 /// The textures of one place, by their names.
 type Skins = HashMap<String, Arc<Skin>>;
@@ -57,14 +93,24 @@ impl Shelf
 
     fn make_room(&mut self)
     {
-        let solid = |kept: &Option<Arc<Solid>>| return kept.as_ref().map_or(0, |solid| return solid.weight());
-        make_room(&mut self.solids, solid);
-        make_room(&mut self.skins, |skins| return skins.values().map(|skin| return skin.weight()).sum());
+        // A texture is there as long as one of its solids is, so each of them bears a part of it.
+        let solid = |kept: &Option<Arc<Solid>>| {
+            return kept.as_ref().map_or(0, |solid| {
+                let parts = solid.skins().map(|skin| return skin.weight().checked_div(Arc::strong_count(skin)).unwrap_or_default());
+                return parts.fold(solid.weight(), usize::saturating_add);
+            });
+        };
+        let is_used = |kept: &Option<Arc<Solid>>| return kept.as_ref().is_some_and(|solid| return Arc::strong_count(solid) > 1);
+        make_room(&mut self.solids, solid, is_used);
+        // The textures themselves stay as long as a solid has them.
+        make_room(&mut self.skins, |skins| return skins.values().map(|skin| return skin.weight()).sum(), |_| return false);
     }
 }
 
-/// Let go of what was not used for the longest time, when all of it weighs too much.
-fn make_room<K: Clone + Eq + std::hash::Hash, T>(kept: &mut HashMap<K, Kept<T>>, weight: impl Fn(&T) -> usize)
+/// Let go of what was not used for the longest time, when all of it weighs too much. What
+/// somebody paints with right now is kept: letting go of it would free nothing, and the next
+/// one would read it again.
+fn make_room<K: Eq + std::hash::Hash, T>(kept: &mut HashMap<K, Kept<T>>, weight: impl Fn(&T) -> usize, is_used: impl Fn(&T) -> bool)
 {
     let mut weights: Vec<(u64, usize)> = kept.values().map(|kept| return (kept.used, weight(&kept.what))).collect();
     let all = weights.iter().fold(0_usize, |sum, (_, weight)| return sum.saturating_add(*weight));
@@ -80,7 +126,7 @@ fn make_room<K: Clone + Eq + std::hash::Hash, T>(kept: &mut HashMap<K, Kept<T>>,
     });
     if let Some((oldest, _)) = oldest.copied()
     {
-        kept.retain(|_, kept| return kept.used > oldest);
+        kept.retain(|_, kept| return kept.used > oldest || is_used(&kept.what));
     }
 }
 
@@ -89,23 +135,56 @@ type Answer<T> = Result<Option<Vec<T>>, AppError>;
 /// Gets shapes from the shelf, and what is not there from the package's module.
 pub(super) struct Hands<'a>
 {
-    world: &'a World,
+    world: &'a SortedWorld,
+    wanted: Wanted,
     shelf: &'a Mutex<Shelf>,
+    readers: &'a Readers,
     files: &'a dyn WorldFiles,
     failure: Mutex<Option<AppError>>,
 }
 
 impl<'a> Hands<'a>
 {
-    pub(super) fn new(world: &'a World, shelf: &'a Mutex<Shelf>, files: &'a dyn WorldFiles) -> Self
+    pub(super) fn new((world, wanted): (&'a SortedWorld, Wanted), (shelf, readers): (&'a Mutex<Shelf>, &'a Readers), files: &'a dyn WorldFiles) -> Self
     {
-        return Self { world, shelf, files, failure: Mutex::new(None) };
+        return Self { world, wanted, shelf, readers, files, failure: Mutex::new(None) };
     }
 
     /// Why something could not be read, if so.
     pub(super) fn failure(self) -> Option<AppError>
     {
         return self.failure.into_inner().unwrap_or_else(PoisonError::into_inner);
+    }
+
+    /// Add those of the models that are on the shelf and not there yet.
+    fn take_from_shelf(&self, models: &[u32], solids: &mut HashMap<u32, Option<Arc<Solid>>>)
+    {
+        let mut shelf = self.shelf();
+        for model in models
+        {
+            if let Entry::Vacant(place) = solids.entry(*model)
+                && let Some(solid) = shelf.solid(*model)
+            {
+                place.insert(solid);
+            }
+        }
+    }
+
+    /// These models with all others of their sets that can be seen and are not on the shelf:
+    /// opening the file of a set takes as long as reading a good part of it.
+    fn all_of_the_sets(&self, models: &[(u32, &'a Model)], least: f32) -> Vec<(u32, &'a Model)>
+    {
+        let sets: BTreeSet<&str> = models.iter().map(|(_, model)| return model.textures.as_str()).collect();
+        let asked: BTreeSet<u32> = models.iter().map(|(number, _)| return *number).collect();
+        let shelf = self.shelf();
+        let all = sets.iter().filter_map(|set| return self.world.together.get(*set)).flatten();
+        let all = all.filter_map(|number| return Some((*number, self.model(*number)?)));
+        return all.filter(|(number, model)| return asked.contains(number) || (model.reach >= least && !shelf.solids.contains_key(number))).collect();
+    }
+
+    fn has_failed(&self) -> bool
+    {
+        return self.failure.lock().unwrap_or_else(PoisonError::into_inner).is_some();
     }
 
     fn shelf(&self) -> std::sync::MutexGuard<'_, Shelf>
@@ -115,18 +194,19 @@ impl<'a> Hands<'a>
 
     fn model(&self, number: u32) -> Option<&'a Model>
     {
-        return self.world.models.get(usize::try_from(number).ok()?);
+        return self.world.world.models.get(usize::try_from(number).ok()?);
     }
 
-    /// Ask for these a few at a time.
-    fn asked<T>(&self, names: &[&str], at_once: usize, read: impl Fn(&[&str]) -> Answer<T>) -> Vec<T>
+    /// Ask for these until all are there: a module gives as many at once as it can.
+    fn asked<T>(&self, names: &[&str], read: impl Fn(&[&str]) -> Answer<T>) -> Vec<T>
     {
-        let mut all = Vec::with_capacity(names.len());
-        for some in names.chunks(at_once)
+        let mut all: Vec<T> = Vec::with_capacity(names.len());
+        while let Some(left) = names.get(all.len()..).filter(|left| return !left.is_empty())
         {
-            match read(some)
+            match read(left)
             {
-                Ok(answer) => all.extend(answer.unwrap_or_default()),
+                Ok(Some(answer)) if !answer.is_empty() => all.extend(answer),
+                Ok(_) => break,
                 Err(reason) =>
                 {
                     *self.failure.lock().unwrap_or_else(PoisonError::into_inner) = Some(reason);
@@ -154,7 +234,7 @@ impl<'a> Hands<'a>
                 }
             }
         }
-        for (place, textures) in missing.iter().zip(self.asked(&missing, TEXTURES_AT_ONCE, |some| return self.files.textures(some)))
+        for (place, textures) in missing.iter().zip(self.asked(&missing, |some| return self.files.textures(some)))
         {
             let skins: Skins = textures.into_iter().map(|texture| return (texture.name.clone(), Arc::new(Skin::new(texture)))).collect();
             let skins = Arc::new(skins);
@@ -169,18 +249,34 @@ impl<'a> Hands<'a>
 
 impl Solids for Hands<'_>
 {
-    fn solids(&self, models: &[u32]) -> Vec<Option<Arc<Solid>>>
+    fn solids(&self, models: &[u32], least: f32) -> Vec<Option<Arc<Solid>>>
     {
         let mut solids: HashMap<u32, Option<Arc<Solid>>> = HashMap::new();
+        // What is painted from close by later on needs every triangle, and the shelf is empty then.
+        let smallest = if self.wanted == Wanted::AllOfTheWorld { least * SMALLEST } else { 0.0 };
+        loop
         {
-            let mut shelf = self.shelf();
-            solids.extend(models.iter().filter_map(|model| return Some((*model, shelf.solid(*model)?))));
-        }
-        let missing: Vec<(u32, &Model)> = models.iter().filter(|model| return !solids.contains_key(model)).filter_map(|model| return Some((*model, self.model(*model)?))).collect();
-        if !missing.is_empty()
-        {
+            self.take_from_shelf(models, &mut solids);
+            let missing = models.iter().filter(|model| return !solids.contains_key(model)).filter_map(|model| return Some((*model, self.model(*model)?)));
+            let mut missing: Vec<(u32, &Model)> = missing.collect();
+            if missing.is_empty() || self.has_failed()
+            {
+                break;
+            }
+            // Those that another square is reading are there a moment later.
+            let Some(turn) = self.readers.take_on(&missing.iter().map(|(_, model)| return model.textures.as_str()).collect()) else
+            {
+                continue;
+            };
+            // Somebody may have been through with them just before this turn began.
+            self.take_from_shelf(models, &mut solids);
+            missing.retain(|(number, model)| return turn.has(&model.textures) && !solids.contains_key(number));
+            if self.wanted == Wanted::AllOfTheWorld && !missing.is_empty()
+            {
+                missing = self.all_of_the_sets(&missing, least);
+            }
             let names: Vec<&str> = missing.iter().map(|(_, model)| return model.shape.as_str()).collect();
-            let shapes = self.asked(&names, SHAPES_AT_ONCE, |some| return self.files.shapes(some));
+            let shapes = self.asked(&names, |some| return self.files.shapes(some, smallest));
             let skins = self.skins_of(&missing);
             for ((number, model), shape) in missing.iter().zip(shapes)
             {
@@ -192,6 +288,8 @@ impl Solids for Hands<'_>
                 shelf.solids.insert(*number, Kept { what: solid.clone(), used });
                 solids.insert(*number, solid);
             }
+            // One that no answer came for is not asked for again.
+            missing.iter().for_each(|(number, _)| drop(solids.entry(*number).or_default()));
             self.shelf().make_room();
         }
         return models.iter().map(|model| return solids.get(model).cloned().flatten()).collect();

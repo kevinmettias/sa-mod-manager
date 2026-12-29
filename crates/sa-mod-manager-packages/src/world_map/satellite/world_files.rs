@@ -14,7 +14,8 @@ use crate::prelude::AppError;
 pub(super) trait WorldFiles: Send + Sync
 {
     fn world(&self) -> Result<Option<World>, AppError>;
-    fn shapes(&self, names: &[&str]) -> Result<Option<Vec<Shape>>, AppError>;
+    /// Triangles that are smaller than `least` can be left out.
+    fn shapes(&self, names: &[&str], least: f32) -> Result<Option<Vec<Shape>>, AppError>;
     fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>;
 }
 
@@ -49,9 +50,9 @@ impl WorldFiles for PackageWorld
         return self.codecs.world(&self.codec, &self.install_root);
     }
 
-    fn shapes(&self, names: &[&str]) -> Result<Option<Vec<Shape>>, AppError>
+    fn shapes(&self, names: &[&str], least: f32) -> Result<Option<Vec<Shape>>, AppError>
     {
-        return self.codecs.world_shapes(&self.codec, &self.install_root, names);
+        return self.codecs.world_shapes(&self.codec, &self.install_root, (names, least));
     }
 
     fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>

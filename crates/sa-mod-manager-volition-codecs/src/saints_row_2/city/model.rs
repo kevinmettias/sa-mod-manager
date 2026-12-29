@@ -5,7 +5,7 @@
 //! published; `docs/formats/saints-row-2-packfiles.md` names it and says what was
 //! checked against the game's own files.
 
-use super::reader::{Reader, point_at};
+use super::reader::{POINT_BYTES, Reader, point_at};
 
 const MAGIC: u32 = 0xbbca_ca12;
 /// From the start of the file to the number of its objects.
@@ -27,6 +27,8 @@ pub(super) struct CityModel<'file>
     pub(super) textures: Vec<&'file str>,
     /// The first texture of each material, by its number.
     pub(super) materials: Vec<Option<u16>>,
+    /// The program that draws each material, by the number the game knows it by.
+    shaders: Vec<u32>,
     pub(super) objects: Vec<Object<'file>>,
     placings: Vec<Placing>,
     models: Vec<Vec<Piece>>,
@@ -72,7 +74,21 @@ struct CornerBuffer
     at: usize,
     /// The bytes of one corner; its place is the first of them.
     each: usize,
+    /// Where in them its place on the texture is, for corners that have one.
+    on_texture: Option<usize>,
 }
+
+/// The corners of a strip where they lie in the file, and in which order.
+pub(super) struct RawStrip<'model>
+{
+    placing: &'model Placing,
+    buffer: &'model CornerBuffer,
+    own: &'model [u8],
+    indices: &'model [[u8; INDEX_BYTES]],
+}
+
+/// Places on a texture are kept in so many parts of it.
+const TEXTURE_PARTS: f32 = 1024.0;
 
 impl<'file> CityModel<'file>
 {
@@ -150,9 +166,12 @@ impl<'file> CityModel<'file>
             let mut own = Vec::new();
             for _ in 0..*count
             {
-                reader.skip(2, 1)?;
+                // How many directions a corner has, each in two bytes, and how many places
+                // on textures.
+                let [directions, on_textures] = reader.u16()?.to_le_bytes().map(usize::from);
                 let each = usize::from(reader.u16()?);
-                own.push((each, reader.count()?));
+                let on_texture = (on_textures > 0).then(|| return POINT_BYTES.saturating_add(directions.saturating_mul(2)));
+                own.push((each, reader.count()?, on_texture));
                 reader.skip(8, 1)?;
             }
             buffers.push(own);
@@ -162,7 +181,7 @@ impl<'file> CityModel<'file>
         {
             if kind == COLLISION_HEADER
             {
-                reader.skip(own.first().map_or(0, |(_, count)| return *count), 12)?;
+                reader.skip(own.first().map_or(0, |(_, count, _)| return *count), 12)?;
                 reader.align(ALIGNMENT);
                 reader.skip(indices, INDEX_BYTES)?;
                 reader.align(ALIGNMENT);
@@ -173,9 +192,9 @@ impl<'file> CityModel<'file>
                 return Err("it has more than one set of corners".to_string());
             }
             let mut at = 0usize;
-            for (each, count) in own
+            for (each, count, on_texture) in own
             {
-                self.buffers.push(CornerBuffer { at, each });
+                self.buffers.push(CornerBuffer { at, each, on_texture });
                 at = at.saturating_add(each.saturating_mul(count)).checked_next_multiple_of(ALIGNMENT).unwrap_or(usize::MAX);
             }
             self.indices_at = at;
@@ -194,7 +213,8 @@ impl<'file> CityModel<'file>
         let mut constants = Vec::new();
         for _ in 0..materials
         {
-            reader.skip(12, 1)?;
+            self.shaders.push(reader.u32()?);
+            reader.skip(8, 1)?;
             constants.push(usize::from(reader.u16()?));
             reader.skip(10, 1)?;
         }
@@ -261,6 +281,27 @@ impl<'file> CityModel<'file>
         return self.materials.get(piece.material).copied().flatten().map(usize::from);
     }
 
+    /// The number of the program that draws a piece.
+    pub(super) fn shader_of(&self, piece: &Piece) -> Option<u32>
+    {
+        return self.shaders.get(piece.material).copied();
+    }
+
+    /// The strip of a piece as it is in the files; none when they do not have it.
+    pub(super) fn raw_strip<'model>(&'model self, object: &Object<'_>, piece: &Piece, corners: &'model [u8]) -> Option<RawStrip<'model>>
+    {
+        let placing = self.placings.get(object.placing)?;
+        let buffer = self.buffers.get(piece.buffer)?;
+        let own = corners.get(buffer.at.checked_add(piece.first_corner.checked_mul(buffer.each)?)?..)?;
+        return Some(RawStrip { placing, buffer, own, indices: self.indices_of(piece, corners)? });
+    }
+
+    fn indices_of<'model>(&self, piece: &Piece, corners: &'model [u8]) -> Option<&'model [[u8; INDEX_BYTES]]>
+    {
+        let from = self.indices_at.checked_add(piece.first_index.checked_mul(INDEX_BYTES)?)?;
+        return Some(corners.get(from..from.checked_add(piece.count.checked_mul(INDEX_BYTES)?)?)?.as_chunks::<INDEX_BYTES>().0);
+    }
+
     /// The corners of a piece in the world, in the order of its strip. `corners` is the
     /// other file; none when it does not have them.
     pub(super) fn strip<'model>(&'model self, object: &Object<'_>, piece: &Piece, corners: &'model [u8])
@@ -268,14 +309,45 @@ impl<'file> CityModel<'file>
     {
         let placing = self.placings.get(object.placing)?;
         let buffer = self.buffers.get(piece.buffer)?;
-        let from = self.indices_at.checked_add(piece.first_index.checked_mul(INDEX_BYTES)?)?;
-        let to = from.checked_add(piece.count.checked_mul(INDEX_BYTES)?)?;
-        let indices = corners.get(from..to)?.as_chunks::<INDEX_BYTES>().0;
+        let indices = self.indices_of(piece, corners)?;
         let own = corners.get(buffer.at.checked_add(piece.first_corner.checked_mul(buffer.each)?)?..)?;
         return Some(indices.iter().map(move |index| {
             let at = usize::from(u16::from_le_bytes(*index)).checked_mul(buffer.each)?;
             return Some(placing.in_the_world(point_at(own.get(at..)?)?));
         }));
+    }
+}
+
+impl RawStrip<'_>
+{
+    /// The number of each corner of the strip, one after the other.
+    pub(super) fn numbers(&self) -> impl Iterator<Item = u16>
+    {
+        return self.indices.iter().map(|index| return u16::from_le_bytes(*index));
+    }
+
+    fn corner(&self, number: u16) -> Option<&[u8]>
+    {
+        return self.own.get(usize::from(number).checked_mul(self.buffer.each)?..)?.get(..self.buffer.each);
+    }
+
+    /// The place of a corner beside the others, not yet in the world: that is enough to know
+    /// how large a triangle is.
+    pub(super) fn place(&self, number: u16) -> Option<[f32; 3]>
+    {
+        return point_at(self.corner(number)?);
+    }
+
+    /// Where it is on its texture, in whole textures.
+    pub(super) fn on_texture(&self, number: u16) -> [f32; 2]
+    {
+        let bytes = self.corner(number).and_then(|corner| return corner.get(self.buffer.on_texture?..)?.first_chunk::<4>());
+        return bytes.map_or([0.0; 2], |[a, b, c, d]| return [[*a, *b], [*c, *d]].map(|part| return f32::from(i16::from_le_bytes(part)) / TEXTURE_PARTS));
+    }
+
+    pub(super) fn in_the_world(&self, place: [f32; 3]) -> [f32; 3]
+    {
+        return self.placing.in_the_world(place);
     }
 }
 

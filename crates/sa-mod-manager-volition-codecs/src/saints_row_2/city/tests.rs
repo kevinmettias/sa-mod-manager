@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use super::own_map::SQUARES;
+use super::super::texture_pack::tests::pack;
 use crate::packfile_rewrite::tests::packfile;
 
 /// The least side the game's own map can have here, and how many blocks that is.
@@ -97,6 +98,9 @@ const CORNERS: &[[f32; 3]] = &[
     [0.0, -16.5, 0.0], [40.0, 3.5, 0.0], [0.0, -16.5, 40.0], [40.0, 3.5, 40.0],
 ];
 
+/// A corner without directions and with one place on a texture.
+const ONE_TEXTURE: u16 = 0x0100;
+
 /// The pair of files of a part, with the models: a flat street, a slope of grass and a
 /// shadow that lies flat.
 fn part_of(things: &[Thing]) -> [Vec<u8>; 2]
@@ -121,7 +125,7 @@ fn part_of(things: &[Thing]) -> [Vec<u8>; 2]
     file.align(16).numbers(&[5]).align(16).zeros(5).align(4).zeros(24).align(16);
     // What things bump into, and then what is seen.
     file.halves(&[7, 1]).numbers(&[3, 0, 0, 0]).halves(&[0, 1]).numbers(&[8, 0, 0, 0]);
-    file.halves(&[0, 12]).numbers(&[2, 0, 0]).halves(&[0, 16]).numbers(&[count(CORNERS.len()), 0, 0]).align(16);
+    file.halves(&[0, 12]).numbers(&[2, 0, 0]).halves(&[ONE_TEXTURE, 16]).numbers(&[count(CORNERS.len()), 0, 0]).align(16);
     file.zeros(2 * 12).align(16).zeros(3 * 2).align(16);
     file.numbers(&[3]).align(16).numbers(&[2, 0, 0, 1, 0]);
     for constants in [1, 0, 2]
@@ -150,7 +154,10 @@ fn part_of(things: &[Thing]) -> [Vec<u8>; 2]
     let mut corners = Bytes::default();
     for corner in CORNERS
     {
-        corners.places(corner).zeros(4);
+        // The whole texture lies on forty metres.
+        // cast: allow the corners are some metres from each other
+        let [across, along] = [corner[0], corner[2]].map(|side| return (side / 40.0 * 1024.0) as u16);
+        corners.places(corner).halves(&[across, along]);
     }
     corners.align(16).halves(&[0, 1, 2, 3, 0, 1, 2, 3]);
     return [file.0, corners.0];
@@ -331,6 +338,73 @@ fn a_patch_and_a_loose_file_come_before_the_other_archives()
     game.loose.insert("sr2_chunk042.chunk_pc".to_string(), model);
     assert_ne!(city_identity(&game).expect("it has a city"), patched);
     assert!((left_of(&game) - 1800.0).abs() < 0.01);
+}
+
+/// A game with a street, a slope of grass, a shadow and the textures of the first two.
+fn game_with_textures() -> Game
+{
+    let things = [
+        Thing("sr_road_a01", 40.0, [1000.0, 0.0, 300.0], 0),
+        Thing("house_SDW", 40.0, [1000.0, 0.0, 300.0], 0),
+        Thing("slope", 40.0, [2000.0, 5.0, 300.0], 1),
+    ];
+    let mut game = Game::with(&part_of(&things), &map_pixels(half_a_sea));
+    let own = pack(&[("CT_sr2pavement_01", [8, 8], 400, &[1; 40]), ("ds_shadow", [4, 4], 400, &[2; 8]), ("unused", [4, 4], 400, &[3; 8])]);
+    let shared = pack(&[("su_grass_d", [4, 4], 402, &[4; 16])]);
+    for (stem, (header, pixels)) in [("sr2_chunk042", own), ("sr2_alwaysload_user", shared)]
+    {
+        game.archives.insert(format!("{stem}.vpp_pc"), packfile(4, &[(stem, "peg_pc", &header), (stem, "g_peg_pc", &pixels)]));
+    }
+    return game;
+}
+
+#[test]
+fn the_world_has_everything_in_its_place_seen_from_above()
+{
+    let world = city_world(&game_with_textures()).expect("it has a city");
+    let names: Vec<(&str, &str)> = world.models.iter().map(|model| return (model.shape.as_str(), model.textures.as_str())).collect();
+    assert_eq!(names, [("042.0", "042"), ("042.2", "042")], "without the shadow");
+    // The first number grows to the right here and to the left in the game, and the second
+    // one to the top.
+    let street = world.models.first().expect("the street");
+    assert!(street.middle.iter().zip([-1020.0, -300.0, 0.5]).all(|(own, wanted)| return (own - wanted).abs() < 0.01), "{:?}", street.middle);
+    assert!((20.0..21.0).contains(&street.reach));
+    assert_eq!(world.placed.len(), 2);
+    assert!(world.water.iter().flat_map(|face| return face.corners).all(|corner| return (corner[2] - SEA_LEVEL).abs() < 0.001));
+}
+
+#[test]
+fn a_shape_has_its_corners_once_and_lies_right_on_its_texture()
+{
+    let game = game_with_textures();
+    let names = ["042.0", "042.2", "043.1"].map(str::to_string);
+    let shapes = city_shapes(&game, &names, 0.0).expect("they are there");
+    assert_eq!(shapes.len(), 2, "those of one part at a time");
+    let street = shapes.first().expect("the street");
+    assert_eq!(street.places, [[-1000.0, -300.0, 0.0], [-1040.0, -300.0, 0.0], [-1000.0, -340.0, 0.0], [-1040.0, -340.0, 0.0]]);
+    assert_eq!(street.on_texture, [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]);
+    assert_eq!(street.faces.iter().map(|face| return face.corners).collect::<Vec<_>>(), [[0, 1, 2], [1, 2, 3]]);
+    assert_eq!(street.surfaces.first().map(|surface| return surface.texture.as_str()), Some("ct_sr2pavement_01"));
+    // Each half of the square is forty metres wide and long.
+    let from_afar = |least: f32| return city_shapes(&game, &names, least).expect("they are there").first().map(|street| return (street.faces.len(), street.places.len()));
+    assert_eq!([from_afar(50.0), from_afar(60.0)], [Some((2, 4)), Some((0, 0))]);
+    assert!(city_shapes(&game, &["042.7".to_string()], 0.0).is_err());
+    assert_eq!(city_shapes(&game, &[], 0.0), Ok(Vec::new()));
+}
+
+#[test]
+fn a_part_brings_the_textures_that_are_seen_in_it_also_those_all_parts_share()
+{
+    let game = game_with_textures();
+    let parts = city_textures(&game, &["042".to_string()]).expect("they are there");
+    let textures = parts.first().expect("one part");
+    let about: Vec<(&str, u32, usize, bool)> = textures.iter().map(|texture| return (texture.name.as_str(), texture.width, texture.sizes.len(), texture.is_open)).collect();
+    assert_eq!(about, [("ct_sr2pavement_01", 8, 2, false), ("su_grass_d", 4, 1, true)]);
+    assert!(city_textures(&game, &["777".to_string()]).is_err());
+    let first = world_identity(&game).expect("it has a city");
+    let mut other = game;
+    other.loose.insert("sr2_chunk042.peg_pc".to_string(), Vec::new());
+    assert_ne!(world_identity(&other).expect("it has a city"), first);
 }
 
 #[test]

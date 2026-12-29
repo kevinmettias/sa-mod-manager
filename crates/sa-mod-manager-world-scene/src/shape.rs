@@ -74,7 +74,7 @@ impl Shape
         writer.count(self.places.len());
         writer.floats(self.places.as_flattened());
         writer.floats(self.on_texture.as_flattened());
-        writer.bytes.extend(self.light.as_flattened());
+        writer.bytes.extend_from_slice(self.light.as_flattened());
         writer.count(self.surfaces.len());
         for surface in &self.surfaces
         {
@@ -82,14 +82,11 @@ impl Shape
             writer.bytes.extend(surface.color);
         }
         writer.count(self.faces.len());
-        for face in &self.faces
-        {
-            for corner in face.corners
-            {
-                writer.number(corner);
-            }
-            writer.number(face.surface);
-        }
+        let numbers = self.faces.iter().flat_map(|face| {
+            let [first, second, third] = face.corners;
+            return [first, second, third, face.surface];
+        });
+        writer.numbers(self.faces.len().saturating_mul(4), numbers);
     }
 
     /// Read what [`Self::all_to_bytes`] wrote.

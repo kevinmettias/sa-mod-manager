@@ -192,6 +192,31 @@ kept, as `keep` in
 [`world-map.toml`](../package-authors.md) asks for. `source_identity` covers where each
 file is, and the bytes only of those that lie loose over the archives.
 
+### The city as it stands
+
+The codec `saints-row-2.world` hands over the same files for the view from above, with
+their textures. *Found by looking at the owner's files, 2026-12-28, and by whether the
+picture is right.*
+
+- A list of corners in a `.chunk_pc` begins with two bytes: how many directions a corner
+  has, two bytes each, and how many places on textures, four bytes each. A corner is then
+  its place (12 bytes), the directions, and the places on textures as two `i16`, 1,024 to a
+  whole texture. *All eight kinds of corners of `sr2_chunk042` are exactly as long.*
+- A material begins with the number of the program that draws it (`u32`). `0x78F63991` and
+  `0x42FDA394` draw stones, tiles and shingles: there the fourth number of a pixel says how
+  much it shines. In all others it says how solid it is. DXT1 can have holes too, but means
+  them only with `0x928F190B` (leaves), `0x599F1C05` (stains), `0x1EFD0A0B` (stickers) and
+  `0xEDFAB65B` (glass), and on fences, wires and litter.
+- The textures of a part are in `sr2_chunkNNN.peg_pc`, with the pixels in `.g_peg_pc`, or
+  in `sr2_alwaysload_user` and `always_loaded`, which all parts share. A record there has
+  the number of its bytes at 28, in all its sizes together.
+- Ponds have the picture of ripples as their first texture. The codec gives them the colour
+  of water.
+- The trees of the streets are not in these files, so they are not shown.
+
+It holds 224,000 objects. Their numbers are turned around for the map: its first one grows
+to the right, the second to the top.
+
 ## The roads
 
 `saints-row-2.roads` reads the lanes that the game's traffic drives by. They are in

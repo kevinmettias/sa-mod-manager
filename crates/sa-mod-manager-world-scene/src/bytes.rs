@@ -25,7 +25,7 @@ impl Writer
 
     pub(crate) fn number(&mut self, number: u32)
     {
-        self.bytes.extend(number.to_le_bytes());
+        self.bytes.extend_from_slice(&number.to_le_bytes());
     }
 
     /// The length of a list. One that is longer than the form can say is said to be
@@ -37,9 +37,19 @@ impl Writer
 
     pub(crate) fn floats(&mut self, floats: &[f32])
     {
-        for float in floats
+        self.numbers(floats.len(), floats.iter().map(|float| return float.to_bits()));
+    }
+
+    /// So many numbers after each other. A shape has some hundred thousand of them, and a
+    /// module that writes one at a time takes longer for that than for all else.
+    pub(crate) fn numbers(&mut self, count: usize, numbers: impl Iterator<Item = u32>)
+    {
+        let start = self.bytes.len();
+        self.bytes.resize(start.saturating_add(count.saturating_mul(NUMBER_BYTES)), 0);
+        let places = self.bytes.get_mut(start..).unwrap_or_default().as_chunks_mut::<NUMBER_BYTES>().0;
+        for (place, number) in places.iter_mut().zip(numbers)
         {
-            self.bytes.extend(float.to_le_bytes());
+            *place = number.to_le_bytes();
         }
     }
 

@@ -7,6 +7,19 @@ use sa_mod_manager_wasm_codec_guest::host_files::{contained_file_size, read_rang
 use sa_mod_manager_wasm_codec_guest::request::names;
 use serde_json::Value;
 
+/// So many are handed over at once: a model has some kilobytes, and a set of textures some
+/// hundred.
+const SHAPES_AT_ONCE: usize = 48;
+const TEXTURES_AT_ONCE: usize = 12;
+
+/// The first of the names that are asked for.
+fn first_names(request: &Value, most: usize) -> Vec<String>
+{
+    let mut names = names(request).unwrap_or_default();
+    names.truncate(most);
+    return names;
+}
+
 fn archive(offset: u64, length: usize) -> Option<Vec<u8>>
 {
     return read_range_exact(MAIN_ARCHIVE, offset, length);
@@ -33,10 +46,10 @@ pub(crate) fn world() -> Value
 
 pub(crate) fn shapes(request: &Value) -> Value
 {
-    return shapes_response(&or_refuse(model_shapes(&names(request).unwrap_or_default(), &archive)));
+    return shapes_response(&or_refuse(model_shapes(&first_names(request, SHAPES_AT_ONCE), &archive)));
 }
 
 pub(crate) fn textures(request: &Value) -> Value
 {
-    return textures_response(&or_refuse(model_textures(&names(request).unwrap_or_default(), &archive)));
+    return textures_response(&or_refuse(model_textures(&first_names(request, TEXTURES_AT_ONCE), &archive)));
 }

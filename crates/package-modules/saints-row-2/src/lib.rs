@@ -9,9 +9,10 @@ mod navpoints;
 mod positions;
 mod roads;
 mod saves;
+mod world;
 
 use sa_mod_manager_game_doctors::games;
-use sa_mod_manager_volition_codecs::saints_row_2::{AREA_CODEC, CITY_CODEC, ROADS_CODEC, TERRITORY_AREA_CODEC, TERRITORY_CODEC};
+use sa_mod_manager_volition_codecs::saints_row_2::{AREA_CODEC, CITY_CODEC, ROADS_CODEC, TERRITORY_AREA_CODEC, TERRITORY_CODEC, WORLD_CODEC};
 use sa_mod_manager_wasm_codec_guest::export_plugin;
 use sa_mod_manager_wasm_codec_guest::request::{operation, refuse_operation, text};
 use serde_json::Value;
@@ -37,6 +38,9 @@ fn answer(request: &Value) -> Value
         "item_names" if codec_id == NAVPOINT_CODEC => navpoints::item_names(request),
         "roads" if codec_id == ROADS_CODEC => roads::roads(),
         "save_recency" => saves::save_recency(request),
+        "world" if codec_id == WORLD_CODEC => world::world(),
+        "world_shapes" if codec_id == WORLD_CODEC => world::shapes(request),
+        "world_textures" if codec_id == WORLD_CODEC => world::textures(request),
         "marker_positions" => positions::marker_positions(codec_id),
         "source_identity" => match codec_id
         {
@@ -46,6 +50,7 @@ fn answer(request: &Value) -> Value
             AREA_CODEC => areas::source_identity(),
             CITY_CODEC => city::source_identity(),
             ROADS_CODEC => roads::source_identity(),
+            WORLD_CODEC => world::source_identity(),
             // Outlines and middles come from the same two files.
             TERRITORY_AREA_CODEC => positions::source_identity(TERRITORY_CODEC),
             _ => positions::source_identity(codec_id),

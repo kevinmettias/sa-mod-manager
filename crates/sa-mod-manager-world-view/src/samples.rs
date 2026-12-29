@@ -6,7 +6,7 @@ use sa_mod_manager_world_scene::Placed;
 use crate::area::Area;
 use crate::light::toward_sun;
 use crate::skin::Pixels;
-use crate::solid::{Corner, Look, Side};
+use crate::solid::{Corner, Look, Side, Solid};
 use crate::spans::Triangle;
 
 /// Nothing is there.
@@ -37,12 +37,12 @@ pub(crate) struct Standing
 
 impl Standing
 {
-    pub(crate) fn new(placed: &Placed, side: &Side) -> Self
+    pub(crate) fn new(placed: &Placed, solid: &Solid, side: &Side) -> Option<Self>
     {
-        let corners = side.corners.map(|corner| {
+        let corners = solid.corners_of(side)?.map(|corner| {
             return Corner { place: placed.in_world(corner.place), upright: placed.turned(corner.upright), ..corner };
         });
-        return Self { corners };
+        return Some(Self { corners });
     }
 
     /// The mean height, by which triangles one can see through are put in order.

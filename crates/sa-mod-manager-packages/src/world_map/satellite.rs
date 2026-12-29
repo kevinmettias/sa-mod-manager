@@ -6,6 +6,7 @@
 
 mod kept_tiles;
 mod pyramid;
+mod readers;
 mod shelf;
 #[cfg(test)]
 mod tests;
@@ -21,7 +22,8 @@ use sa_mod_manager_world_view::{Area, paint};
 pub use self::pyramid::{Pyramid, TilePlace};
 
 use self::kept_tiles::KeptTiles;
-use self::shelf::Shelf;
+use self::readers::Readers;
+use self::shelf::{Shelf, SortedWorld, Wanted};
 use self::world_files::{PackageWorld, WorldFiles};
 use super::schema::TransformSpec;
 use super::transform::MapTransform;
@@ -42,6 +44,8 @@ const WHOLE_STEP: f32 = 0.9;
 const WHOLE_SIDE: usize = 9000;
 /// The whole world is painted in squares of this many points.
 const SQUARE: usize = 512;
+/// Each square that is painted at the same time takes some memory.
+const MOST_THREADS: usize = 6;
 /// How many samples a point is made of, along each side.
 const FINER: usize = 2;
 /// Closer than this there is nothing more to see: the textures end there.
@@ -64,10 +68,11 @@ pub struct Satellite
     /// The world's place of the upper left corner of the picture, and how much of the
     /// world the whole picture is wide.
     corner: [f32; 2],
-    across: f32,
+    sides: [f32; 2],
     tiles: KeptTiles,
-    world: OnceLock<Result<World, String>>,
+    world: OnceLock<Result<SortedWorld, String>>,
     shelf: Mutex<Shelf>,
+    readers: Readers,
 }
 
 impl Satellite
@@ -89,10 +94,10 @@ impl Satellite
     fn over(files: Box<dyn WorldFiles>, identity: &str, source: &SatelliteSource, game_root: &Path, size: [u32; 2]) -> Result<Self, AppError>
     {
         let transform = MapTransform::fit(&source.transform, f64::from(size[0]), f64::from(size[1]))?;
-        let (corner, across) = straight_over(&transform, size).ok_or_else(|| return AppError::Usage("the map's picture is turned or stretched, so the world cannot lie under it".to_string()))?;
-        let pyramid = Pyramid::of(size, across, CLOSEST_STEP);
-        let tiles = KeptTiles::of(&source.codec, game_root, &format!("{identity} {size:?} {corner:?} {across}"));
-        return Ok(Self { files, pyramid, corner, across, tiles, world: OnceLock::new(), shelf: Mutex::default() });
+        let (corner, sides) = straight_over(&transform, size).ok_or_else(|| return AppError::Usage("the map's picture is turned or stretched, so the world cannot lie under it".to_string()))?;
+        let pyramid = Pyramid::of(size, sides[0], CLOSEST_STEP);
+        let tiles = KeptTiles::of(&source.codec, game_root, &format!("{identity} {size:?} {corner:?} {sides:?}"));
+        return Ok(Self { files, pyramid, corner, sides, tiles, world: OnceLock::new(), shelf: Mutex::default(), readers: Readers::default() });
     }
 
     #[must_use]
@@ -119,7 +124,9 @@ impl Satellite
         let world = self.world()?;
         let level = self.whole_level();
         let [width, height] = self.pyramid.level_size(level);
-        let squares: Vec<[usize; 2]> = (0..height).step_by(SQUARE).flat_map(|top| return (0..width).step_by(SQUARE).map(move |left| return [left, top])).collect();
+        let mut squares: Vec<[usize; 2]> = (0..height).step_by(SQUARE).flat_map(|top| return (0..width).step_by(SQUARE).map(move |left| return [left, top])).collect();
+        // What stands in one square mostly stands in the next one too.
+        squares.sort_by_key(|[left, top]| return along_a_z([left / SQUARE, top / SQUARE]));
         let (next, done, laid) = (AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0));
         let painted = Mutex::new(Piece { width, height, points: vec![[0; 3]; width.saturating_mul(height)] });
         let failed: Mutex<Option<AppError>> = Mutex::new(None);
@@ -127,7 +134,7 @@ impl Satellite
             while let Some([left, top]) = squares.get(next.fetch_add(1, Ordering::Relaxed)).copied()
             {
                 let area = self.area(level, [whole(left), whole(top)], [SQUARE.min(width.saturating_sub(left)), SQUARE.min(height.saturating_sub(top))]);
-                let square = self.painted(world, area);
+                let square = self.painted(world, area, Wanted::AllOfTheWorld);
                 let count = done.fetch_add(1, Ordering::Relaxed).saturating_add(1);
                 let goes_on = told(share(count, squares.len()));
                 match square
@@ -147,7 +154,7 @@ impl Satellite
             }
         };
         // Not on all threads: somebody may be playing the game.
-        let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2);
+        let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(MOST_THREADS);
         std::thread::scope(|scope| {
             for _ in 0..threads
             {
@@ -204,42 +211,43 @@ impl Satellite
         {
             return Ok(Some(kept));
         }
-        let piece = self.painted(self.world()?, self.area(place.level, corner, size))?;
+        let piece = self.painted(self.world()?, self.area(place.level, corner, size), Wanted::OnePlace)?;
         // error: allow what is kept only saves time
         let _ = self.tiles.keep(place, &piece);
         return Ok(Some(piece));
     }
 
     /// What stands where; read once.
-    fn world(&self) -> Result<&World, AppError>
+    fn world(&self) -> Result<&SortedWorld, AppError>
     {
         let read = || {
             if let Some(world) = self.tiles.world()
             {
-                return Ok(world);
+                return Ok(SortedWorld::of(world));
             }
             let world = self.files.world().map_err(|reason| return reason.to_string())?;
             let world = world.ok_or_else(|| return "the game's files have no world".to_string())?;
             self.tiles.keep_world(&world);
-            return Ok(world);
+            return Ok(SortedWorld::of(world));
         };
         return self.world.get_or_init(read).as_ref().map_err(|reason| return AppError::Usage(reason.clone()));
     }
 
-    fn painted(&self, world: &World, area: Area) -> Result<Piece, AppError>
+    fn painted(&self, world: &SortedWorld, area: Area, wanted: Wanted) -> Result<Piece, AppError>
     {
-        let hands = shelf::Hands::new(world, &self.shelf, self.files.as_ref());
-        let points = paint(world, &hands, area, FINER);
+        let hands = shelf::Hands::new((world, wanted), (&self.shelf, &self.readers), self.files.as_ref());
+        let points = paint(&world.world, &hands, area, FINER);
         return hands.failure().map_or(Ok(Piece { width: area.width, height: area.height, points }), Err);
     }
 
     /// The part of the world under a part of one level.
     fn area(&self, level: usize, [left, top]: [i32; 2], [width, height]: [usize; 2]) -> Area
     {
-        let step = self.across / pyramid::counted(self.pyramid.level_size(level)[0]);
+        let ([wide, high], [across, down]) = (self.pyramid.level_size(level), self.sides);
+        let step = [across / pyramid::counted(wide), down / pyramid::counted(high)];
         let [corner_x, corner_y] = self.corner;
         // cast: allow the sides of a level are far below what an f32 holds exactly
-        return Area { left: corner_x + left as f32 * step, far: corner_y - top as f32 * step, step, width, height };
+        return Area { left: corner_x + left as f32 * step[0], far: corner_y - top as f32 * step[1], step, width, height };
     }
 
     /// Give back the memory of the shapes and textures that were read. They are read again
@@ -255,25 +263,41 @@ impl Satellite
     {
         let is_enough = |level: &usize| {
             let [width, height] = self.pyramid.level_size(*level);
-            return self.across / pyramid::counted(width) >= WHOLE_STEP && width.max(height) <= WHOLE_SIDE;
+            return self.sides[0] / pyramid::counted(width) >= WHOLE_STEP && width.max(height) <= WHOLE_SIDE;
         };
         return (self.pyramid.finest()..=self.pyramid.coarsest()).find(is_enough).unwrap_or(self.pyramid.coarsest());
     }
 }
 
 /// The world's place of the upper left corner of a picture and how much of the world it is
-/// wide, when the picture lies straight over the world and is as large along both sides.
-fn straight_over(transform: &MapTransform, [width, height]: [u32; 2]) -> Option<([f32; 2], f32)>
+/// wide and high, when the picture lies straight over the world. A codec gives its world
+/// with the first number growing to the right of the picture and the second one to its top,
+/// whichever way the game's own numbers go, so the corner is told in the same way.
+fn straight_over(transform: &MapTransform, [width, height]: [u32; 2]) -> Option<([f32; 2], [f32; 2])>
 {
-    /// How much longer one side may be drawn than the other.
-    const ALIKE: f64 = 0.01;
+    /// How much a side may lean, as a share of the other one.
+    const STRAIGHT: f64 = 0.01;
+    /// How much longer a metre may be drawn one way than the other.
+    const ALIKE: f64 = 0.1;
     let at = |x: u32, y: u32| return transform.pixel_to_world([f64::from(x), f64::from(y)]).ok();
     let ([left, far], [right, far_too], [left_too, near]) = (at(0, 0)?, at(width, 0)?, at(0, height)?);
     let (across, down) = (right - left, far - near);
-    let is_straight = (far_too - far).abs() <= across.abs() * ALIKE && (left_too - left).abs() <= across.abs() * ALIKE;
-    let is_even = (across * f64::from(height) - down * f64::from(width)).abs() <= (across * f64::from(height)).abs() * ALIKE;
+    let is_straight = (far_too - far).abs() <= across.abs() * STRAIGHT && (left_too - left).abs() <= across.abs() * STRAIGHT;
+    let [along, upright] = [across.abs() * f64::from(height), down.abs() * f64::from(width)];
+    let is_even = along > 0.0 && (along - upright).abs() <= along * ALIKE;
     // cast: allow the world of a game is some kilometres wide
-    return (across > 0.0 && down > 0.0 && is_straight && is_even).then_some(([left as f32, far as f32], across as f32));
+    let told = || return ([(left * across.signum()) as f32, (far * down.signum()) as f32], [across.abs() as f32, down.abs() as f32]);
+    return (is_straight && is_even).then(told);
+}
+
+/// The order in which places that lie near each other in both directions come after each
+/// other: by the digits of the column and the row in turn.
+fn along_a_z([column, row]: [usize; 2]) -> usize
+{
+    return (0..usize::BITS / 2).fold(0, |order, digit| {
+        let [column, row] = [column, row].map(|number| return number >> digit & 1);
+        return order | (column | row << 1) << digit.saturating_mul(2);
+    });
 }
 
 /// A place on a picture as a number that can lie outside of it.

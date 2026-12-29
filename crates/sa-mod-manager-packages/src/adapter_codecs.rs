@@ -140,10 +140,11 @@ impl CodecSet
         return self.require(codec_id, CodecOperation::World, install_root)?.world().map_err(sandbox::failure);
     }
 
-    /// The shapes of the world with these names, in their order.
-    pub fn world_shapes(&self, codec_id: &str, install_root: &Path, names: &[&str]) -> Result<Option<Vec<Shape>>, AppError>
+    /// The shapes of the world with these names, in their order. Triangles that are smaller
+    /// than `least` can be left out.
+    pub fn world_shapes(&self, codec_id: &str, install_root: &Path, (names, least): (&[&str], f32)) -> Result<Option<Vec<Shape>>, AppError>
     {
-        return self.require(codec_id, CodecOperation::WorldShapes, install_root)?.world_shapes(names).map_err(sandbox::failure);
+        return self.require(codec_id, CodecOperation::WorldShapes, install_root)?.world_shapes(names, least).map_err(sandbox::failure);
     }
 
     /// The textures of the world with these names, in their order.

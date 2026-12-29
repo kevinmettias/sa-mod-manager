@@ -29,7 +29,8 @@ pub(crate) fn decode_world(text: &str, memory: &[u8]) -> Result<Option<World>, S
     return place.map(|place| return World::from_bytes(place.bytes("the world", memory)?)).transpose();
 }
 
-/// `asked` is how many shapes the module was asked for.
+/// `asked` is how many shapes the module was asked for. It can answer with the first ones
+/// only, when all of them are more than it can hand over at once.
 pub(crate) fn decode_shapes(text: &str, memory: &[u8], asked: usize) -> Result<Option<Vec<Shape>>, String>
 {
     let place = response(text)?.shapes;
@@ -37,7 +38,8 @@ pub(crate) fn decode_shapes(text: &str, memory: &[u8], asked: usize) -> Result<O
     return all_of("shapes", shapes, asked);
 }
 
-/// `asked` is how many places the module was asked for the textures of.
+/// `asked` is how many places the module was asked for the textures of. It can answer with
+/// the first ones only as well.
 pub(crate) fn decode_textures(text: &str, memory: &[u8], asked: usize) -> Result<Option<Vec<Vec<PackedTexture>>>, String>
 {
     let place = response(text)?.textures;
@@ -49,7 +51,10 @@ fn all_of<T>(what: &str, answered: Option<Vec<T>>, asked: usize) -> Result<Optio
 {
     return match answered
     {
-        Some(answered) if answered.len() != asked => Err(format!("{} {what} for {asked} names", answered.len())),
+        Some(answered) if answered.len() > asked || (answered.is_empty() && asked > 0) =>
+        {
+            Err(format!("{} {what} for {asked} names", answered.len()))
+        }
         answered => Ok(answered),
     };
 }
@@ -74,7 +79,8 @@ mod tests
         assert_eq!(decode_world(r#"{"world":null}"#, &memory), Ok(None));
         let place = answer("shapes", 8_usize.saturating_add(bytes.len()), shapes.len());
         assert_eq!(decode_shapes(&place, &memory, 1), Ok(Some(vec![Shape::default()])));
-        assert!(decode_shapes(&place, &memory, 2).expect_err("one is missing").contains("1 shapes for 2 names"));
+        assert_eq!(decode_shapes(&place, &memory, 2).map(|shapes| return shapes.map(|shapes| return shapes.len())), Ok(Some(1)), "the other one is asked for again");
+        assert!(decode_shapes(&place, &memory, 0).expect_err("nobody asked").contains("1 shapes for 0 names"));
         assert_eq!(decode_textures(r#"{"textures":null}"#, &memory, 3), Ok(None));
     }
 }

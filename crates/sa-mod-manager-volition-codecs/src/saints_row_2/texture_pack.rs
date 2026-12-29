@@ -1,6 +1,8 @@
 //! A pair of `.peg_pc` files with more than one texture: the header lists them
 //! and the other file has their pixels.
 
+use sa_mod_manager_world_scene::{PackedTexture as SceneTexture, PixelForm};
+
 use crate::MapImage;
 use crate::prelude::{AppError, read_u16, read_u32};
 use crate::volition_texture::PixelFormat;
@@ -10,6 +12,8 @@ const VERSION: u32 = 10;
 const COUNT_AT: usize = 0x10;
 const FIRST_RECORD_AT: usize = 0x18;
 const RECORD_BYTES: usize = 0x30;
+/// Where in a record the number of its bytes is.
+const BYTES_AT: usize = 28;
 
 /// One texture of a pack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,9 +24,25 @@ pub(super) struct PackedTexture<'pack>
     width: u16,
     height: u16,
     format: u16,
+    /// How many bytes it has in all its sizes, the largest first and each next one half
+    /// as wide and high.
+    bytes: usize,
     /// From its first pixel to the end of the pack.
     pixels: &'pack [u8],
 }
+
+/// Whether one can see through a texture somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Holes
+{
+    Some,
+    None,
+    /// If its format says how solid each pixel is.
+    AsItsFormat,
+}
+
+/// Blocks of four by four pixels are no smaller than this.
+const LEAST_SIDE: u16 = 4;
 
 impl PackedTexture<'_>
 {
@@ -34,6 +54,46 @@ impl PackedTexture<'_>
         let (width, height) = (u32::from(self.width), u32::from(self.height));
         let rgba = format.decode(self.pixels, width, height)?;
         return Ok(MapImage { width, height, rgba });
+    }
+
+    /// The texture as it is packed, called `name`, in its sizes from the first that is no
+    /// longer than `longest` along a side. One that has only a larger size comes in that.
+    /// `None` for one in an unknown format or without its pixels.
+    pub(super) fn in_sizes(&self, name: &str, longest: u16, holes: Holes) -> Option<SceneTexture>
+    {
+        let form = match PixelFormat::from_number(self.format)?
+        {
+            PixelFormat::Dxt1 => PixelForm::Dxt1,
+            PixelFormat::Dxt3 => PixelForm::Dxt3,
+            PixelFormat::Dxt5 => PixelForm::Dxt5,
+            PixelFormat::Plain => PixelForm::Bgra,
+        };
+        let mut sizes: Vec<([u16; 2], &[u8])> = Vec::new();
+        let mut rest = self.pixels.get(..self.bytes)?;
+        let [mut width, mut height] = [self.width.max(1), self.height.max(1)];
+        while let Some((own, others)) = rest.split_at_checked(form.bytes_of(u32::from(width), u32::from(height)))
+        {
+            if sizes.last().is_some_and(|([wide, high], _)| return wide.max(high) > &longest)
+            {
+                sizes.clear();
+            }
+            sizes.push(([width, height], own));
+            if width.max(height) <= LEAST_SIDE
+            {
+                break;
+            }
+            rest = others;
+            (width, height) = ((width / 2).max(1), (height / 2).max(1));
+        }
+        let [width, height] = sizes.first()?.0.map(u32::from);
+        let sizes = sizes.into_iter().map(|(_, own)| return own.to_vec()).collect();
+        let is_open = match holes
+        {
+            Holes::Some => true,
+            Holes::None => false,
+            Holes::AsItsFormat => form != PixelForm::Dxt1,
+        };
+        return Some(SceneTexture { name: name.to_string(), width, height, form, is_open, sizes });
     }
 }
 
@@ -59,6 +119,7 @@ pub(super) fn packed_textures<'pack>(header: &'pack [u8], pixels: &'pack [u8]) -
                 width: read_u16(record, 4)?,
                 height: read_u16(record, 6)?,
                 format: read_u16(record, 8)?,
+                bytes: usize::try_from(read_u32(record, BYTES_AT)?).ok()?,
                 pixels: pixels.get(usize::try_from(read_u32(record, 0)?).ok()?..)?,
             });
         })
@@ -80,7 +141,9 @@ pub(super) mod tests
         {
             header.extend_from_slice(&u32::try_from(pixels.len()).expect("small").to_le_bytes());
             header.extend([width, height, format].iter().flat_map(|field| return field.to_le_bytes()));
-            header.extend_from_slice(&[0; RECORD_BYTES - 10]);
+            header.extend_from_slice(&[0; BYTES_AT - 10]);
+            header.extend_from_slice(&u32::try_from(own.len()).expect("small").to_le_bytes());
+            header.extend_from_slice(&[0; RECORD_BYTES - BYTES_AT - 4]);
             pixels.extend_from_slice(own);
         }
         for (name, ..) in textures
@@ -99,6 +162,25 @@ pub(super) mod tests
         assert_eq!(textures.iter().map(|texture| return texture.name).collect::<Vec<_>>(), ["Low", "high"]);
         let pictures: Vec<_> = textures.iter().map(|texture| return texture.picture().expect("read").rgba).collect();
         assert_eq!(pictures, [[0, 0, 255, 128], [255, 0, 0, 255]]);
+    }
+
+    #[test]
+    fn a_texture_comes_in_the_sizes_that_are_wanted()
+    {
+        let own = [vec![1; 128], vec![2; 32], vec![3; 8]].concat();
+        let (header, pixels) = pack(&[("Wall", [16, 16], 400, &own), ("Leaf", [16, 16], 402, &[9; 256]), ("odd", [4, 4], 999, &[0; 8])]);
+        let textures = packed_textures(&header, &pixels).expect("a pack");
+        let sizes = |at: usize, longest: u16| {
+            let texture = textures.get(at).expect("three").in_sizes("it", longest, Holes::AsItsFormat)?;
+            return Some((texture.width, texture.sizes.iter().map(|size| return (size.len(), size.first().copied())).collect::<Vec<_>>()));
+        };
+        assert_eq!(sizes(0, 256), Some((16, vec![(128, Some(1)), (32, Some(2)), (8, Some(3))])));
+        assert_eq!(sizes(0, 8), Some((8, vec![(32, Some(2)), (8, Some(3))])));
+        assert_eq!(sizes(1, 8), Some((16, vec![(256, Some(9))])), "it has no smaller size");
+        assert_eq!(sizes(2, 256), None, "nobody knows that format");
+        let is_open = |at: usize, holes: Holes| return textures.get(at).and_then(|texture| return texture.in_sizes("it", 256, holes)).map(|texture| return texture.is_open);
+        assert_eq!([Holes::Some, Holes::None, Holes::AsItsFormat].map(|holes| return is_open(0, holes)), [Some(true), Some(false), Some(false)]);
+        assert_eq!([Holes::Some, Holes::None, Holes::AsItsFormat].map(|holes| return is_open(1, holes)), [Some(true), Some(false), Some(true)]);
     }
 
     #[test]

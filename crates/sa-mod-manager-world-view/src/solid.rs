@@ -27,11 +27,12 @@ pub(crate) struct Corner
     pub(crate) upright: [f32; 3],
 }
 
+/// A triangle, by the numbers of its corners and of its look.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Side
 {
-    pub(crate) corners: [Corner; 3],
-    pub(crate) look: usize,
+    corners: [u32; 3],
+    look: u32,
     /// Something behind it can be seen through it.
     pub(crate) is_open: bool,
 }
@@ -39,6 +40,7 @@ pub(crate) struct Side
 #[derive(Debug, Default)]
 pub struct Solid
 {
+    corners: Vec<Corner>,
     pub(crate) sides: Vec<Side>,
     pub(crate) looks: Vec<Look>,
 }
@@ -69,42 +71,86 @@ impl Solid
                 return Some((places, upright));
             })
             .collect();
-        let sides = shape.faces.iter().zip(flat).filter_map(|(face, flat)| {
-            let (places, own) = flat?;
-            let own = straight(own)?;
-            let look = usize::try_from(face.surface).ok()?;
-            let looks = looks.get(look)?;
-            let corner = |number: u32, place: [f32; 3]| {
-                let smooth = together.get(&near(place)).copied().and_then(straight).filter(|smooth| return along(*smooth, own) > SMOOTH);
-                return Some(Corner {
-                    place,
-                    on_texture: at(&shape.on_texture, number)?,
-                    light: painted(at(&shape.light, number)?),
-                    upright: smooth.unwrap_or(own),
-                });
-            };
-            let ([a, b, c], [p, q, r]) = (face.corners, places);
-            let corners = [corner(a, p)?, corner(b, q)?, corner(c, r)?];
-            let is_open = looks.color[3] < u8::MAX
-                || looks.skin.as_ref().is_some_and(|skin| return skin.is_open())
-                || corners.iter().any(|corner| return corner.light[3] < u8::MAX);
-            return Some(Side { corners, look, is_open });
-        });
-        let sides = sides.collect();
-        return Self { sides, looks };
+        let mut corners = Corners { shape, together, kept: Vec::new(), smooth: vec![None; shape.places.len()] };
+        let mut sides = Vec::with_capacity(shape.faces.len());
+        for (face, flat) in shape.faces.iter().zip(flat)
+        {
+            let side = flat.and_then(|(places, own)| {
+                let own = straight(own)?;
+                let look = looks.get(usize::try_from(face.surface).ok()?)?;
+                let ([a, b, c], [p, q, r]) = (face.corners, places);
+                let numbers = [corners.number_of(a, p, own)?, corners.number_of(b, q, own)?, corners.number_of(c, r, own)?];
+                let is_open = look.color[3] < u8::MAX
+                    || look.skin.as_ref().is_some_and(|skin| return skin.is_open())
+                    || numbers.iter().any(|number| return at(&corners.kept, *number).is_some_and(|corner| return corner.light[3] < u8::MAX));
+                return Some(Side { corners: numbers, look: face.surface, is_open });
+            });
+            sides.extend(side);
+        }
+        return Self { corners: corners.kept, sides, looks };
+    }
+
+    /// The corners of one of its triangles.
+    pub(crate) fn corners_of(&self, side: &Side) -> Option<[Corner; 3]>
+    {
+        let [first, second, third] = side.corners.map(|corner| return at(&self.corners, corner));
+        return Some([first?, second?, third?]);
+    }
+
+    pub(crate) fn look_of(&self, side: &Side) -> Option<&Look>
+    {
+        return self.looks.get(usize::try_from(side.look).ok()?);
     }
 
     /// How many bytes it takes without its textures, which it may share with others.
     #[must_use]
     pub fn weight(&self) -> usize
     {
-        return self.sides.len().saturating_mul(size_of::<Side>());
+        let corners = self.corners.len().saturating_mul(size_of::<Corner>());
+        return self.sides.len().saturating_mul(size_of::<Side>()).saturating_add(corners);
     }
 
     /// The textures on it.
     pub fn skins(&self) -> impl Iterator<Item = &Arc<Skin>>
     {
         return self.looks.iter().filter_map(|look| return look.skin.as_ref());
+    }
+}
+
+/// The corners of a solid while it is made.
+struct Corners<'a>
+{
+    shape: &'a Shape,
+    /// Which way the surface looks at a place, from all triangles that meet there.
+    together: HashMap<[i32; 3], [f32; 3]>,
+    kept: Vec<Corner>,
+    /// The corner of each number of the shape where the surface is smooth, once it is kept.
+    smooth: Vec<Option<u32>>,
+}
+
+impl Corners<'_>
+{
+    /// The number under which a corner of a triangle that looks `own` way is kept.
+    fn number_of(&mut self, number: u32, place: [f32; 3], own: [f32; 3]) -> Option<u32>
+    {
+        let smooth = self.together.get(&near(place)).copied().and_then(straight).filter(|smooth| return along(*smooth, own) > SMOOTH);
+        let slot = smooth.and(self.smooth.get_mut(usize::try_from(number).ok()?));
+        if let Some(Some(kept)) = slot.as_deref()
+        {
+            return Some(*kept);
+        }
+        let own_number = u32::try_from(self.kept.len()).ok()?;
+        self.kept.push(Corner {
+            place,
+            on_texture: at(&self.shape.on_texture, number)?,
+            light: painted(at(&self.shape.light, number)?),
+            upright: smooth.unwrap_or(own),
+        });
+        if let Some(slot) = slot
+        {
+            *slot = Some(own_number);
+        }
+        return Some(own_number);
     }
 }
 

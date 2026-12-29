@@ -79,7 +79,7 @@ impl Shade
         let [left, far] = [least[0] - 2.0 * step, most[1] + 2.0 * step];
         // cast: allow a part of the world is some thousand points wide
         let points = |length: f32| return (length / step).ceil() as usize;
-        let area = Area { left, far, step, width: points(most[0] - left).saturating_add(3), height: points(far - least[1]).saturating_add(3) };
+        let area = Area { left, far, step: [step; 2], width: points(most[0] - left).saturating_add(3), height: points(far - least[1]).saturating_add(3) };
         return Self { area, heights: vec![NOWHERE; area.points()] };
     }
 
@@ -94,7 +94,7 @@ impl Shade
         let [x, y] = self.area.point(shadow_place(place));
         let (column, row) = ((x - 0.5).floor(), (y - 0.5).floor());
         let (right, below) = (x - 0.5 - column, y - 0.5 - row);
-        let reach = place[2] + OWN_SHADOW + 1.5 * self.area.step;
+        let reach = place[2] + OWN_SHADOW + 1.5 * self.area.step[0];
         // cast: allow what lies outside of the shade is none of its points and gets the sun
         let (column, row) = (column.max(0.0) as usize, row.max(0.0) as usize);
         let start = row.saturating_mul(self.area.width).saturating_add(column);

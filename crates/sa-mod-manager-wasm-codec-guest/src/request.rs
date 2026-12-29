@@ -47,6 +47,13 @@ pub fn names(request: &Value) -> Option<Vec<String>>
     return Some(names.iter().filter_map(Value::as_str).map(str::to_ascii_lowercase).collect());
 }
 
+/// What is smaller than this can be left out of the answer; 0 when all of it is wanted.
+pub fn least(request: &Value) -> f32
+{
+    // cast: allow a size in metres needs no more digits than an f32 has
+    return request.get("least").and_then(Value::as_f64).map_or(0.0, |least| return least as f32);
+}
+
 pub fn grid(request: &Value) -> Option<[usize; 2]>
 {
     let value = request.get("grid")?;

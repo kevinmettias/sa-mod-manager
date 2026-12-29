@@ -3182,6 +3182,7 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "sa-mod-manager-map-drawing",
  "sa-mod-manager-road-network",
+ "sa-mod-manager-world-scene",
 ]
 
 [[package]]

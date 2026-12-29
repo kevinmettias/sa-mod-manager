@@ -13,6 +13,7 @@ mod sea;
 mod surface;
 #[cfg(test)]
 mod tests;
+mod world;
 
 use sa_mod_manager_map_drawing::{Corner, MapDrawing};
 
@@ -25,6 +26,8 @@ use super::peg::HEADER_FORMAT;
 use super::vpp::{EffectiveFiles, FilePlace, FileSource};
 use crate::volition_texture::{PixelFormat, read_gekv_header};
 
+pub use self::world::{WORLD_CODEC, city_shapes, city_textures, city_world, world_identity};
+
 pub const CITY_CODEC: &str = "saints-row-2.city-shapes";
 
 /// What is smaller than this is not made out on the map from as close as one can get,
@@ -34,6 +37,8 @@ const FINEST: f32 = 0.25;
 /// The texture of the game's own map.
 const MAP_TEXTURE: &str = "ui_map_world_city";
 const PART_NAME: &str = "sr2_chunk";
+/// How the names of all files begin that the map is drawn from.
+const DRAWN_FROM: [&str; 2] = [PART_NAME, MAP_TEXTURE];
 const MODEL_FILE: &str = "chunk_pc";
 const CORNER_FILE: &str = "g_chunk_pc";
 
@@ -81,7 +86,7 @@ pub struct CityPart
 /// When the game has no city, or one of the files is not in the form that is known.
 pub fn city_part<S: FileSource>(source: &S, part: usize) -> Result<CityPart, String>
 {
-    let files = EffectiveFiles::find(source, is_drawn_from)?;
+    let files = EffectiveFiles::find_beginning(source, &DRAWN_FROM, is_drawn_from)?;
     let mut names: Vec<(&FilePlace, &str)> = files
         .places()
         .iter()
@@ -123,7 +128,13 @@ pub fn city_part<S: FileSource>(source: &S, part: usize) -> Result<CityPart, Str
 /// When an archive of the game cannot be read.
 pub fn city_identity<S: FileSource>(source: &S) -> Result<String, String>
 {
-    let files = EffectiveFiles::find(source, is_drawn_from)?;
+    return identity_of(source, &DRAWN_FROM, is_drawn_from);
+}
+
+/// Where each of the files is, how long it is, and the bytes of those that lie loose.
+fn identity_of<S: FileSource>(source: &S, beginnings: &[&str], is_wanted: impl Fn(&str) -> bool) -> Result<String, String>
+{
+    let files = EffectiveFiles::find_beginning(source, beginnings, is_wanted)?;
     let mut text = String::new();
     for (name, place) in files.places()
     {
@@ -141,15 +152,18 @@ fn is_drawn_from(name: &str) -> bool
     return is_the_texture || is_of_the_city(name);
 }
 
-/// Whether a file is one of the pair of a part. A part has variants beside it, with
-/// longer names: what a mission changes in it, and rooms behind doors.
+/// Whether a file is one of the pair of a part.
 fn is_of_the_city(name: &str) -> bool
 {
-    let Some((number, ending)) = name.strip_prefix(PART_NAME).and_then(|rest| return rest.split_once('.')) else
-    {
-        return false;
-    };
-    return number.len() == 3 && number.bytes().all(|digit| return digit.is_ascii_digit()) && (ending == MODEL_FILE || ending == CORNER_FILE);
+    return part_file(name).is_some_and(|(_, ending)| return ending == MODEL_FILE || ending == CORNER_FILE);
+}
+
+/// The number of a part and the ending of its file. A part has variants beside it, with
+/// longer names, which are none: what a mission changes in it, and rooms behind doors.
+fn part_file(name: &str) -> Option<(&str, &str)>
+{
+    let (number, ending) = name.strip_prefix(PART_NAME)?.split_once('.')?;
+    return (number.len() == 3 && number.bytes().all(|digit| return digit.is_ascii_digit())).then_some((number, ending));
 }
 
 struct Drawer<'part>

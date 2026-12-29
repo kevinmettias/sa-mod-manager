@@ -111,7 +111,24 @@ impl IndexEntry<'_>
 }
 
 /// Read and check a VPP_PC v4 archive index, handing over every entry in order.
-fn visit_vpp_index<R, V>(file_len: u64, mut read: R, mut visit: V) -> Result<(), String>
+fn visit_vpp_index<R, V>(file_len: u64, read: R, visit: V) -> Result<(), String>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+    V: FnMut(&IndexEntry<'_>),
+{
+    return visit_vpp_entries(file_len, read, |_| return true, visit);
+}
+
+/// Whether a name begins with one of these, whatever the case of its letters.
+fn begins_with(name: &[u8], beginnings: &[&str]) -> bool
+{
+    let has = |beginning: &[u8]| return name.get(..beginning.len()).is_some_and(|own| return own.eq_ignore_ascii_case(beginning));
+    return beginnings.iter().any(|beginning| return has(beginning.as_bytes()));
+}
+
+/// Visit the entries for which `is_looked_at` says so of the bytes from the start of their
+/// name on. An archive has some ten thousand of them, and most calls want a few.
+fn visit_vpp_entries<R, V>(file_len: u64, mut read: R, is_looked_at: impl Fn(&[u8]) -> bool, mut visit: V) -> Result<(), String>
 where
     R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
     V: FnMut(&IndexEntry<'_>),
@@ -172,6 +189,10 @@ where
             read_u32(row, offset).ok_or_else(|| "truncated entry".to_string())
         };
         let name_offset = usize::try_from(parse(0)?).map_err(|_| "name offset too large".to_string())?;
+        if names.get(name_offset..).is_some_and(|name| return !is_looked_at(name))
+        {
+            continue;
+        }
         let extension_offset = usize::try_from(parse(4)?).map_err(|_| "extension offset too large".to_string())?;
         let body_offset = u64::from(parse(12)?);
         let body_len = u64::from(parse(16)?);
@@ -257,6 +278,18 @@ impl<'source, S: FileSource> EffectiveFiles<'source, S>
     /// Find the files whose names `is_wanted` accepts. The names are in lowercase.
     pub fn find(source: &'source S, is_wanted: impl Fn(&str) -> bool) -> Result<Self, String>
     {
+        return Self::find_among(source, |_| return true, is_wanted);
+    }
+
+    /// The same for files whose names all begin with one of `beginnings`, which is found much
+    /// sooner.
+    pub fn find_beginning(source: &'source S, beginnings: &[&str], is_wanted: impl Fn(&str) -> bool) -> Result<Self, String>
+    {
+        return Self::find_among(source, |name| return begins_with(name, beginnings), is_wanted);
+    }
+
+    fn find_among(source: &'source S, is_looked_at: impl Fn(&[u8]) -> bool, is_wanted: impl Fn(&str) -> bool) -> Result<Self, String>
+    {
         let mut places = BTreeMap::new();
         for archive in archives_by_rank(source)?
         {
@@ -265,7 +298,7 @@ impl<'source, S: FileSource> EffectiveFiles<'source, S>
                 continue;
             };
             let read = |offset, length| return source.read_archive_range(&archive, offset, length);
-            visit_vpp_index(file_len, read, |entry| {
+            visit_vpp_entries(file_len, read, &is_looked_at, |entry| {
                 let name = entry.full_name().to_ascii_lowercase();
                 if is_wanted(&name)
                 {
