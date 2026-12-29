@@ -147,14 +147,16 @@ impl<'m> VenueMarks<'m>
     }
 
     /// Write the names for which there is room. Those that were asked for have theirs from
-    /// afar too.
+    /// afar too, and where nothing is left there is nothing to look for.
     pub(super) fn name_them(&mut self, painter: &egui::Painter, obstacles: &Obstacles)
     {
         let canvas = painter.clip_rect();
         let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE + 0.5);
         let mut taken = obstacles.plates.clone();
+        taken.extend(self.spots.iter().map(|spot| return Rect::from_center_size(spot.at, Vec2::splat(self.side_of(spot)))));
         let mut names = Vec::new();
-        for (index, spot) in self.spots.iter().enumerate().rev().filter(|(_, spot)| return self.are_named || spot.is_asked)
+        let is_named = |spot: &VenueSpot<'_>| return spot.is_asked || (self.are_named && standing_of(spot.chain) != Standing::Done);
+        for (index, spot) in self.spots.iter().enumerate().rev().filter(|(_, spot)| return is_named(spot))
         {
             let letters = painter.layout_no_wrap(spot.chain.name().to_string(), font.clone(), PLATE_TEXT);
             let size = vec2(letters.size().x + 10.0, letters.size().y + 3.0);

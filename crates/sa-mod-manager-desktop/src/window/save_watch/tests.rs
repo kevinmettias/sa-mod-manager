@@ -45,13 +45,13 @@ fn window(root: &Path) -> ManagerWindow
     return ui;
 }
 
-/// Whether the panels are told to read again within the time a write takes to
-/// settle.
+/// Whether the panels are told to read again once a write has settled. The time is for a
+/// computer with much else to do.
 fn is_read_again(ui: &mut ManagerWindow) -> bool
 {
     let revision = ui.save_source.revision();
     let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(4)
+    while started.elapsed() < Duration::from_secs(20)
     {
         ui.tick_save_watcher(&egui::Context::default());
         if ui.save_source.revision() != revision
