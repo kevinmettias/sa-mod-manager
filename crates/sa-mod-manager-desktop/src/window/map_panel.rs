@@ -711,6 +711,8 @@ pub(crate) struct MapPanelState
     pub(crate) shown_way: Option<ShownWay>,
     /// A picture of the window shows somebody on it who has passed so many stops, such as 2.5.
     pub(crate) ride_wanted: Option<f32>,
+    /// A picture of the window shows one of this category as just picked up.
+    pub(crate) picked_wanted: Option<String>,
     /// How routes are travelled.
     pub(crate) travel: Travel,
     /// Which stop comes after which.
@@ -773,6 +775,8 @@ pub(crate) struct MapPanelState
     pub(crate) changes_in_view: bool,
     /// Where the card about them ends, to the right.
     pub(crate) changes_beside: Option<f32>,
+    /// The whole card stands in place of the note on what was just picked up.
+    pub(crate) is_news_unfolded: bool,
     /// The times of playing, while the map shows what one of them brought.
     pub(crate) session: Option<SessionView>,
     /// The profile whose save was read last, and the one before that.

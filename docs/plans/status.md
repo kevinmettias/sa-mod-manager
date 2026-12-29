@@ -6201,3 +6201,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   within seconds. Not tried yet with the game itself.
 - San Andreas is prepared (`docs/formats/gta-sa-progress.md`, "In the running game") and waits for a comparison with the
   running game.
+
+- `[[live.list]]` and `[[live.number]]` of `world-map.toml` say where the running game keeps the lists of a save. What was
+  done since the last save counts at once on the map, in the lists, the next steps and a planned route, and the line of
+  the save says how many things are not saved yet.
+
+### 2026-12-29 — what was just picked up is told in a line
+
+- While the map counts along with the running game, a slim note says what was picked up last, "Tags: 40 of 50, 3 not saved
+  yet", with a bar that grows, and which of its kind comes next: an arrow, its name and how far it is. The whole card of
+  the changes would lie over the map after every single thing; one click on the note opens it.

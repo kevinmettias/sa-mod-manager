@@ -427,6 +427,21 @@ hints! {
         why: "You need not remember what you did: the saves tell it.",
         when: "After every save, and when you come back to the game after a while.",
     }
+    PICKED_UP = "Just picked up" {
+        what: "The last thing that you did in the running game, how much of its kind you have now, and how much of all of it is in no save yet. It is read from the game, which is not changed by that.",
+        why: "You see at once that it counted, and need not save first to find the next one.",
+        when: "While you collect things with the map beside the game. Save now and then: until then it is lost when the game ends.",
+    }
+    PICKUP_NEXT = "The next one of its kind" {
+        what: "The nearest of the same kind that is left, in a straight line from where you are. The arrow points there as on the map, with north at the top. A click shows it.",
+        why: "You go from one to the next without looking for it.",
+        when: "Right after you picked one up.",
+    }
+    UNFOLD_NEWS = "Show all of it" {
+        what: "Opens the whole list of what was done, went further and opened up since the save, with a row for each.",
+        why: "The note names only the last one.",
+        when: "When several things came together, or you want to go through them.",
+    }
     CLOSE_NEWS = "Close" {
         what: "Puts this card away, and the ticks and rings on the map with it. Your saves and the checklist stay as they are. To see it again, open the list of the button with the layers and click Show what changed.",
         why: "The map is free again for what is left to do.",

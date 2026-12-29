@@ -59,6 +59,7 @@ mod own_map;
 mod own_pins;
 mod painted_sign;
 mod person_names;
+mod pickup_note;
 mod pointed;
 mod place;
 pub(super) mod route_line;

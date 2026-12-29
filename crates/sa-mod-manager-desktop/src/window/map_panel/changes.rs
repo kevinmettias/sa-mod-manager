@@ -75,6 +75,8 @@ pub(crate) struct MapChanges
     /// What is further along, with how much of it the earlier save had.
     further: Vec<(MarkerKey, Option<usize>)>,
     opened: Vec<MarkerKey>,
+    /// What came last of all that was done or is further along.
+    latest: Vec<MarkerKey>,
     /// When the earlier save was written, where somebody chose to compare with that
     /// one. Without it these are the saves that came while the map was shown.
     pub(crate) since: Option<u64>,
@@ -141,6 +143,7 @@ impl MapChanges
             _ => Vec::new(),
         };
         return Some(Self {
+            latest: done.iter().chain(further.iter().map(|(key, _)| return key)).cloned().collect(),
             done,
             further,
             opened: opened.into_iter().map(|item| return MarkerKey { category: item.category_id, item: item.id }).collect(),
@@ -224,6 +227,17 @@ impl MapChanges
         self.elsewhere = self.named.iter().filter(is_elsewhere).cloned().collect();
     }
 
+    /// For a picture: as if the running game had done one of this category just now, the last
+    /// one in the list that is done.
+    pub(crate) fn posed(map: &ShownMap, category: &str) -> Option<Self>
+    {
+        let is_it = |marker: &MapMarker| return marker.category == category && marker.state == MarkerState::Done && marker.world.is_some();
+        let index = map.model.markers.iter().rposition(is_it)?;
+        let key = MarkerKey::of(map.model.markers.get(index)?);
+        let shown = vec![Change { marker: index, news: News::Done }];
+        return Some(Self { latest: vec![key.clone()], done: vec![key], shown, is_unsaved: true, ..Self::default() });
+    }
+
     /// A save that did all of these markers of the map.
     #[cfg(test)]
     pub(crate) fn sample(map: &ShownMap, done: &[usize]) -> Self
@@ -239,6 +253,13 @@ impl MapChanges
     {
         let keys = map.model.markers.get(marker).map(|marker| return (MarkerKey::of(marker), Some(was)));
         return Self { further: keys.into_iter().collect(), shown: vec![Change { marker, news: News::Further { was: Some(was) } }], ..Self::default() };
+    }
+
+    /// The markers of what came last, by their numbers in the model.
+    pub(crate) fn latest(&self, map: &ShownMap) -> Vec<usize>
+    {
+        let is_it = |marker: &MapMarker, key: &MarkerKey| return marker.item_id == key.item && marker.category == key.category;
+        return self.latest.iter().filter_map(|key| return map.model.markers.iter().position(|marker| return is_it(marker, key))).collect();
     }
 
     pub(crate) fn all(&self) -> &[Change]

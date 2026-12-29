@@ -7,6 +7,7 @@ use eframe::egui::{self, Rect, pos2, vec2};
 use super::MapAction;
 use super::floating_windows::CHANGES_CARD;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH};
+use super::pickup_note::{NoteClick, pickup_note};
 use super::session_card::session_card;
 use super::marker_list::{BADGE_COLUMN, ROW_HEIGHT, RowLook, TEXT_COLUMN, marker_row};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
@@ -44,6 +45,10 @@ pub(super) fn changes_card(ui: &egui::Ui, canvas: Rect, panel: &mut MapPanelStat
     {
         return session_card(ui, canvas, panel, map);
     }
+    if let Some(posed) = panel.picked_wanted.take()
+    {
+        panel.changes = MapChanges::posed(map, &posed);
+    }
     let Some(changes) = panel.changes.take().filter(|changes| return !changes.all().is_empty()) else
     {
         panel.changes_beside = None;
@@ -51,12 +56,22 @@ pub(super) fn changes_card(ui: &egui::Ui, canvas: Rect, panel: &mut MapPanelStat
     };
     let mut action = None;
     let mut is_closed = false;
+    if changes.is_unsaved && !panel.is_news_unfolded
+    {
+        let (right, click, wanted) = pickup_note(ui, canvas, map, &changes);
+        panel.changes_beside = Some(right);
+        panel.is_news_unfolded = click == Some(NoteClick::Unfold);
+        panel.changes = Some(changes).filter(|_| return click != Some(NoteClick::Close));
+        return wanted;
+    }
     let right = over_corner(ui, canvas, |ui| {
         is_closed = head(ui, &changes);
         action = listed(ui, canvas, panel, map, &changes);
     });
     panel.changes_beside = Some(right);
     panel.changes = Some(changes).filter(|_| return !is_closed);
+    // What comes after the card was closed is told in brief again.
+    panel.is_news_unfolded &= !is_closed;
     return action;
 }
 
@@ -297,6 +312,32 @@ mod tests
             });
         }
         return action;
+    }
+
+    #[test]
+    fn what_was_picked_up_while_playing_is_a_note_until_somebody_unfolds_it()
+    {
+        let context = egui::Context::default();
+        let mut map = sample_map();
+        for marker in map.model.markers.iter_mut().take(1)
+        {
+            marker.state = crate::capabilities::world_map::MarkerState::Done;
+        }
+        let category = map.model.markers.first().expect("the sample has markers").category.clone();
+        let mut panel = MapPanelState::default();
+        panel.changes = MapChanges::posed(&map, &category);
+        assert!(panel.changes.as_ref().is_some_and(|changes| return changes.is_unsaved), "one of them is done");
+        at(&context, &mut panel, &map, pos2(890.0, 590.0), false);
+        let area = |context: &egui::Context| return context.memory(|memory| return memory.area_rect(egui::Id::new(CHANGES_CARD))).expect("it is drawn");
+        let note = area(&context);
+        assert!(note.height() < 130.0, "it is slim: {note:?}");
+        // The mark that unfolds it stands before the cross.
+        at(&context, &mut panel, &map, pos2(note.right() - 60.0, note.top() + 28.0), true);
+        assert!(panel.is_news_unfolded && panel.changes.is_some());
+        at(&context, &mut panel, &map, pos2(890.0, 590.0), false);
+        let card = area(&context);
+        at(&context, &mut panel, &map, pos2(card.right() - 26.0, card.top() + 24.0), true);
+        assert!(panel.changes.is_none() && !panel.is_news_unfolded, "the next one is told in brief again");
     }
 
     #[test]

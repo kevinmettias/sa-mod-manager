@@ -273,6 +273,8 @@ fn apply_view(
         "follow" => ui.map_panel.follow_wanted = value == "true",
         // The way of a planned route is shown, and stands still after so many stops, such as 2.5.
         "ride" => ui.map_panel.ride_wanted = Some(view_number(key, value)?),
+        // One of this category was just picked up in the running game.
+        "picked" => ui.map_panel.picked_wanted = Some(value.to_string()),
         "unexplored" => ui.map_panel.unseen_covered = value == "true",
         "options" => ui.map_panel.options_wanted = value == "true",
         "people" => ui.map_panel.people_wanted = value == "true",
