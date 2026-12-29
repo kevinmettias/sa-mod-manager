@@ -24,7 +24,9 @@ fn unpack(packed: &[u8], out: &mut [u8]) -> Option<usize>
     // The sum at the end is not looked at: often only the beginning is wanted.
     let flags = TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF | TINFL_FLAG_IGNORE_ADLER32;
     let (status, _, written) = decompress(&mut DecompressorOxide::new(), packed, out, 0, flags);
-    return matches!(status, TINFLStatus::Done | TINFLStatus::HasMoreOutput).then_some(written);
+    // Some games leave the end of a stream away. All that was asked for is there then.
+    let is_full = written == out.len();
+    return (is_full || matches!(status, TINFLStatus::Done | TINFLStatus::HasMoreOutput)).then_some(written);
 }
 
 /// The place in a module's memory from `start` on.
@@ -121,5 +123,16 @@ mod tests
         assert_eq!(Some(beginning.as_slice()), whole.get(..1000));
         assert_eq!(unpack(packed.get(..packed.len() / 2).expect("some"), &mut out), None, "it ends too early");
         assert_eq!(unpack(b"no stream at all", &mut out), None);
+    }
+
+    #[test]
+    fn a_stream_without_its_end_is_good_for_what_is_in_it()
+    {
+        use miniz_oxide::deflate::core::{CompressorOxide, TDEFLFlush, compress};
+        let mut packed = vec![0; 200];
+        let (_, _, length) = compress(&mut CompressorOxide::default(), b"all of the file, all of the file", &mut packed, TDEFLFlush::Sync);
+        packed.truncate(length);
+        assert_eq!(unpack(&packed, &mut [0; 32]), Some(32));
+        assert_eq!(unpack(&packed, &mut [0; 33]), None, "there is one byte less");
     }
 }

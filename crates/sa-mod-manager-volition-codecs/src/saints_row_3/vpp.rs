@@ -11,6 +11,9 @@ use crate::saints_row_2::vpp::FileSource;
 /// Archives inside an archive: the files of one streamed item.
 const CONTAINER_EXTENSION: &str = "str2_pc";
 
+/// As much of a stream is unpacked at once.
+const MOST_AT_ONCE: u64 = 16 * 1024 * 1024;
+
 /// Where an archive keeps one entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Entry
@@ -97,45 +100,89 @@ where
     return entry.unpack(stored).map_err(|reason| return format!("entry `{name}`: {reason}"));
 }
 
-/// Hand over every file of a kind that the containers of an archive hold, a
-/// container after the other. False when there is no such archive.
+/// Hand over every file of a kind in the containers of an archive that `is_wanted` lets
+/// through, with the name of its container. False when there is no such archive.
 pub(super) fn each_nested_file<S: FileSource>(
     source: &S,
     archive: &str,
     extension: &str,
-    mut take: impl FnMut(&[u8]) -> Result<(), String>,
+    is_wanted: impl Fn(&str) -> bool,
+    mut take: impl FnMut(&str, &[u8]) -> Result<(), String>,
 ) -> Result<bool, String>
 {
-    let Some(file_len) = source.archive_len(archive)? else
-    {
-        return Ok(false);
-    };
-    let mut read = |offset, length| source.read_archive_range(archive, offset, length);
-    let is_kind = |name: &str, kind: &str| return name.rsplit_once('.').is_some_and(|(_, extension)| return extension == kind);
-    let containers = read_index(file_len, &mut read).map_err(|reason| format!("parse packfile {archive}: {reason}"))?;
-    for (container, place) in containers.into_iter().filter(|(name, _)| return is_kind(name, CONTAINER_EXTENSION))
-    {
-        let context = |reason| format!("parse packfile {archive}, `{container}`: {reason}");
-        if place.packing != Packing::None
+    let mut containers: BTreeMap<String, Vec<(String, Entry)>> = BTreeMap::new();
+    let is_there = each_nested_place(source, archive, is_wanted, |container, name, entry| {
+        if name.rsplit_once('.').is_some_and(|(_, ending)| return ending == extension)
         {
-            return Err(context("a packed container is not supported".to_string()));
+            containers.entry(container.to_string()).or_default().push((name, entry));
         }
-        // Only the index and the files that are wanted: the models beside them are large.
-        let mut inner = |offset: u64, length: u64| {
-            let is_within = offset.checked_add(length).is_some_and(|end| return end <= place.stored_length);
-            let start = place.offset.checked_add(offset).filter(|_| return is_within);
-            return read(start.ok_or_else(|| "truncated range".to_string())?, length);
-        };
-        for (name, entry) in read_index(place.stored_length, &mut inner).map_err(context)?
+    })?;
+    for (container, files) in containers
+    {
+        for (name, bytes) in read_together(source, archive, files).map_err(|reason| return format!("parse packfile {archive}, `{container}`: {reason}"))?
         {
-            if is_kind(&name, extension)
-            {
-                let file = read_stored(entry, &name, &mut inner).map_err(context)?;
-                take(&file).map_err(|reason| return context(format!("`{name}`: {reason}")))?;
-            }
+            take(&container, &bytes).map_err(|reason| return format!("parse packfile {archive}, `{container}`: `{name}`: {reason}"))?;
         }
     }
-    return Ok(true);
+    return Ok(is_there);
+}
+
+/// The files of one stream, each by the bytes before it and its length, in their order. The
+/// source unpacks a stream faster, but gives all of it at once, which is too much for a long one.
+fn read_streamed<S: FileSource>(source: &S, archive: &str, (start, stored_length): (u64, u64), files: &[(u64, u64)]) -> Result<Vec<Vec<u8>>, String>
+{
+    let Some((before, length)) = files.last() else
+    {
+        return Ok(Vec::new());
+    };
+    let end = before.saturating_add(*length);
+    if end > MOST_AT_ONCE
+    {
+        return original::unpack_each(&source.read_archive_range(archive, start, stored_length)?, files);
+    }
+    let whole = source.read_zlib(archive, (start, stored_length), usize::try_from(end).unwrap_or(usize::MAX))?;
+    let part = |(before, length): &(u64, u64)| {
+        let from = usize::try_from(*before).ok()?;
+        return whole.get(from..from.checked_add(usize::try_from(*length).ok()?)?).map(<[u8]>::to_vec);
+    };
+    return files.iter().map(|file| return part(file).ok_or_else(|| return "a packed container ends too early".to_string())).collect();
+}
+
+/// Files of one container. Those that are in one stream are unpacked in one go.
+fn read_together<S: FileSource>(source: &S, archive: &str, mut files: Vec<(String, Entry)>) -> Result<Vec<(String, Vec<u8>)>, String>
+{
+    let mut streamed: Vec<(u64, u64)> = Vec::new();
+    let (mut start, mut stored_length) = (0, 0);
+    // An archive in which each file has a stream of its own has them at different places.
+    let stream_of = |entry: &Entry| return matches!(entry.packing, Packing::Stream { .. }).then_some(entry.offset);
+    let is_one_stream = files.iter().filter_map(|(_, entry)| return stream_of(entry)).collect::<BTreeSet<u64>>().len() == 1;
+    if is_one_stream
+    {
+        // Each has the stream up to its end, so the shortest comes first in it.
+        files.sort_by_key(|(_, entry)| return entry.stored_length);
+    }
+    for (_, entry) in &files
+    {
+        if let Packing::Stream { before, length } = entry.packing
+            && is_one_stream
+        {
+            streamed.push((before, length));
+            start = entry.offset;
+            stored_length = entry.stored_length;
+        }
+    }
+    let mut unpacked = read_streamed(source, archive, (start, stored_length), &streamed)?.into_iter();
+    let mut read = Vec::new();
+    for (name, entry) in files
+    {
+        let bytes = match entry.packing
+        {
+            Packing::Stream { .. } if is_one_stream => unpacked.next().unwrap_or_default(),
+            _ => read_place(source, archive, entry).map_err(|reason| return format!("entry `{name}`: {reason}"))?,
+        };
+        read.push((name, bytes));
+    }
+    return Ok(read);
 }
 
 /// Hand over the name and the place of every file in the containers of an archive that
@@ -150,8 +197,12 @@ pub(super) fn each_nested_place<S: FileSource>(source: &S, archive: &str, is_wan
     let containers = read_index(file_len, &mut read).map_err(|reason| return format!("parse packfile {archive}: {reason}"))?;
     let end = format!(".{CONTAINER_EXTENSION}");
     let containers = containers.into_iter().filter_map(|(name, place)| return Some((name.strip_suffix(&end)?.to_string(), place)));
-    for (container, place) in containers.filter(|(name, place)| return place.packing == Packing::None && is_wanted(name))
+    for (container, place) in containers.filter(|(name, _)| return is_wanted(name))
     {
+        if place.packing != Packing::None
+        {
+            return Err(format!("parse packfile {archive}, `{container}`: a packed container is not supported"));
+        }
         let mut inner = |offset: u64, length: u64| {
             let is_within = offset.checked_add(length).is_some_and(|end| return end <= place.stored_length);
             let start = place.offset.checked_add(offset).filter(|_| return is_within);
@@ -168,6 +219,10 @@ pub(super) fn each_nested_place<S: FileSource>(source: &S, archive: &str, is_wan
 /// Read a file that [`each_nested_place`] gave the place of.
 pub(super) fn read_place<S: FileSource>(source: &S, archive: &str, place: Entry) -> Result<Vec<u8>, String>
 {
+    if let Packing::Stream { before, length } = place.packing
+    {
+        return read_streamed(source, archive, (place.offset, place.stored_length), &[(before, length)]).map(|mut files| return files.pop().unwrap_or_default());
+    }
     return place.unpack(source.read_archive_range(archive, place.offset, place.stored_length)?);
 }
 

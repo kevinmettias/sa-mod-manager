@@ -17,6 +17,8 @@ const FLAG_CONDENSED: u32 = 0x2;
 const TABLE_OFFSET: u64 = 0x800;
 const ENTRY_SIZE: usize = 24;
 const ALIGN: u64 = 0x800;
+/// As much of a stream is unpacked at once.
+const PIECE: usize = 0x1_0000;
 /// Stored where a packed size would be when nothing is packed.
 const NOT_PACKED: u32 = u32::MAX;
 
@@ -98,31 +100,53 @@ where
 /// Unpack a zlib stream as far as a file in it goes, without what is before the file.
 pub(super) fn unpack(stored: &[u8], before: u64, length: u64) -> Result<Vec<u8>, String>
 {
-    let too_large = || return "it is too large".to_string();
-    let end = before.checked_add(length).and_then(|end| return usize::try_from(end).ok()).ok_or_else(too_large)?;
-    let before = usize::try_from(before).map_err(|_| return too_large())?;
-    let mut bytes = Vec::new();
-    bytes.try_reserve_exact(end).map_err(|_| return too_large())?;
-    bytes.resize(end, 0);
+    return unpack_each(stored, &[(before, length)])?.pop().ok_or_else(|| return "it is not in the stream".to_string());
+}
+
+/// The first bytes of a zlib stream.
+pub(crate) fn unpack_zlib(stored: &[u8], length: usize) -> Result<Vec<u8>, String>
+{
+    return unpack(stored, 0, u64::try_from(length).unwrap_or(u64::MAX));
+}
+
+/// Several files of one stream, which is gone through once. Each is given by the bytes
+/// before it and its length, in the order in which they are in the stream.
+pub(super) fn unpack_each(stored: &[u8], files: &[(u64, u64)]) -> Result<Vec<Vec<u8>>, String>
+{
     let mut state = InflateState::new_boxed(DataFormat::Zlib);
-    let (mut used, mut filled) = (0_usize, 0_usize);
-    while filled < end
+    let mut piece = vec![0; PIECE];
+    let (mut used, mut start, mut end) = (0_usize, 0_u64, 0_u64);
+    let mut unpacked = Vec::new();
+    for (before, length) in files
     {
-        let input = stored.get(used..).unwrap_or_default();
-        let output = bytes.get_mut(filled..).unwrap_or_default();
-        let result = inflate(&mut state, input, output, MZFlush::None);
-        used = used.saturating_add(result.bytes_consumed);
-        filled = filled.saturating_add(result.bytes_written);
-        match result.status
+        let file_end = before.checked_add(*length).ok_or_else(overflow)?;
+        let mut file = Vec::new();
+        file.try_reserve_exact(usize::try_from(*length).map_err(|_| return overflow())?).map_err(|_| return "it is too large".to_string())?;
+        loop
         {
-            Ok(MZStatus::Ok) if result.bytes_consumed > 0 || result.bytes_written > 0 => {}
-            Ok(MZStatus::StreamEnd) if filled == end => {}
-            Ok(_) | Err(MZError::Buf) => return Err("its packed bytes end too early".to_string()),
-            Err(err) => return Err(format!("its packed bytes do not unpack: {err:?}")),
+            // The part of the file that is in this piece of the stream.
+            let from = usize::try_from(before.max(&start).saturating_sub(start)).unwrap_or(usize::MAX);
+            let to = usize::try_from(file_end.min(end).saturating_sub(start)).unwrap_or(usize::MAX);
+            file.extend(piece.get(from..to).unwrap_or_default());
+            if end >= file_end
+            {
+                break;
+            }
+            let result = inflate(&mut state, stored.get(used..).unwrap_or_default(), &mut piece, MZFlush::None);
+            used = used.saturating_add(result.bytes_consumed);
+            start = end;
+            end = end.saturating_add(u64::try_from(result.bytes_written).unwrap_or(u64::MAX));
+            match result.status
+            {
+                Ok(MZStatus::Ok | MZStatus::StreamEnd) if result.bytes_written > 0 => {}
+                Ok(MZStatus::Ok) if result.bytes_consumed > 0 => {}
+                Ok(_) | Err(MZError::Buf) => return Err("its packed bytes end too early".to_string()),
+                Err(err) => return Err(format!("its packed bytes do not unpack: {err:?}")),
+            }
         }
+        unpacked.push(file);
     }
-    bytes.drain(..before);
-    return Ok(bytes);
+    return Ok(unpacked);
 }
 
 /// Where the section after one of `size` bytes at `offset` starts.
@@ -229,10 +253,22 @@ mod tests
     }
 
     #[test]
+    fn a_file_that_is_longer_than_a_piece_of_the_stream_is_whole()
+    {
+        let long: Vec<u8> = (0..200_000_u32).flat_map(|number| return (number / 7).to_le_bytes()).collect();
+        let mut stream = CompressorOxide::default();
+        let packed = [pack(&mut stream, b"before"), pack(&mut stream, &long), pack(&mut stream, b"after")].concat();
+        let length = u64::try_from(long.len()).expect("a length");
+        let files = unpack_each(&packed, &[(6, length), (length.saturating_add(6), 5)]).expect("the whole stream");
+        assert!(files == [long, b"after".to_vec()], "one of the files is another");
+    }
+
+    #[test]
     fn a_stream_that_is_cut_off_or_spoiled_is_an_error()
     {
         let packed = pack(&mut CompressorOxide::default(), &[5; 400]);
         assert_eq!(unpack(&packed, 100, 300).expect("the whole stream"), vec![5; 300]);
+        assert_eq!(unpack_each(&packed, &[(0, 3), (3, 0), (10, 390)]).expect("the whole stream"), [vec![5; 3], Vec::new(), vec![5; 390]]);
         assert!(unpack(packed.get(..5).expect("its start"), 0, 400).expect_err("only its start").contains("too early"));
         assert!(unpack(&[0xFF; 40], 0, 400).expect_err("no stream").contains("do not unpack"));
     }

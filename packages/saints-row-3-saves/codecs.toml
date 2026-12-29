@@ -21,6 +21,13 @@ module = "codecs.wasm"
 contract = "1.2"
 operations = ["source_identity", "marker_positions"]
 
+# Rooms to walk into, shops with a till, garages, hospitals and people in the street.
+[[codec]]
+id = "saints-row-3-saves.city-things"
+module = "codecs.wasm"
+contract = "1.2"
+operations = ["source_identity", "marker_positions"]
+
 # The hoods, by the names the game shows.
 [[codec]]
 id = "saints-row-3-saves.areas"

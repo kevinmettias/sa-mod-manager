@@ -6,7 +6,7 @@ mod phone_places;
 mod roads;
 mod world;
 
-use city::{AREAS_CODEC, OUTLINES_CODEC, PLACES_CODEC};
+use city::{AREAS_CODEC, OUTLINES_CODEC, PLACES_CODEC, THINGS_CODEC};
 use phone_places::PHONE_CODEC;
 use roads::ROADS_CODEC;
 use world::WORLD_CODEC;
@@ -28,6 +28,7 @@ fn answer(request: &Value) -> Value
         "map_image" if codec_id == MAP_CODEC => map_picture::map_image(request),
         "marker_positions" if codec_id == PLACES_CODEC => city::marker_positions(),
         "marker_positions" if codec_id == PHONE_CODEC => phone_places::marker_positions(),
+        "marker_positions" if codec_id == THINGS_CODEC => city::thing_positions(),
         "roads" if codec_id == ROADS_CODEC => roads::roads(),
         "world" if codec_id == WORLD_CODEC => world::world(),
         "world_shapes" if codec_id == WORLD_CODEC => world::shapes(request),
@@ -36,7 +37,7 @@ fn answer(request: &Value) -> Value
         {
             MAP_CODEC => map_picture::source_identity(request),
             WORLD_CODEC => world::source_identity(),
-            PLACES_CODEC | AREAS_CODEC | OUTLINES_CODEC | PHONE_CODEC | ROADS_CODEC => city::source_identity(),
+            PLACES_CODEC | AREAS_CODEC | OUTLINES_CODEC | PHONE_CODEC | ROADS_CODEC | THINGS_CODEC => city::source_identity(),
             _ => refuse_operation(request),
         },
         _ => refuse_operation(request),

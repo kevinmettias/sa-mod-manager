@@ -121,6 +121,48 @@ position = { codec = "saints-row-3-saves.city-places", ids = "records" }
 category = "trouble-with-clones"
 position = { codec = "saints-row-3-saves.city-places", ids = "records" }
 
+# What the save does not count and the map of the game does not show ("Places without a number").
+[[places]]
+name = "Buildings to enter"
+listed_under = "Things to do"
+symbol = "🚪"
+position = { codec = "saints-row-3-saves.city-things", named = ["room"] }
+
+[[places]]
+name = "Shops to rob"
+listed_under = "Things to do"
+symbol = "💰"
+position = { codec = "saints-row-3-saves.city-things", named = ["till"] }
+note = "Hold a gun at the clerk to get what is in the till."
+
+[[places]]
+name = "Dancers"
+listed_under = "Things to do"
+symbol = "💃"
+position = { codec = "saints-row-3-saves.city-things", named = ["dancer"] }
+note = "The game puts people here who dance."
+
+[[places]]
+name = "Guitar players"
+listed_under = "Things to do"
+symbol = "🎸"
+position = { codec = "saints-row-3-saves.city-things", named = ["musician"] }
+note = "The game puts somebody with a guitar here."
+
+[[places]]
+name = "Garages, helipads and docks"
+listed_under = "Services"
+symbol = "🚗"
+position = { codec = "saints-row-3-saves.city-things", named = ["garage"] }
+note = "Each belongs to a crib, and is yours with it."
+
+[[places]]
+name = "Hospitals"
+listed_under = "Services"
+symbol = "🏥"
+position = { codec = "saints-row-3-saves.city-things", named = ["hospital"] }
+note = "You wake up at the nearest one after a death."
+
 # The character that stands for each category on a marker that is large enough.
 [symbols]
 missions = "🎬"

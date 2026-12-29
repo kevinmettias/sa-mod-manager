@@ -13,10 +13,12 @@ struct Layout
     /// Where the handles are in the section of the objects.
     handles_at: usize,
     object_align: usize,
+    /// How many bytes a count or a place in the file has.
+    number_bytes: usize,
 }
 
-const REMASTERED: Layout = Layout { section_head: 0x20, handles_at: 0x30, object_align: 16 };
-const ORIGINAL: Layout = Layout { section_head: 0xC, handles_at: 0x20, object_align: 4 };
+const REMASTERED: Layout = Layout { section_head: 0x20, handles_at: 0x30, object_align: 16, number_bytes: 8 };
+const ORIGINAL: Layout = Layout { section_head: 0xC, handles_at: 0x20, object_align: 4, number_bytes: 4 };
 /// Every section of the original has this bit in its id.
 const ORIGINAL_SECTION: u32 = 0x8000_0000;
 /// A section starts at a multiple of this.
@@ -126,23 +128,48 @@ fn split_property(bytes: &[u8]) -> Option<(u32, &[u8], &[u8])>
     return Some((name, value, bytes.get(next..).unwrap_or_default()));
 }
 
-/// Every object of a zone file. Most files have none: they hold the models only.
-pub(super) fn zone_objects(zone: &[u8]) -> Result<Vec<ZoneObject<'_>>, String>
+/// The sections of a zone file, each by its id with its contents.
+fn sections(zone: &[u8]) -> (Layout, impl Iterator<Item = Result<(u32, &[u8]), String>>)
 {
     let is_original = read_u32(zone, 0).is_some_and(|id| return id & ORIGINAL_SECTION != 0);
     let layout = if is_original { ORIGINAL } else { REMASTERED };
-    let mut objects = Vec::new();
     let mut rest = zone;
-    while let Some((id, size)) = read_u32(rest, 0).zip(read_u32(rest, 4))
-    {
+    let sections = std::iter::from_fn(move || {
+        let (id, size) = read_u32(rest, 0).zip(read_u32(rest, 4))?;
         let end = usize::try_from(size).ok().and_then(|size| return size.checked_add(layout.section_head));
-        let section = end.and_then(|end| return rest.get(layout.section_head..end)).ok_or("a section of the zone is cut off")?;
-        if id & !ORIGINAL_SECTION == OBJECT_SECTION
+        let Some(contents) = end.and_then(|end| return rest.get(layout.section_head..end)) else
         {
-            read_objects(section, layout, &mut objects)?;
-        }
+            rest = &[];
+            return Some(Err("a section of the zone is cut off".to_string()));
+        };
         let next = end.and_then(|end| return end.checked_next_multiple_of(SECTION_ALIGN));
         rest = next.and_then(|next| return rest.get(next..)).unwrap_or_default();
+        return Some(Ok((id & !ORIGINAL_SECTION, contents)));
+    });
+    return (layout, sections);
+}
+
+/// The contents of the first section with this id, and how many bytes its numbers have that
+/// say how many there are of something, or where something is.
+pub(super) fn section_with_numbers(zone: &[u8], wanted: u32) -> Option<(&[u8], usize)>
+{
+    let (layout, mut sections) = sections(zone);
+    let (_, contents) = sections.find_map(|section| return section.ok().filter(|(id, _)| return *id == wanted))?;
+    return Some((contents, layout.number_bytes));
+}
+
+/// Every object of a zone file. Most files have none: they hold the models only.
+pub(super) fn zone_objects(zone: &[u8]) -> Result<Vec<ZoneObject<'_>>, String>
+{
+    let mut objects = Vec::new();
+    let (layout, sections) = sections(zone);
+    for section in sections
+    {
+        let (id, contents) = section?;
+        if id == OBJECT_SECTION
+        {
+            read_objects(contents, layout, &mut objects)?;
+        }
     }
     return Ok(objects);
 }
@@ -326,7 +353,7 @@ mod tests
         assert_eq!(objects.len(), 2);
         for object in objects
         {
-            assert_eq!((object.handle, object.text(name_hash("ctg_object_name")), object.place()), (7, Some("Pier"), Some([3.5, -2.0])));
+            assert_eq!((object.handle, object.text(name_hash("ctg_object_name")), object.place().map(|spot| return spot.position)), (7, Some("Pier"), Some([3.5, -2.0])));
         }
         assert!(zone_objects(file.get(..file.len().saturating_sub(4)).expect("a part of it")).is_err());
     }

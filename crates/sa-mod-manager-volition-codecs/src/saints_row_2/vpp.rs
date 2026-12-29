@@ -46,6 +46,14 @@ pub trait FileSource
         out.truncate(written);
         return Ok(out);
     }
+
+    /// The first `unpacked` bytes of the zlib stream that begins in these bytes of an archive.
+    /// What follows them does no harm. A source that can do it faster does it itself.
+    fn read_zlib(&self, archive: &str, (offset, length): (u64, u64), unpacked: usize) -> Result<Vec<u8>, String>
+    {
+        let packed = self.read_archive_range(archive, offset, length)?;
+        return crate::saints_row_3::unpack_zlib(&packed, unpacked);
+    }
 }
 
 /// Parse a VPP_PC v4 archive index into lowercase entry names mapped to

@@ -2,13 +2,15 @@
 //! city are called, read from the zones of the city.
 
 use sa_mod_manager_volition_codecs::saints_row_2::NamedOutline;
-use sa_mod_manager_volition_codecs::saints_row_3::{City, CityFiles, city_identity, read_city};
+use sa_mod_manager_volition_codecs::saints_row_3::{City, CityFiles, city_identity, city_things, read_city};
 use sa_mod_manager_wasm_codec_guest::GameFolder;
 use sa_mod_manager_wasm_codec_guest::answers::parts_identity;
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use serde_json::{Value, json};
 
 pub(crate) const PLACES_CODEC: &str = "saints-row-3-saves.city-places";
+/// What no save counts.
+pub(crate) const THINGS_CODEC: &str = "saints-row-3-saves.city-things";
 /// The hoods by the names the game shows.
 pub(crate) const AREAS_CODEC: &str = "saints-row-3-saves.areas";
 /// The hoods and the blocks by the numbers of the save.
@@ -43,6 +45,22 @@ pub(crate) fn marker_positions() -> Value
     let heights: Vec<Option<f64>> = places.iter().map(|place| return place.spot.height).collect();
     let ids: Vec<String> = places.iter().map(|place| return place.number.to_string()).collect();
     return json!({ "positions": positions, "ids": ids, "heights": heights });
+}
+
+pub(crate) fn thing_positions() -> Value
+{
+    let things = city_things(&GameFolder, files()).unwrap_or_else(|reason| refuse(reason));
+    if things.is_empty()
+    {
+        refuse("the zones of the city have none of these places");
+    }
+    return json!({
+        "positions": things.iter().map(|thing| return thing.spot.position).collect::<Vec<_>>(),
+        "heights": things.iter().map(|thing| return thing.spot.height).collect::<Vec<_>>(),
+        "ids": things.iter().map(|thing| return thing.kind).collect::<Vec<_>>(),
+        "names": things.iter().map(|thing| return thing.name.as_str()).collect::<Vec<_>>(),
+        "notes": things.iter().map(|thing| return thing.note.as_deref()).collect::<Vec<_>>(),
+    });
 }
 
 fn texts(files: CityFiles) -> Vec<u8>

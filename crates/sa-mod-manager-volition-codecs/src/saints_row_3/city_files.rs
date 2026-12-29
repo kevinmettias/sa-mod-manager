@@ -6,10 +6,12 @@ use super::vpp::{each_nested_file, read_vpp6_entry_from};
 
 /// Where the archives are: in the Remastered, and in the original game.
 const FOLDERS: [&str; 2] = ["cache/", "packfiles/pc/cache/"];
-const CITY_ARCHIVE: &str = "sr3_city_0.vpp_pc";
+pub(super) const CITY_ARCHIVE: &str = "sr3_city_0.vpp_pc";
+/// The archive with what is there only close by: the rooms, the doors, most of the people.
+pub(super) const CITY_FROM_NEAR: &str = "sr3_city_1.vpp_pc";
 /// The expansions, which a game need not have.
 const EXPANSION_ARCHIVES: [&str; 3] = ["dlc1.vpp_pc", "dlc2.vpp_pc", "dlc3.vpp_pc"];
-const ZONE_EXTENSION: &str = "czn_pc";
+pub(super) const ZONE_EXTENSION: &str = "czn_pc";
 /// The English texts with the names of the hoods, and the archive they are in.
 const TEXT_ARCHIVE: &str = "misc.vpp_pc";
 const HOOD_TEXTS: &str = "hud_us.le_strings";
@@ -74,7 +76,7 @@ pub fn read_city<S: FileSource>(source: &S, files: CityFiles) -> Result<City, St
     let mut city = City::default();
     for archive in files.zones()
     {
-        each_nested_file(source, &archive, ZONE_EXTENSION, |zone| return city.add_zone(zone))?;
+        each_nested_file(source, &archive, ZONE_EXTENSION, |_| return true, |_, zone| return city.add_zone(zone))?;
     }
     return Ok(city);
 }
@@ -87,7 +89,7 @@ pub fn read_city<S: FileSource>(source: &S, files: CityFiles) -> Result<City, St
 pub fn city_identity<S: FileSource>(source: &S, files: CityFiles) -> Result<Vec<Vec<u8>>, String>
 {
     let mut parts = Vec::new();
-    for archive in files.zones().chain([format!("{}{TEXT_ARCHIVE}", files.folder)])
+    for archive in files.zones().chain([TEXT_ARCHIVE, CITY_FROM_NEAR].map(|name| return files.archive(name)))
     {
         let length = source.archive_len(&archive)?.unwrap_or(0);
         let start = match length

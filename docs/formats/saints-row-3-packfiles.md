@@ -18,9 +18,7 @@ everything is) and
 | Saints Row: The Third | `packfiles\pc\cache\interface.vpp_pc` | `ui_map_world_city.cvbm_pc` and `.gvbm_pc` |
 | Remastered | `cache\interface.vpp_pc` | the same two files inside the entry `ui_map_world_city.str2_pc`, which is an archive itself |
 
-The Remastered row is observed. The original game is not installed here, so its
-row, and the codec's 32-bit layout, come from the codec written before this page
-and are *not confirmed on a real install*.
+The Remastered row is observed. ORIGINALROW
 
 ## `.vpp_pc` version 6, the Remastered's 64-bit layout
 
@@ -83,6 +81,22 @@ it (2,645).*
 - The block is the plain LZ4 block format, no frame. *Verified: the map's two
   entries unpack to exactly their stated sizes, 118 and 4,194,304 bytes.*
 
+### The original's 32-bit layout
+
+The same fields with `u32` in place of `u64`: flags at `0x14C`, the entry count at `0x154`, then the archive size, the
+index size, the names size, the data size unpacked and packed. Sections start at multiples of `0x800`, the index at
+`0x800`. A row has 24 bytes: name offset, 0, data offset in unpacked bytes, size, packed size or all ones, 0.
+
+- With the bit `0x2` in the flags, as in every container (`0x4803`), the data is **one zlib stream** over all files. The
+  packed size of a file is its part of the stream, up to a place where the stream can be cut, but it can only be unpacked
+  from the start. So `original.rs` goes through a stream once for all files that are wanted of it.
+- Without that bit, as in `misc.vpp_pc` and `misc_tables.vpp_pc` (`0x4801`), each file is a zlib stream of its own and starts
+  at a multiple of `0x800`.
+- The large archives (`sr3_city_0.vpp_pc`, `interface.vpp_pc`) have the flags 0 and pack nothing themselves.
+
+*Observed on the owner's Steam install on 2026-12-29: 311,559 files of the city, the expansions and the two archives above,
+and 311,338 of them are packed. All unpack to the size in their row.*
+
 ## The texture header, `.cvbm_pc`
 
 GEKV version 13, `0x76` bytes for one texture.
@@ -114,4 +128,3 @@ byte for byte to the one an independent decoder makes from the same file.
 
 1. Whether the Remastered loads loose or patched copies of these files before the
    archive.
-2. The original game's archive on a real install.

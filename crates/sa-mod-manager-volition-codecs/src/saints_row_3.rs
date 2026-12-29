@@ -4,6 +4,7 @@
 
 mod city;
 mod city_files;
+mod city_things;
 mod hood_tree;
 mod peg;
 mod original;
@@ -17,6 +18,8 @@ pub mod world;
 mod zone_objects;
 
 pub use city::{City, CityPlace, Spot};
+pub use city_things::{CityThing, city_things};
+pub(crate) use original::unpack_zlib;
 pub use city_files::{CityFiles, city_identity, read_city};
 pub use vpp::{parse_vpp6_index, read_vpp6_entry_from};
 use crate::MapImage;

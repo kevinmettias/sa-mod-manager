@@ -7,7 +7,8 @@ use sa_mod_manager_road_network::{Road, RoadKind};
 
 use super::city_files::CityFiles;
 use super::vpp::{each_nested_place, read_place};
-use super::world::{ALWAYS_THERE, ALWAYS_THERE_ARCHIVE, Zone};
+use super::world::{ALWAYS_THERE, ALWAYS_THERE_ARCHIVE};
+use super::zone_objects::section_with_numbers;
 use crate::saints_row_2::FileSource;
 use crate::streets::{Lane, roads_of};
 use crate::{read_u16, read_u32};
@@ -20,7 +21,6 @@ const TRAFFIC: u32 = 0x2236;
 
 /// The section begins with a row for each of its lists: how many there are of it, and where
 /// it begins.
-const LIST_ROW: usize = 16;
 const LANES: usize = 0;
 const NODES: usize = 1;
 const NODE_BYTES: usize = 12;
@@ -54,8 +54,8 @@ pub fn city_roads<S: FileSource>(source: &S) -> Result<Vec<Road>, String>
         }
     })?;
     let place = place.ok_or_else(|| return format!("`{archive}` has no `{ZONE}`"))?;
-    let zone = Zone::new(read_place(source, &archive, place)?);
-    let lanes = zone.contents(TRAFFIC).and_then(lanes).ok_or_else(|| return format!("`{ZONE}` has no lanes in the form that is known"))?;
+    let zone = read_place(source, &archive, place)?;
+    let lanes = section_with_numbers(&zone, TRAFFIC).and_then(|(section, number_bytes)| return lanes(section, number_bytes)).ok_or_else(|| return format!("`{ZONE}` has no lanes in the form that is known"))?;
     let roads = roads_of(&lanes);
     return if roads.is_empty() { Err(format!("no lane of `{ZONE}` is a road")) } else { Ok(roads) };
 }
@@ -67,12 +67,12 @@ struct Lists<'a>
     lanes: &'a [[u8; LANE_BYTES]],
 }
 
-fn lanes(section: &[u8]) -> Option<Vec<Lane>>
+fn lanes(section: &[u8], number_bytes: usize) -> Option<Vec<Lane>>
 {
     let list = |number: usize, bytes: usize| {
-        let row = number.checked_mul(LIST_ROW)?;
+        let row = number.checked_mul(number_bytes)?.checked_mul(2)?;
         let count = usize::try_from(read_u32(section, row)?).ok()?;
-        let start = usize::try_from(read_u32(section, row.checked_add(8)?)?).ok()?;
+        let start = usize::try_from(read_u32(section, row.checked_add(number_bytes)?)?).ok()?;
         return section.get(start..start.checked_add(count.checked_mul(bytes)?)?);
     };
     let nodes = list(NODES, NODE_BYTES)?.as_chunks::<NODE_BYTES>().0.iter().map(|node| return place(node, 0)).collect::<Option<_>>()?;
@@ -226,6 +226,22 @@ mod tests
         assert!(street.line.iter().all(|place| return !near(*place, [97.0, 3.0], 5.0)), "it does not run into the corner");
         let highway = roads.iter().find(|road| return road.kind == RoadKind::Highway).expect("a highway");
         assert!(highway.one_way && highway.ends.iter().any(|end| return street.ends.contains(end)), "they meet");
+    }
+
+    #[test]
+    fn the_lists_of_the_original_game_have_shorter_numbers()
+    {
+        // One lane from the first node to the second: two rows, the nodes at 0x10, the lane at 0x28.
+        let numbers = [1_u32, 0x28, 2, 0x10].map(u32::to_le_bytes).concat();
+        let nodes = [[0.0_f32, 7.0, 0.0], [100.0, 7.0, 0.0]].concat().iter().flat_map(|number| return number.to_le_bytes()).collect::<Vec<u8>>();
+        let bend = [10.0_f32, 7.0, 0.0, 90.0, 7.0, 0.0].iter().flat_map(|number| return number.to_le_bytes()).collect::<Vec<u8>>();
+        let lane = [[0, 0, 1, 0].to_vec(), bend, STREET.to_le_bytes().to_vec(), vec![0xFF; 32]].concat();
+        let section = [numbers, nodes, lane].concat();
+        let head = |id: u32, size: usize| return [id | 0x8000_0000, size as u32, 0].map(u32::to_le_bytes).concat();
+        let zone = [head(0x2233, 4), vec![1; 4], head(TRAFFIC, section.len()), section].concat();
+        let (section, number_bytes) = section_with_numbers(&zone, TRAFFIC).expect("the section");
+        let roads = roads_of(&lanes(section, number_bytes).expect("its lanes"));
+        assert_eq!(roads.iter().map(|road| return road.kind).collect::<Vec<_>>(), [RoadKind::Street]);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # Saints Row: The Third: the city, for the map
 
 Where everything the save counts is in Steelport, and what the parts of the city are
-called. The codecs `saints-row-3-saves.city-places`, `.phone-places`, `.areas` and
+called. The codecs `saints-row-3-saves.city-places`, `.city-things`, `.phone-places`, `.areas` and
 `.outlines` rely on these facts. **Observed** means measured read-only on the owner's Steam install of Saints
 Row: The Third Remastered on 2026-12-28. Nothing from the game is committed: the places
 are read from the installed game, and tests build synthetic files in these layouts.
@@ -18,9 +18,12 @@ the picture of the map) and [saints-row-3-save.md](saints-row-3-save.md) (the sa
 | `misc.vpp_pc` | `hud_us.le_strings`, the English texts with the names of the hoods |
 
 The other archives of the city (`sr3_city_1`, `sr3_city_missions`) hold no zone with an
-object of use here. *Observed.* The original game has its archives in
-`packfiles\pc\cache\`. It is not installed here: whether its containers and its zones are
-the same is *not confirmed*.
+object that the save counts. *Observed.*
+
+The original game has its archives in `packfiles\pc\cache\`. They hold the same containers with the same objects:
+all 69 activities, 65 starts of missions, 64 shops, 33 hoods, 32 gang operations, 26 survivals, 10 cribs, 20 photo
+places, 90 script items, 606 trigger volumes and 154 blocks of the Remastered are there with the same handles.
+*Observed on the owner's Steam install on 2026-12-29.*
 
 ## The objects of a zone
 
@@ -56,6 +59,12 @@ names stand as text in the game's program: 41 of the 43 kinds of objects and 329
 properties have theirs there. *Observed*, by hashing every word in `SRTTR.exe`. This page
 and the codec use those names.
 
+The zones of the original game say the same in less room. A section has a head of 12 bytes (id, size, 0) and starts at a
+multiple of 4, and its id has the highest bit as well: `0x80002234`. Counts and places in the file have
+`u32` in place of `u64`, so a row of the list of lanes has 8 bytes. The handles are at `0x20` of the section, and each
+object is at the next multiple of 4. The tree of a hood has its planes at `0x10`. *Observed: all 667 zones with objects
+read to their end, and each of their 167,357 objects is in the table of its zone.*
+
 `object_smart_transform` is where an object stands: `f32` x, height and z, in some followed
 by a rotation. A hood and a block are at 0, 0, 0 and have a border instead.
 
@@ -87,6 +96,23 @@ share these 32 bits; none of them is something the save counts.
 The city has no pickup that comes back. Of the 90 `script_item` objects 60 are the collectibles, and the other 30
 (ropes, clapboards, a sword, the weapons of an expansion) stand in rooms of missions outside of the city. *Observed*,
 in all zones and the expansions.
+
+## Places without a number
+
+`city_things.rs` takes from the zones what no save counts. Containers with a `^` in their name are the city in some
+state of the story and are left out.
+
+| Place | Object | Found |
+|---|---|---|
+| Rooms | the container of `sr3_city_1` that has the room, at its `interior_volume`, or at its first `door` | 10 with a name in the codec |
+| Shops with a till | `shop_object` with a `shop_clerk`; `shop_holdup_min_cash` and `_max_cash` are what is in the till | 29 |
+| Garages, helipads, a hangar, a boat dock | `garage_info` whose `garage_type` begins with `crib`; those of a mechanic are in his shop | 10 |
+| Hospitals | `level_respawn`, where the player wakes up after a death | 4 |
+| Dancers, guitar players | `action_node_group` by the hash of its type; the names are in `action_node_groups.xtbl`. Those within 60 m are one place | 35 and 31 |
+
+Both editions have the same 119 places. *Observed.* The bar, the diner, the casino, the strip club and the warehouse have
+pool tables, dartboards, jukeboxes, pinball and arcade machines; whether any of them can be used was not found out. That the PR Center can be entered at any time, and that the police then come, is from
+[saintsrow.fandom.com](https://saintsrow.fandom.com/wiki/File:Nyte_Blayde_Returns_-_PR_Center_break_room.png).
 
 ## What the phone lists
 
@@ -219,8 +245,8 @@ the streets of the map. *Inferred from where the lanes lie:* what each flag mean
 
 A text is the `u32` hash of its id, then UTF-16 up to a zero, all little-endian. The bucket
 is the hash modulo their number. *Observed on the 21 English files of `misc.vpp_pc`.* The
-original game has `u32` in the buckets and lists by the layout of Saints Row 2; *not
-confirmed*. The codec tells the two apart by the first list, which begins where the buckets
+original game has `u32` in the buckets and lists by the layout of Saints Row 2, as *observed* in its
+`hud_us.le_strings`. The codec tells the two apart by the first list, which begins where the buckets
 end.
 
 ## The picture and the world
@@ -241,5 +267,6 @@ the picture. The other 4 are three stunt jumps and a barnstorming, which can be 
 
 ## Open questions
 
-1. The original game's containers, zones and texts on a real install.
-2. The game's own numbers for the corners of the picture.
+1. The game's own numbers for the corners of the picture.
+2. The models of the original game, for the city from above: its containers are packed as one stream each, which only the
+   map reads so far.

@@ -5,6 +5,8 @@ use crate::prelude::*;
 use super::zone_objects::read_f32;
 
 const PLANES_AT: usize = 0x20;
+/// The same in the original game, whose head has shorter numbers.
+const ORIGINAL_PLANES_AT: usize = 0x10;
 const PLANE_BYTES: usize = 16;
 const NODE_BYTES: usize = 6;
 /// The tree is one of solids. A flat map takes its cut at this height, which is
@@ -71,9 +73,13 @@ pub(super) fn ground_pieces(tree: &[u8]) -> Vec<Corners>
 fn pieces(tree: &[u8]) -> Option<Vec<Corners>>
 {
     let plane_bytes = usize::try_from(read_u32(tree, 0)?).ok()?.checked_mul(PLANE_BYTES)?;
-    let nodes_at = PLANES_AT.checked_add(plane_bytes)?;
+    // Two numbers that the file does not have yet end the head of the Remastered. The first
+    // plane of the original is there, and no plane is without a direction.
+    let is_empty = tree.get(ORIGINAL_PLANES_AT..PLANES_AT)?.iter().all(|byte| return *byte == 0);
+    let planes_at = if is_empty { PLANES_AT } else { ORIGINAL_PLANES_AT };
+    let nodes_at = planes_at.checked_add(plane_bytes)?;
     let node_bytes = usize::try_from(read_u32(tree, 4)?).ok()?.checked_mul(NODE_BYTES)?;
-    let planes = tree.get(PLANES_AT..nodes_at)?.as_chunks::<PLANE_BYTES>().0;
+    let planes = tree.get(planes_at..nodes_at)?.as_chunks::<PLANE_BYTES>().0;
     let nodes = tree.get(nodes_at..nodes_at.checked_add(node_bytes)?)?.as_chunks::<NODE_BYTES>().0;
     let mut pieces = Vec::new();
     let mut open = vec![(0_usize, vec![[-FAR, -FAR], [FAR, -FAR], [FAR, FAR], [-FAR, FAR]])];
@@ -151,6 +157,16 @@ mod tests
         let pieces = ground_pieces(&box_tree([-20.0, 5.0], [30.0, 45.0]));
         let [piece] = pieces.as_slice() else { panic!("one piece: {pieces:?}") };
         assert_eq!(bounds(piece).map(|number| return number.to_string()), ["-20", "30", "5", "45"]);
+    }
+
+    #[test]
+    fn the_tree_of_the_original_game_has_a_shorter_head()
+    {
+        let mut original = box_tree([-20.0, 5.0], [30.0, 45.0]);
+        let pieces = ground_pieces(&original);
+        original.drain(ORIGINAL_PLANES_AT..PLANES_AT);
+        assert_eq!(ground_pieces(&original), pieces);
+        assert_eq!(pieces.len(), 1);
     }
 
     #[test]

@@ -67,13 +67,6 @@ impl Zone
         }
     }
 
-    /// The contents of a section that is read somewhere else.
-    pub(in crate::saints_row_3) fn contents(&self, wanted: u32) -> Option<&[u8]>
-    {
-        let (start, end) = self.section(wanted)?;
-        return self.0.get(start..end);
-    }
-
     fn thing(&self, at: usize) -> Option<Thing>
     {
         let numbers = Numbers(&self.0);
