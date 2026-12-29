@@ -1,7 +1,9 @@
 use super::*;
 
 mod burglary;
+mod other_places;
 mod real_data;
+mod real_places;
 mod reward_vehicles;
 mod script_places;
 mod shops;

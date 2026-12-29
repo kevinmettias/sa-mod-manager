@@ -42,6 +42,9 @@ pub struct MarkerPosition
     pub end: Option<[f64; 2]>,
     /// The number by which a save tells it from the other places of the same item.
     pub choice: Option<i64>,
+    /// What the player calls this one place, and what there is to know of it.
+    pub name: Option<String>,
+    pub note: Option<String>,
 }
 
 /// A district of the game world: one polygon. A district in several parts has
@@ -152,6 +155,10 @@ struct MarkerPositionsResponse
     ends: Option<Vec<Option<[f64; 2]>>>,
     #[serde(default)]
     choices: Option<Vec<Option<i64>>>,
+    #[serde(default)]
+    names: Option<Vec<Option<String>>>,
+    #[serde(default)]
+    notes: Option<Vec<Option<String>>>,
 }
 
 #[derive(Deserialize)]
@@ -463,6 +470,8 @@ impl Codec<'_>
         {
             return Err(refuse(&format!("{} choices do not fit {} positions", choices.len(), positions.len())));
         }
+        let names = self.texts_of("names", response.names, positions.len())?;
+        let notes = self.texts_of("notes", response.notes, positions.len())?;
         let mut chosen = BTreeSet::new();
         for (id, choice) in ids.iter().zip(&choices).filter(|_| return has_choices)
         {
@@ -481,9 +490,25 @@ impl Codec<'_>
                 .zip(positions)
                 .zip(ends)
                 .zip(choices)
-                .map(|(((id, world), end), choice)| return MarkerPosition { id, world, end, choice })
+                .zip(names.into_iter().zip(notes))
+                .map(|((((id, world), end), choice), (name, note))| return MarkerPosition { id, world, end, choice, name, note })
                 .collect(),
         ));
+    }
+
+    /// A text for each position, or for none.
+    fn texts_of(&self, what: &str, texts: Option<Vec<Option<String>>>, positions: usize) -> Result<Vec<Option<String>>, PluginError>
+    {
+        let texts = texts.unwrap_or_else(|| return vec![None; positions]);
+        if texts.len() != positions
+        {
+            return Err(self.invalid(CodecOperation::MarkerPositions, &format!("{} {what} do not fit {positions} positions", texts.len())));
+        }
+        if texts.iter().flatten().any(|text| return text.trim().is_empty())
+        {
+            return Err(self.invalid(CodecOperation::MarkerPositions, &format!("one of the {what} is empty")));
+        }
+        return Ok(texts);
     }
 
     fn areas_in(&self, text: &str) -> Result<Option<Vec<NamedArea>>, PluginError>

@@ -105,7 +105,7 @@ item = [
 
     fn place(id: &str, x: f64) -> MarkerPosition
     {
-        return MarkerPosition { id: Some(id.to_string()), world: [x, 0.0], end: None, number: None };
+        return MarkerPosition { id: Some(id.to_string()), world: [x, 0.0], ..MarkerPosition::default() };
     }
 
     #[test]

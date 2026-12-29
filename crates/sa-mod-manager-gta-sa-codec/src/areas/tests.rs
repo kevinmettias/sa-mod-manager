@@ -1,32 +1,6 @@
 use super::*;
 use crate::text_file::key_hash;
-
-/// A text file with the texts of its first table and an empty second one.
-fn text_file(texts: &[(&str, &str)]) -> Vec<u8>
-{
-    let size = |bytes: &[u8]| return u32::try_from(bytes.len()).expect("a small section").to_le_bytes();
-    let mut data = Vec::new();
-    let mut keys = Vec::new();
-    for (key, text) in texts
-    {
-        keys.push([size(&data), key_hash(key).to_le_bytes()].concat());
-        data.extend([text.as_bytes(), &[0]].concat());
-    }
-    let keys = keys.concat();
-    let head = [4u16.to_le_bytes(), 8u16.to_le_bytes()].concat();
-    let table = |name: &[u8; 8], offset: u32| return [name.as_slice(), &offset.to_le_bytes()].concat();
-    let tables = [table(b"MAIN\0\0\0\0", 36), table(b"OTHER\0\0\0", 9999)].concat();
-    return [
-        head,
-        [b"TABL".as_slice(), &size(&tables)].concat(),
-        tables,
-        [b"TKEY".as_slice(), &size(&keys)].concat(),
-        keys,
-        [b"TDAT".as_slice(), &size(&data)].concat(),
-        data,
-    ]
-    .concat();
-}
+use crate::text_file::made_up::text_file;
 
 const ZONES: &[u8] = b"# comment\r\nzone\r\n\
 HARB1, 0, 10.0, -20.5, -89.0, 30.0, 40.0, 110.0, 1, HARBOR\r\n\

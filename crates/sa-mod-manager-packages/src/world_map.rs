@@ -40,8 +40,8 @@ pub struct MapImage
     pub rgba: Vec<u8>,
 }
 
-/// Where one checklist item is in the game world.
-#[derive(Clone, Debug, PartialEq)]
+/// Where one checklist item, or one place that is no item, is in the game world.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MarkerPosition
 {
     /// The checklist item's id, when the game files name the item. Without it
@@ -52,6 +52,9 @@ pub struct MarkerPosition
     pub end: Option<[f64; 2]>,
     /// The number by which a save tells it from the other places of the same item.
     pub number: Option<i64>,
+    /// What the player calls this one place, and what there is to know of it.
+    pub name: Option<String>,
+    pub note: Option<String>,
 }
 
 /// A district of the game world: one polygon. A district in several parts has

@@ -1,3 +1,4 @@
+use super::pickups::pickups;
 use super::script_positions::{PIGEON_MODEL, most_wanted, pigeons, stunt_jumps};
 use super::*;
 use crate::test_files::{
@@ -357,6 +358,57 @@ fn pigeons_are_the_pickups_with_the_pigeon_model_in_creation_order()
     let positions = pigeons(&scripts(&files));
 
     assert_eq!(positions, Ok(ItemPlaces::Listed(vec![[746.5, -2096.0], [-3.0, 4.25]])));
+}
+
+/// A pickup whose model is on the stack already.
+fn create_weapon(script: TestScript, rounds: i8, [x, y]: [f32; 2]) -> TestScript
+{
+    return script
+        .small(15)
+        .small(rounds)
+        .coordinate(x)
+        .coordinate(y)
+        .coordinate(9.5)
+        .coordinate(0.0)
+        .coordinate(0.0)
+        .coordinate(12.5)
+        .element(0, 1, 278)
+        .native_named(0x675E_5940, 10);
+}
+
+#[test]
+fn a_pickup_has_the_weapon_that_the_script_asked_a_model_for()
+{
+    // The model of a weapon is what a function works out from its number.
+    let (mut script, model_of) = TestScript::default().function(1, |body| return body);
+    let weapon = |script: TestScript, number: i8| return script.small(number).call(model_of).local(5).op(76, &[]).small(1).op(1, &[]);
+    script = create_weapon(weapon(script, 14), 30, [1.0, 2.0]);
+    script = create_weapon(script.op(41, &0x3FC6_2578_i32.to_le_bytes()), 2, [3.0, 4.0]);
+    script = create_weapon(script.op(41, &0x972D_AA10_u32.to_le_bytes()), 0, [5.0, 6.0]);
+    script = create_weapon(script.op(41, &PIGEON_MODEL.to_le_bytes()), 3, [7.0, 8.0]);
+    script = create_weapon(weapon(script, 3), 0, [9.0, 10.0]);
+    let files = script_files("initial.sco", script);
+
+    let found = pickups(&scripts(&files));
+
+    let told = |kind, place, name, note: Option<&str>| return Told { kind, place, name, note: note.map(str::to_string) };
+    assert_eq!(
+        found,
+        Ok(ItemPlaces::Told(vec![
+            told("weapon", [1.0, 2.0], "Assault rifle", Some("30 rounds")),
+            told("first-aid", [3.0, 4.0], "First aid", None),
+            told("armour", [5.0, 6.0], "Body armour", None),
+            told("weapon", [9.0, 10.0], "Knife", None),
+        ]))
+    );
+}
+
+#[test]
+fn a_script_that_creates_none_is_a_reason()
+{
+    let files = script_files("initial.sco", create_pickup(TestScript::default(), PIGEON_MODEL, [1.0, 2.0]));
+    let reason = pickups(&scripts(&files)).expect_err("no weapons").to_string();
+    assert_eq!(reason, "`initial.sco` creates no weapons, first aid or armour");
 }
 
 #[test]

@@ -62,10 +62,23 @@ pub(super) const IS_IN_VEHICLE: Command = command(0x00DD, &[Global, Integer]);
 /// whether the game draws the start marker there.
 pub(super) const IS_NEAR: Command = command(0x00FE, NEAR);
 pub(super) const IS_NEAR_ON_FOOT: Command = command(0x00FF, NEAR);
+/// The same on the ground alone, without the height: the point and two reaches.
+pub(super) const IS_NEAR_IN_PLANE: Command = command(0x00EC, &[Global, Number, Number, Float, Float, Integer]);
+/// Whether a character is near an object: the character, the object, two reaches.
+pub(super) const IS_NEAR_OBJECT: Command = command(0x0471, &[Global, Global, Float, Float, Integer]);
 const NEAR: &[Kind] = &[Global, Number, Number, Number, Float, Float, Float, Integer];
 /// Model, place, and the variable that keeps the object.
 pub(super) const CREATE_OBJECT: Command =
     command(0x029B, &[Integer, Number, Number, Number, Variable]);
+/// Model, how it comes back, place, and the global that keeps the pickup.
+pub(super) const CREATE_PICKUP: Command =
+    command(0x0213, &[Integer, Integer, Number, Number, Number, Global]);
+/// The same with the rounds before the place.
+pub(super) const CREATE_PICKUP_WITH_AMMO: Command =
+    command(0x032B, &[Integer, Integer, Integer, Number, Number, Number, Global]);
+/// The arrow that floats over a point: the point, a colour, and the global that
+/// keeps it.
+pub(super) const CREATE_MARKER: Command = command(0x0A40, &[Number, Number, Number, Integer, Global]);
 /// Place, text key, and the global that keeps the pickup.
 pub(super) const CREATE_LOCKED_PROPERTY: Command =
     command(0x0517, &[Number, Number, Number, Label, Global]);
@@ -207,6 +220,21 @@ impl Script
     pub(super) fn part_of(&self, call: &Call) -> usize
     {
         return self.names.partition_point(|(start, _)| return *start < call.end);
+    }
+
+    /// The name of a model that the script does not know by its number: it writes a
+    /// negative one, which counts in the list at the start of the file. A jump over
+    /// the globals leads to the jump over this list, and that is followed by a byte,
+    /// the number of names, and the names.
+    pub(super) fn model_name(&self, model: i32) -> Option<String>
+    {
+        const JUMP_BYTES: usize = 7;
+        const NAME_BYTES: usize = 24;
+        let place = usize::try_from(model.checked_neg()?).ok()?;
+        let list = usize::try_from(crate::read_i32(&self.bytes, 3)?).ok()?.checked_add(JUMP_BYTES)?.checked_add(1)?;
+        let count = usize::try_from(crate::read_u32(&self.bytes, list)?).ok()?;
+        let start = (place < count).then(|| return place.checked_mul(NAME_BYTES)?.checked_add(list)?.checked_add(4))??;
+        return label(self.bytes.get(start..start.checked_add(NAME_BYTES)?)?);
     }
 
     fn calls_in(&self, range: Range<usize>, wanted: &[&Command]) -> Vec<Call>

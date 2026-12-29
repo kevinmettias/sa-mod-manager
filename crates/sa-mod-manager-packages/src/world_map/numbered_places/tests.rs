@@ -38,7 +38,7 @@ fn save(bytes: [u8; 4]) -> AnnotatedLayout
 
 fn place(id: &str, number: Option<i64>, world: [f64; 2], end: Option<[f64; 2]>) -> MarkerPosition
 {
-    return MarkerPosition { id: Some(id.to_string()), world, end, number };
+    return MarkerPosition { id: Some(id.to_string()), world, end, number, ..MarkerPosition::default() };
 }
 
 /// The depot, and two passengers at 10 and 20 who go to 11 and 21.

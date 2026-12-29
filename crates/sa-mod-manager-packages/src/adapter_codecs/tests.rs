@@ -29,7 +29,7 @@ fn sandbox_fixture(name: &str, wat: &str) -> PathBuf
 
 fn unnamed(worlds: &[[f64; 2]]) -> Vec<MarkerPosition>
 {
-    return worlds.iter().map(|world| MarkerPosition { id: None, world: *world, end: None, number: None }).collect();
+    return worlds.iter().map(|world| MarkerPosition { id: None, world: *world, ..MarkerPosition::default() }).collect();
 }
 
 #[test]

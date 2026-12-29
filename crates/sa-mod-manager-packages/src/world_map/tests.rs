@@ -656,7 +656,7 @@ position = { codec = "demo.positions" }
 
 fn position(id: Option<&str>, world: [f64; 2]) -> MarkerPosition
 {
-    return MarkerPosition { id: id.map(str::to_string), world, end: None, number: None };
+    return MarkerPosition { id: id.map(str::to_string), world, ..MarkerPosition::default() };
 }
 
 /// The place shown for each item.
@@ -1032,7 +1032,7 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
          inside = { field = \"homes[2]\", position = { codec = \"demo.doors\" } }",
     )
     .expect("the door parses");
-    let door = |world: [f64; 2]| return MarkerPosition { id: None, world, end: None, number: None };
+    let door = |world: [f64; 2]| return MarkerPosition { id: None, world, ..MarkerPosition::default() };
     landmarks.doors.insert("demo.doors".to_string(), vec![door([7.0, 7.0]), door([8.0, 9.0])]);
     assert_eq!(shown(&indoors.players, &landmarks), [[8.0, 9.0]]);
 }

@@ -32,9 +32,16 @@ pub(crate) fn listed(found: MarkerPositions) -> Value
     {
         answer.insert("ids".to_string(), json!(found.ids));
     }
-    if !found.ends.is_empty()
+    if found.ends.iter().any(Option::is_some)
     {
         answer.insert("ends".to_string(), json!(found.ends));
+    }
+    for (field, texts) in [("names", found.names), ("notes", found.notes)]
+    {
+        if texts.iter().any(Option::is_some)
+        {
+            answer.insert(field.to_string(), json!(texts));
+        }
     }
     return Value::Object(answer);
 }

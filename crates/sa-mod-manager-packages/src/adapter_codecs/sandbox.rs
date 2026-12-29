@@ -21,7 +21,14 @@ pub(super) fn places(positions: Vec<host::MarkerPosition>) -> Vec<MarkerPosition
     return positions
         .into_iter()
         .map(|position| {
-            return MarkerPosition { id: position.id, world: position.world, end: position.end, number: position.choice };
+            return MarkerPosition {
+                id: position.id,
+                world: position.world,
+                end: position.end,
+                number: position.choice,
+                name: position.name,
+                note: position.note,
+            };
         })
         .collect();
 }

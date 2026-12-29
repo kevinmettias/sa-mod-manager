@@ -1,8 +1,9 @@
-//! Places that are read from the game's archive as well as from its files: the
-//! vehicles of the jobs, and the houses that can be broken into.
+//! Places that are read from the game's archives as well as from its files: the
+//! vehicles of the jobs, the houses that can be broken into, and what there is to do.
 
 use sa_mod_manager_gta_sa_codec::{
-    ArchivedSources, BURGLARY_HOUSE_CODEC, CodecError, MAIN_ARCHIVE, MarkerPositions, VEHICLE_JOB_CODEC,
+    ACTIVITY_CODEC, ArchivedSources, BURGLARY_HOUSE_CODEC, CodecError, MAIN_ARCHIVE, MarkerPositions, VEHICLE_JOB_CODEC,
+    activity_positions, activity_sources,
     burglary_house_positions, burglary_house_sources, vehicle_job_positions, vehicle_job_sources,
 };
 use sa_mod_manager_wasm_codec_guest::answers::files_identity;
@@ -24,9 +25,14 @@ pub(crate) struct ArchivedPlaces
     positions: Read<MarkerPositions>,
 }
 
-const CODECS: [ArchivedPlaces; 2] = [
+const CODECS: [ArchivedPlaces; 3] = [
     ArchivedPlaces { codec: VEHICLE_JOB_CODEC, sources: vehicle_job_sources, positions: vehicle_job_positions },
     ArchivedPlaces { codec: BURGLARY_HOUSE_CODEC, sources: burglary_house_sources, positions: burglary_house_positions },
+    ArchivedPlaces {
+        codec: ACTIVITY_CODEC,
+        sources: |read, _| return activity_sources(read, &read_range_exact),
+        positions: |read, _| return activity_positions(read, &read_range_exact),
+    },
 ];
 
 /// The codec with this id; `None` for one that needs no archive.

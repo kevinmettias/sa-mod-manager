@@ -93,11 +93,11 @@ impl OwnLayer
         {
             (Some(positions), None) =>
             {
-                positions.into_iter().map(|world| return MarkerPosition { id: None, world, end: None, number: None }).collect()
+                positions.into_iter().map(|world| return MarkerPosition { id: None, world, ..MarkerPosition::default() }).collect()
             }
             (None, Some(places)) =>
             {
-                places.into_iter().map(|(id, world)| return MarkerPosition { id: Some(id), world, end: None, number: None }).collect()
+                places.into_iter().map(|(id, world)| return MarkerPosition { id: Some(id), world, ..MarkerPosition::default() }).collect()
             }
             _ => return Err(format!("layer `{category}` needs either `positions` or `places`")),
         };

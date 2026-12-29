@@ -37,6 +37,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("feats", 3, activities::feats),
             ("pigeons", 200, script_positions::pigeons),
             ("most wanted", 30, script_positions::most_wanted),
+            ("pickups", 217, pickups::pickups),
         ],
     ),
     (
@@ -55,6 +56,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("helicopter tours", 5, script_positions::helicopter_tours),
             ("bridges", 14, script_positions::bridges),
             ("feats", 3, activities::lost_and_damned_feats),
+            ("pickups", 217, pickups::pickups),
         ],
     ),
     (
@@ -75,6 +77,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("bridges", 14, script_positions::bridges),
             ("feats", 7, activities::gay_tony_feats),
             ("booty calls", 10, activities::booty_calls),
+            ("pickups", 216, pickups::pickups),
         ],
     ),
 ];
@@ -184,6 +187,7 @@ fn a_real_install_gives_the_map_and_every_marker()
                 ItemPlaces::Spans(spans) => spans.iter().map(|span| return span.start).collect(),
                 ItemPlaces::Named(items) => items.iter().map(|(_, position)| *position).collect(),
                 ItemPlaces::Chosen(choices) => choices.iter().map(|choice| choice.place).collect(),
+                ItemPlaces::Told(told) => told.iter().map(|spot| spot.place).collect(),
             };
             let on_land = positions.iter().filter(|position| on_land(position)).count();
             eprintln!("{edition:?} {name}: {} found, {on_land} on drawn land", positions.len());

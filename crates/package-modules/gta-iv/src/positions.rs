@@ -8,7 +8,7 @@ use sa_mod_manager_wasm_codec_guest::answers::{files_identity, parts_identity};
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_rage_codecs::CodecError;
 use sa_mod_manager_rage_codecs::gta_iv::{
-    self, Choice, Edition, ItemPlaces, Scripts, activities, cab_jobs, characters, odd_jobs,
+    self, Choice, Edition, ItemPlaces, Scripts, activities, cab_jobs, characters, odd_jobs, pickups,
     police_cars, script_positions, story_missions,
 };
 use serde_json::{Value, json};
@@ -39,6 +39,7 @@ const BASE_READERS: &[(&str, Reader)] = &[
     ("helicopter-tour", script_positions::helicopter_tours),
     ("bridge", script_positions::bridges),
     ("feat", activities::feats),
+    ("pickup", pickups::pickups),
 ];
 
 const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
@@ -55,6 +56,7 @@ const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
     ("tlad-helicopter-tour", script_positions::helicopter_tours),
     ("tlad-bridge", script_positions::bridges),
     ("tlad-feat", activities::lost_and_damned_feats),
+    ("tlad-pickup", pickups::pickups),
 ];
 
 const GAY_TONY_READERS: &[(&str, Reader)] = &[
@@ -73,6 +75,7 @@ const GAY_TONY_READERS: &[(&str, Reader)] = &[
     ("tbogt-bridge", script_positions::bridges),
     ("tbogt-feat", activities::gay_tony_feats),
     ("tbogt-booty-call", activities::booty_calls),
+    ("tbogt-pickup", pickups::pickups),
 ];
 
 const EDITIONS: [(Edition, &[(&str, Reader)]); 3] = [
@@ -149,6 +152,12 @@ fn answer(places: ItemPlaces) -> Value
             json!({ "positions": positions, "ids": ids })
         }
         ItemPlaces::Chosen(choices) => chosen(&choices),
+        ItemPlaces::Told(told) => json!({
+            "positions": told.iter().map(|spot| return spot.place).collect::<Vec<_>>(),
+            "ids": told.iter().map(|spot| return spot.kind).collect::<Vec<_>>(),
+            "names": told.iter().map(|spot| return spot.name).collect::<Vec<_>>(),
+            "notes": told.iter().map(|spot| return spot.note.as_deref()).collect::<Vec<_>>(),
+        }),
     };
 }
 

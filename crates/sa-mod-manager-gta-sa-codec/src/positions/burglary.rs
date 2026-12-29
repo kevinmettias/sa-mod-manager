@@ -71,6 +71,7 @@ pub(super) fn starts(read: ReadFile<'_>) -> Result<MarkerPositions, CodecError>
         ids: vec![ITEM.to_string(); vans.len()],
         ends: vans.iter().map(|van| return nearest(&garages, *van)).collect(),
         positions: vans,
+        ..MarkerPositions::default()
     });
 }
 
@@ -109,7 +110,7 @@ pub fn burglary_house_positions(read: ReadFile<'_>, read_archive: ReadArchive<'_
     {
         return Err(CodecError::new(format!("codec `{BURGLARY_HOUSE_CODEC}` finds no house in the archive or the map files")));
     }
-    return Ok(MarkerPositions { positions, ids: Vec::new(), ends: Vec::new() });
+    return Ok(MarkerPositions { positions, ..MarkerPositions::default() });
 }
 
 /// Where the archive's placement files put one of the houses. The door is at most

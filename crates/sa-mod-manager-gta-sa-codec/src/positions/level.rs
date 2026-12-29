@@ -121,7 +121,7 @@ pub(super) fn definition_sources(read: ReadFile<'_>) -> Result<Vec<String>, Code
 
 /// The comma-separated rows of one section of a definition or placement file.
 /// A section runs from a line with its name to a line `end`.
-fn section_rows(text: &[u8], section: &str) -> Vec<Vec<String>>
+pub(super) fn section_rows(text: &[u8], section: &str) -> Vec<Vec<String>>
 {
     let mut rows = Vec::new();
     let mut inside = false;

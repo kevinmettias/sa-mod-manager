@@ -17,6 +17,7 @@ mod pause_map;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects)]
 mod police_car_tests;
+pub mod pickups;
 pub mod police_cars;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -41,7 +42,7 @@ mod world_tables;
 use crate::archive_cipher::ArchiveCipher;
 use crate::{CodecError, FileSource};
 
-pub use item_places::{Choice, ItemPlaces, Span};
+pub use item_places::{Choice, ItemPlaces, Span, Told};
 pub use map_icons::{MapIcon, icon_sources, map_icons};
 pub use pause_map::PauseMap;
 pub use scripts::{Edition, Scripts, position_source};

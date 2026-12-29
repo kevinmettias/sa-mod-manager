@@ -28,7 +28,8 @@ pub use barriers::{barrier_file, barrier_positions, is_barrier_codec};
 pub use closed_areas::{closed_area_sources, closed_areas};
 pub use map_icons::{ICON_FILE, MapIcon, map_icons};
 pub use positions::{
-    ArchivedSources, BURGLARY_HOUSE_CODEC, MarkerPositions, VEHICLE_JOB_CODEC, burglary_house_positions,
+    ACTIVITY_CODEC, ArchivedSources, BURGLARY_HOUSE_CODEC, MarkerPositions, VEHICLE_JOB_CODEC, activity_positions,
+    activity_sources, burglary_house_positions,
     burglary_house_sources, marker_positions, position_sources, vehicle_job_positions, vehicle_job_sources,
 };
 pub use radar::RadarMap;

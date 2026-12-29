@@ -2,11 +2,15 @@
 //! script and map files. Sources and proof: `docs/formats/gta-sa-progress.md`,
 //! "Positions".
 
+mod activities;
 mod archived_placements;
 mod burglary;
+mod entrances;
 mod landmarks;
 mod level;
 mod parked_cars;
+mod pickups;
+mod placed_objects;
 mod races;
 mod reward_vehicles;
 mod script;
@@ -15,9 +19,12 @@ mod starts;
 mod vehicle_jobs;
 
 use crate::CodecError;
+pub use activities::{ACTIVITY_CODEC, activity_positions, activity_sources};
 pub use burglary::{BURGLARY_HOUSE_CODEC, burglary_house_positions, burglary_house_sources};
+use entrances::ENTRANCE_CODEC;
 use level::{LEVEL_FILE, LevelFile};
 pub(crate) use level::{ZONE_FILE, Zone, placement_rows, placement_sources, zones};
+use pickups::PICKUP_CODEC;
 use script::{
     ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
 };
@@ -34,7 +41,7 @@ const STREAMED_SCRIPTS: &str = "data/script/script.img";
 pub(crate) type ReadFile<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 
 /// The world positions behind one position codec.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MarkerPositions
 {
     pub positions: Vec<[f64; 2]>,
@@ -44,6 +51,11 @@ pub struct MarkerPositions
     /// Where the item at each position ends: the landing of a stunt jump. `None`
     /// for an item that ends where it begins. Empty when the items have no end.
     pub ends: Vec<Option<[f64; 2]>>,
+    /// What the player calls each position. Empty when they have no names of their
+    /// own.
+    pub names: Vec<Option<String>>,
+    /// What there is to know of each position. Empty when there is nothing.
+    pub notes: Vec<Option<String>>,
 }
 
 /// What the places of a codec that reads the archive come from, to notice when it
@@ -76,6 +88,40 @@ impl Marker
     }
 }
 
+/// A place that is no item of the checklist: something to do, a door, a pickup.
+#[derive(Clone, Debug, PartialEq)]
+struct Spot
+{
+    /// What it is one of.
+    id: &'static str,
+    place: [f64; 2],
+    end: Option<[f64; 2]>,
+    name: Option<String>,
+    note: Option<String>,
+}
+
+impl Spot
+{
+    const fn new(id: &'static str, place: [f64; 2]) -> Self
+    {
+        return Self { id, place, end: None, name: None, note: None };
+    }
+}
+
+fn listed_spots(spots: Vec<Spot>) -> MarkerPositions
+{
+    let mut listed = MarkerPositions::default();
+    for spot in spots
+    {
+        listed.positions.push(spot.place);
+        listed.ids.push(spot.id.to_string());
+        listed.ends.push(spot.end);
+        listed.names.push(spot.name);
+        listed.notes.push(spot.note);
+    }
+    return listed;
+}
+
 /// How the places of one checklist category are found.
 enum Source
 {
@@ -105,9 +151,13 @@ enum Source
     /// The doors of the shops and the garages that tune cars, by the list of goods that
     /// each sells.
     Shops,
+    /// The doors outside, each under what it is.
+    Entrances,
+    /// What lies on the map and comes back after it was taken.
+    Pickups,
 }
 
-const CODECS: [(&str, Source); 27] = [
+const CODECS: [(&str, Source); 29] = [
     ("gta-sa.tag-positions", Source::GangTags),
     ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
     ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
@@ -135,6 +185,8 @@ const CODECS: [(&str, Source); 27] = [
     ("gta-sa.reward-vehicle-positions", Source::RewardVehicles),
     ("gta-sa.door-positions", Source::Doors),
     ("gta-sa.shop-positions", Source::Shops),
+    (ENTRANCE_CODEC, Source::Entrances),
+    (PICKUP_CODEC, Source::Pickups),
 ];
 
 fn source(codec_id: &str) -> Result<&'static Source, CodecError>
@@ -183,6 +235,11 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
         Source::Girlfriends => landmarks::girlfriends(&script()?),
         Source::RewardVehicles => reward_vehicles::markers(&script()?),
         Source::Shops => shops::markers(read)?,
+        Source::Entrances | Source::Pickups =>
+        {
+            let spots = if matches!(source(codec_id)?, Source::Pickups) { pickups::pickup_positions(read)? } else { entrances::entrance_positions(read)? };
+            return if spots.positions.is_empty() { Err(nothing_found(codec_id, read)?) } else { Ok(spots) };
+        }
         Source::Burglary =>
         {
             let vans = burglary::starts(read)?;
@@ -208,7 +265,7 @@ fn named(markers: Vec<Marker>) -> MarkerPositions
     return MarkerPositions {
         positions,
         ids,
-        ends: Vec::new(),
+        ..MarkerPositions::default()
     };
 }
 
@@ -216,8 +273,7 @@ fn in_checklist_order(positions: Vec<[f64; 2]>) -> MarkerPositions
 {
     return MarkerPositions {
         positions,
-        ids: Vec::new(),
-        ends: Vec::new(),
+        ..MarkerPositions::default()
     };
 }
 
@@ -246,6 +302,14 @@ pub fn position_sources(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<String
     if matches!(source, Source::Burglary)
     {
         return burglary::start_sources(read);
+    }
+    if matches!(source, Source::Entrances)
+    {
+        return entrances::entrance_sources(read);
+    }
+    if matches!(source, Source::Pickups)
+    {
+        return pickups::pickup_sources(read);
     }
     let mut sources: Vec<String> = match source
     {

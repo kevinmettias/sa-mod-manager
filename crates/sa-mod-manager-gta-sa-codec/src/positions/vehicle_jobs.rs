@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 pub const VEHICLE_JOB_CODEC: &str = "gta-sa.vehicle-job-positions";
 
 /// The line of the trains. The others are for trams and for missions.
-const TRACK_FILE: &str = "data/paths/tracks.dat";
+pub(super) const TRACK_FILE: &str = "data/paths/tracks.dat";
 
 /// How the vehicle of a job is found.
 enum Found
@@ -179,7 +179,7 @@ fn ground_between(left: &ParkedCar, right: &ParkedCar) -> f64
 
 /// The stations of the line: a row is a point of the track, `x`, `y`, `z` and
 /// whether trains stop there.
-fn stations(track: &[u8]) -> Vec<[f64; 2]>
+pub(super) fn stations(track: &[u8]) -> Vec<[f64; 2]>
 {
     let text = String::from_utf8_lossy(track);
     return text

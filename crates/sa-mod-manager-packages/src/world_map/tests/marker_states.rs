@@ -149,7 +149,7 @@ fn a_marker_moves_when_a_newer_save_has_another_place_for_its_item()
     let (second, _, _) = read(&[0, 1, 0, 0]);
     let mut marker = markers(&progress, &report).into_iter().find(|marker| return marker.category == "homes").expect("a home");
     let positions: Vec<MarkerPosition> = [(0, [5.0, 5.0]), (1, [6.0, 6.0])]
-        .map(|(number, world)| return MarkerPosition { id: Some(marker.item_id.clone()), world, end: Some([world[0], 0.0]), number: Some(number) })
+        .map(|(number, world)| return MarkerPosition { id: Some(marker.item_id.clone()), world, end: Some([world[0], 0.0]), number: Some(number), ..MarkerPosition::default() })
         .into();
     let chosen_by = ChosenBy::Fields { place: "homes[{}]".to_string(), end: None };
     let places = NumberedPlaces::of_items(&chosen_by, &[marker.item_id.as_str()], &positions, false);

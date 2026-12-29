@@ -14,6 +14,18 @@ pub enum ItemPlaces
     /// An id that comes again has further places for the same item.
     Named(Vec<(String, Point)>),
     Chosen(Vec<Choice>),
+    /// Places of several kinds that are no items of a checklist.
+    Told(Vec<Told>),
+}
+
+/// A place with what is there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Told
+{
+    pub kind: &'static str,
+    pub place: Point,
+    pub name: &'static str,
+    pub note: Option<String>,
 }
 
 /// Where an item begins and where it ends, such as a jump.

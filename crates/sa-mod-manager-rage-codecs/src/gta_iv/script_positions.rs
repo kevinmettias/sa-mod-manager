@@ -12,7 +12,10 @@ use super::script_places::{Point, constant_point, element_points, stored_point};
 use super::scripts::Scripts;
 
 const STUNT_JUMP_SCRIPT: &str = "stunt.sco";
-const PICKUP_SCRIPT: &str = "initial.sco";
+pub(super) const PICKUP_SCRIPT: &str = "initial.sco";
+/// Creates a pickup: model, how it comes back, the rounds, its position and turn,
+/// then where to keep it.
+pub(super) const CREATE_PICKUP: u32 = 0x675E_5940;
 const POLICE_DATABASE_SCRIPT: &str = "main.sco";
 const BRIDGE_SCRIPT: &str = "stat_bridge.sco";
 const HELICOPTER_TOUR_SCRIPT: &str = "manhat_heli_tours.sco";
