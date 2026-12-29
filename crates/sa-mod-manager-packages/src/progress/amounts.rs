@@ -5,7 +5,7 @@ use crate::prelude::*;
 use super::achievements::whole;
 use super::element_state::ElementState;
 use super::save_fields::SaveFields;
-use super::state::ItemState;
+use super::state::{ItemState, sum_of};
 use super::state_schema::{StateSchema, resolve_amount_state};
 use super::steps::ItemSteps;
 
@@ -38,6 +38,8 @@ pub(super) struct AmountSpec
 enum Held
 {
     Field(String),
+    /// In several fields that count together.
+    Sum(Vec<String>),
     /// In the records that are found by a value they hold.
     Element(ElementState),
 }
@@ -57,6 +59,7 @@ impl AmountSchema
             {
                 (Some(Held::Element(element.clone())), element.condition.threshold())
             }
+            Some(ItemState::Sum { paths, at_least }) => (Some(Held::Sum(paths.clone())), Some(*at_least)),
             _ => (None, None),
         };
         let own = self.field.clone().map(Held::Field);
@@ -89,6 +92,7 @@ impl AmountSpec
         let number = match &self.held
         {
             Held::Field(path) => fields.value(path)?.as_f64(),
+            Held::Sum(paths) => sum_of(paths, fields),
             Held::Element(element) => element.number(fields),
         };
         let held = whole(number?);

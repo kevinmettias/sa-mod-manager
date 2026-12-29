@@ -396,8 +396,8 @@ impl<'a> MarkPlanner<'a>
                 self.mark_in_list(list, value, done)?;
                 None
             }
-            ItemState::Exceeds { .. } if !rule.with.is_empty() => None,
-            ItemState::Exceeds { .. } => return Err("it follows from other figures of the save".to_string()),
+            ItemState::Exceeds { .. } | ItemState::Sum { .. } if !rule.with.is_empty() => None,
+            ItemState::Exceeds { .. } | ItemState::Sum { .. } => return Err("it follows from other figures of the save".to_string()),
         };
         return self.write_linked(rule, record.as_deref(), own, done, 1);
     }
@@ -433,7 +433,7 @@ impl<'a> MarkPlanner<'a>
                 _ => None,
             },
             ItemState::Handle(handle) => handle.live_element(&self.fields),
-            ItemState::Contains { .. } => None,
+            ItemState::Contains { .. } | ItemState::Sum { .. } => None,
         };
     }
 
@@ -561,6 +561,15 @@ impl<'a> MarkPlanner<'a>
             {
                 (_, true) => at_least.clone(),
                 (ConditionValue::Integer(value), false) => ConditionValue::Integer(value.saturating_sub(1)),
+                _ => return Err(unclear()),
+            }
+        }
+        else if let Some(at_most) = &condition.at_most
+        {
+            match (at_most, meets)
+            {
+                (_, true) => at_most.clone(),
+                (ConditionValue::Integer(value), false) => ConditionValue::Integer(value.saturating_add(1)),
                 _ => return Err(unclear()),
             }
         }

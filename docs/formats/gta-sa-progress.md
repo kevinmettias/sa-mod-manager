@@ -671,7 +671,12 @@ None of this gives a point. All of it is in the statistics (block 16; `stats.flo
 | Gambling | 81 | every bet adds its dollars × 0.001, won or lost; tables ask for 1, 10, 100 or 1,000 |
 | Invited in by a girlfriend | 187 | the main script counts it after a date |
 | Busted, wasted, drowned | 133, 121, 170 | the program counts them |
-| Total respect, sex appeal | 64, 25 | the program works them out, up to 1,000 |
+| Total respect, sex appeal, fat | 64, 25, 21 | the program works them out, up to 1,000 |
+| $6,969 on clothes, hair and tattoos | 14, 30, 31 | the fashion, tattoo and hairdressing budgets, added up |
+| A Grove Street tattoo | flags 476 and 496 to 498 of block 22 | one of the four is bought; see the next section |
+| 30 territories taken over | 234 | the program counts them |
+| A date with every girlfriend | 186, "Number of girls dated" | the main script adds one for each girl who becomes a girlfriend |
+| The whole map explored | `zone.opened_map_sectors` in block 10 | 100 squares; see "Overlays" of the map |
 
 *Confidence: documented by the scripts; verified for dancing, both weights and the stunt, which are 6,120, 320, 110
 and 3 in the owner's save. Source: `main.scm` and `script.img` of the PC version, read with the command table of
@@ -689,12 +694,56 @@ What the save does not show, so that nobody has to look again:
 - **Bets:** the most won and lost at once (38, 39) are kept for all games together, so a win at the
   wheel, the races or roulette cannot be told apart.
 - **Other trophies:** meals and resprays are counted without the place or the stars, and clothes, hair and tattoos
-  in three sums. A mission done without being seen, or a day without a crime, leaves nothing. Maximum
-  weight works against sex appeal and is left out.
+  in three sums, so a visit to one shop is not told. A mission done without being seen, a day without a crime, a
+  stealth kill (statistic 155 has a name, but neither the program nor a script writes it) or six stars leaves nothing.
+- **Failed missions:** the attempts (146) also count the side missions, which nobody passes, so more attempts than
+  passed missions (147) prove no failure.
+- **The ski mask** (flag 424) is given in "Home Invasion" and in the burglary job. No shop sells it and no wardrobe
+  lists it, so it is no item.
+
+## Shops, outfits and arcade machines
+
+None of this gives a point.
+
+**What was bought.** `CShopping` keeps one flag for each line of the section `prices` in `data/shopping.dat`, in
+its order: 170 car parts, 258 clothes, 33 haircuts, 48 tattoos, 15 meals and 20 weapons, 544 in all. Block 22 has
+their number (`shopping.size`) and then the flags (`shopping.flag`). Opcode 0790 (`BUY_ITEM`) sets one, and so does
+opcode 0784 for clothes that a script gives; the wardrobe offers exactly what is flagged. *Verified: a save right
+after the first mission has the flags of the tank top, jeans, sneakers and haircut that the first script gives, and
+one pizza. The other save has 31, and $100 for the bass boost are what its budget for cars holds beside a color and a
+paint job, which have no flag.*
+
+- An item of the checklist is what a shop in the section `shops` sells. Left out are the plain body parts, the ski
+  mask, a tattoo and four weapons that no shop has, three meals nobody sells, and the right side skirt, which
+  comes with the left one (`carmods.dat`, section `link`).
+- The names are the game's own (`american.gxt`). A part that `carmods.dat` gives to one car has its name before it.
+- A mod that adds goods to `shopping.dat` moves every flag after them, so the lists are only for a save with 544.
+- **When the shops open** is what the scripts do with `SWITCH_ENTRY_EXIT` and `ACTIVATE_GARAGE`: food, barbers and
+  tattoos after "Ryder", Binco, ProLaps and SubUrban after "Nines and AKs", Ammu-Nation after "Doberman", Loco Low Co.
+  after "Cesar Vialpando", Zip after "Are You Going to San Fierro?", Wheel Arch Angels after "Zeroing In", Victim
+  with the call after "Learning to Fly", Didier Sachs after "Saint Mark's Bistro".
+- **Ammu-Nation** (`ammu.scm`) sells the first six goods of its list at first. Each of ten missions adds the next one.
+
+**Special outfits** are eight globals of the script, which the wardrobe asks for: 2555 gimp suit ("Key to Her
+Heart"), 2556 valet ("555 WE TIP"), 2557 croupier ("Breaking the Bank at Caligula's"), and at 100% with a
+girlfriend 2558 cop (Barbara), 2559 rural (Helena), 2560 racing (Michelle), 2561 medic (Katie) and 2562 pimp (Denise).
+
+**Arcade machines.** Four mission scripts each keep the ten best scores in globals that are saved. They fill the
+table with made-up scores when the machine is played for the first time, and a score enters above one it beats.
+
+| Game | Script | Scores | Best of the made-up ones |
+|---|---|---|---|
+| They Crawled From Uranus | mission 3 | 5355 to 5364 | 250,000 |
+| Duality, light | mission 4 | 5436 to 5445 | 10,000 |
+| Duality, dark | mission 4 | 5426 to 5435 | -10,000 |
+| Go Go Space Monkey | mission 5 | 2062 to 2071 | 1,000 |
+| Let's Get Ready to Bumble | mission 6 | 2142 to 2151 | 1,000 |
+
+*Confidence: documented by the scripts; verified for Duality, whose two tables stand in a save in which it was
+played once.*
 
 ## Not in the checklist
 
-- **Arcade records** award no point of their own and have no proven state here.
 - **Burger Shot deliveries** are the Las Venturas courier missions, which count and
   are in the checklist.
 - **Rampages (stat 168) and hidden packages (stat 321)**: the stats exist, but

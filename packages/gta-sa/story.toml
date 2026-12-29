@@ -1187,6 +1187,36 @@ note = "Take a girlfriend home after a date that went well."
 [[available]]
 items = ["trophies/kills", "trophies/busted", "trophies/drowned"]
 
+[[available]]
+items = ["trophies/metrosexual"]
+note = "What you spend in clothes shops, at the barber's and in tattoo parlors counts together."
+
+[[available]]
+items = ["trophies/represent"]
+after = ["missions_los_santos/ryder"]
+place = "The tattoo parlors in Idlewood and Willowfield"
+
+[[available]]
+items = ["trophies/territories-taken"]
+after = ["missions_los_santos/doberman"]
+
+[[available]]
+items = ["trophies/all-dated"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "The game counts a girlfriend once she goes out with you."
+
+[[available]]
+items = ["trophies/million"]
+note = "The trophy also asks for every territory and every property."
+
+[[available]]
+items = ["trophies/weight"]
+note = "Eat at every fast food shop. It costs sex appeal, so save, take the trophy and train it off again."
+
+[[available]]
+items = ["feats/explored-map"]
+note = "The menu map clears a square when you have been in it. The corners of the sea count too."
+
 # -----------------------
 # Gyms and shooting range
 # -----------------------
@@ -1550,3 +1580,432 @@ place = "At first the Ammu-Nation in Blueberry; the marker is her home"
 needs = ["A slim build"]
 reward = "A chainsaw, a flamethrower, a pistol and Molotovs at her farm. Her car keys at 50%, a gift in your wardrobe at 100%"
 note = "All 50 oysters bring her back when you lose her."
+
+# --------------------------------------
+# Shops, special outfits and arcade games
+# --------------------------------------
+
+# The script opens the doors: `SWITCH_ENTRY_EXIT` for each kind of shop, `ACTIVATE_GARAGE` for the garages.
+
+[[available]]
+items = [
+    "clothes/binco-white-tank", "clothes/binco-black-tank", "clothes/binco-green-hoody",
+    "clothes/binco-white-t-shirt", "clothes/binco-l-s-t-shirt", "clothes/binco-sharps-t-shirt",
+    "clothes/binco-green-shirt", "clothes/binco-checkered-shirt", "clothes/binco-combat-jacket",
+    "clothes/binco-eris-t-shirt", "clothes/binco-eris-t-shirt-2", "clothes/binco-track-top",
+    "clothes/binco-black-boxers", "clothes/binco-heart-boxers", "clothes/binco-woodland-camo",
+    "clothes/binco-urban-camo", "clothes/binco-gray-pants", "clothes/binco-olive-pants",
+    "clothes/binco-sweat-pants", "clothes/binco-blue-jeans", "clothes/binco-track-pants",
+    "clothes/binco-beige-pants", "clothes/binco-green-jeans", "clothes/binco-grn-track-pants",
+    "clothes/binco-sandals", "clothes/binco-sandal-socks", "clothes/binco-flip-flops",
+    "clothes/binco-cowboy-boots", "clothes/binco-hi-top-kicks", "clothes/binco-hi-top-sneaks",
+    "clothes/binco-green-low-tops", "clothes/binco-blue-low-tops", "clothes/binco-black-low-tops",
+    "clothes/binco-joke-glasses", "clothes/binco-joke-mask", "clothes/binco-eyepatch", "clothes/binco-red-rag",
+    "clothes/binco-blue-rag", "clothes/binco-green-rag", "clothes/binco-black-rag", "clothes/binco-pink-watch",
+    "clothes/binco-yellow-watch", "clothes/binco-dogtags", "clothes/binco-africa-pendant",
+    "clothes/binco-red-rag-back", "clothes/binco-blue-rag-back", "clothes/binco-green-rag-back",
+    "clothes/binco-black-rag-back", "clothes/binco-red-rag-front", "clothes/binco-blue-rag-front",
+    "clothes/binco-black-rag-front", "clothes/binco-green-rag-front", "clothes/binco-watch-cap",
+    "clothes/binco-trucker-hat", "clothes/binco-cowboy-hat", "clothes/binco-leopard-cowboy",
+]
+after = ["missions_los_santos/nines-and-aks"]
+place = "Binco: Ganton, Las Venturas and San Fierro"
+
+[[available]]
+items = [
+    "clothes/prolaps-rimmers-jacket", "clothes/prolaps-r-star-jacket", "clothes/prolaps-dribblers-vest",
+    "clothes/prolaps-saints-shirt", "clothes/prolaps-69ers-t-shirt", "clothes/prolaps-prolaps-t-shirt",
+    "clothes/prolaps-prolaps-black-t", "clothes/prolaps-bandits-top", "clothes/prolaps-track-top",
+    "clothes/prolaps-leisure-top", "clothes/prolaps-slappers-top", "clothes/prolaps-baseball-t",
+    "clothes/prolaps-track-pants", "clothes/prolaps-blk-track-pants", "clothes/prolaps-blu-track-pants",
+    "clothes/prolaps-ball-shorts", "clothes/prolaps-boxing-shorts", "clothes/prolaps-dribbler-shorts",
+    "clothes/prolaps-leisure-pants", "clothes/prolaps-mid-top-sneaker", "clothes/prolaps-black-hi-tops",
+    "clothes/prolaps-blue-hi-tops", "clothes/prolaps-green-hi-tops", "clothes/prolaps-red-sneakers",
+    "clothes/prolaps-blue-sneakers", "clothes/prolaps-white-sneakers", "clothes/prolaps-white-mid-tops",
+    "clothes/prolaps-black-mid-tops", "clothes/prolaps-boxing-shoes", "clothes/prolaps-stop-watch",
+    "clothes/prolaps-saints-chain", "clothes/prolaps-pro-laps-white", "clothes/prolaps-pro-laps-black",
+    "clothes/prolaps-aviators", "clothes/prolaps-sun-glasses", "clothes/prolaps-green-cap",
+    "clothes/prolaps-grn-cap-back", "clothes/prolaps-grn-cap-side", "clothes/prolaps-grn-cap-tilt",
+    "clothes/prolaps-grn-cap-up", "clothes/prolaps-boxing-helmet", "clothes/prolaps-hockey-mask",
+    "clothes/prolaps-fullface-helmet", "clothes/prolaps-motox-helmet", "clothes/prolaps-helmut",
+]
+after = ["missions_los_santos/nines-and-aks"]
+place = "ProLaps: Rodeo in Los Santos, and Las Venturas"
+
+[[available]]
+items = [
+    "clothes/suburban-white-heat-t", "clothes/suburban-bobo-ape-t", "clothes/suburban-red-bobo-t",
+    "clothes/suburban-base-5-t", "clothes/suburban-suburban-t", "clothes/suburban-mercury-hood",
+    "clothes/suburban-base-5-hood", "clothes/suburban-rockstar-hood", "clothes/suburban-vest-t-shirt",
+    "clothes/suburban-grn-windbreaker", "clothes/suburban-blk-windbreaker", "clothes/suburban-rockstar-sweat",
+    "clothes/suburban-gray-shorts", "clothes/suburban-olive-shorts", "clothes/suburban-gray-chonglers",
+    "clothes/suburban-green-chonglers", "clothes/suburban-red-chonglers", "clothes/suburban-blue-chonglers",
+    "clothes/suburban-green-shorts", "clothes/suburban-red-jeans", "clothes/suburban-black-hi-tops",
+    "clothes/suburban-red-hi-tops", "clothes/suburban-orange-hi-tops", "clothes/suburban-white-low-tops",
+    "clothes/suburban-gray-low-tops", "clothes/suburban-black-low-tops", "clothes/suburban-white-hi-tops",
+    "clothes/suburban-strap-sneakers", "clothes/suburban-red-tint", "clothes/suburban-blue-tint",
+    "clothes/suburban-silver-cuban", "clothes/suburban-l-s-chain", "clothes/suburban-face-watch",
+    "clothes/suburban-face-black", "clothes/suburban-red-cap", "clothes/suburban-red-cap-back",
+    "clothes/suburban-red-cap-side", "clothes/suburban-red-cap-tilt", "clothes/suburban-red-cap-up",
+    "clothes/suburban-blue-cap", "clothes/suburban-blue-cap-back", "clothes/suburban-blue-cap-side",
+    "clothes/suburban-blue-cap-tilt", "clothes/suburban-blue-cap-up", "clothes/suburban-black-skully",
+    "clothes/suburban-green-skully",
+]
+after = ["missions_los_santos/nines-and-aks"]
+place = "SubUrban: Jefferson in Los Santos, and one in each other city"
+
+[[available]]
+items = [
+    "clothes/zip-blue-hoody", "clothes/zip-black-hoody", "clothes/zip-striped-t-shirt",
+    "clothes/zip-brown-shirt", "clothes/zip-sky-blue-shirt", "clothes/zip-yellow-shirt",
+    "clothes/zip-gray-shirt", "clothes/zip-plaid-shirt", "clothes/zip-cream-logo-t", "clothes/zip-gray-logo-t",
+    "clothes/zip-jean-jacket", "clothes/zip-bowling-shirt", "clothes/zip-beige-khakis",
+    "clothes/zip-olive-khakis", "clothes/zip-black-khakis", "clothes/zip-blue-khakis",
+    "clothes/zip-beige-shorts", "clothes/zip-blue-shorts", "clothes/zip-gray-boots", "clothes/zip-red-boots",
+    "clothes/zip-brown-boots", "clothes/zip-hiking-boots", "clothes/zip-leaf-chain", "clothes/zip-gold-cuban",
+    "clothes/zip-zip-blue", "clothes/zip-zip-gold", "clothes/zip-black-shades", "clothes/zip-brown-shades",
+    "clothes/zip-black-sun-hat", "clothes/zip-plaid-sun-hat", "clothes/zip-cap", "clothes/zip-cap-back",
+    "clothes/zip-cap-side", "clothes/zip-cap-tilted", "clothes/zip-cap-rim-up",
+]
+after = ["missions_badlands/are-you-going-to-san-fierro"]
+place = "Zip: Downtown in Los Santos and San Fierro, and two in Las Venturas"
+
+[[available]]
+items = [
+    "clothes/victim-hooded-jacket", "clothes/victim-gray-jacket", "clothes/victim-black-jacket",
+    "clothes/victim-biker-jacket", "clothes/victim-chore-coat", "clothes/victim-hawaiian-shirt",
+    "clothes/victim-blue-hawaiian", "clothes/victim-sports-jacket", "clothes/victim-leather-pants",
+    "clothes/victim-leather-chaps", "clothes/victim-gray-pants", "clothes/victim-black-pants",
+    "clothes/victim-jean-shorts", "clothes/victim-cowboy-boots", "clothes/victim-biker-boots",
+    "clothes/victim-snake-skin", "clothes/victim-silver-chain", "clothes/victim-gold-chain",
+    "clothes/victim-gold-gnocchi", "clothes/victim-silver-gnocchi", "clothes/victim-black-shades",
+    "clothes/victim-green-tint", "clothes/victim-red-beret", "clothes/victim-black-beret",
+    "clothes/victim-black-cap", "clothes/victim-black-cap-back", "clothes/victim-black-cap-side",
+    "clothes/victim-black-cap-tilt", "clothes/victim-black-cap-up", "clothes/victim-madd-tagg-t",
+    "clothes/victim-green-tagg-t", "clothes/victim-loc-down-t", "clothes/victim-loc-down-vest",
+]
+after = ["missions_san_fierro/yay-ka-boom-boom", "missions_desert/learning-to-fly"]
+call = "The phone rings before it opens"
+place = "Victim: Rodeo in Los Santos, and one in each other city"
+
+[[available]]
+items = [
+    "clothes/didier-sachs-tweed-jacket", "clothes/didier-sachs-red-jacket", "clothes/didier-sachs-blue-jacket",
+    "clothes/didier-sachs-yellow-jacket", "clothes/didier-sachs-tuxedo", "clothes/didier-sachs-green-jacket",
+    "clothes/didier-sachs-letterman-top", "clothes/didier-sachs-red-pants", "clothes/didier-sachs-blue-pants",
+    "clothes/didier-sachs-yellow-pants", "clothes/didier-sachs-tweed-pants",
+    "clothes/didier-sachs-tuxedo-pants", "clothes/didier-sachs-green-pants",
+    "clothes/didier-sachs-black-shoes", "clothes/didier-sachs-brown-shoes", "clothes/didier-sachs-spats",
+    "clothes/didier-sachs-cross-chain", "clothes/didier-sachs-dollar-chain",
+    "clothes/didier-sachs-black-shades", "clothes/didier-sachs-black-rim", "clothes/didier-sachs-gold-crowex",
+    "clothes/didier-sachs-silver-crowex", "clothes/didier-sachs-dark-trilby",
+    "clothes/didier-sachs-light-trilby", "clothes/didier-sachs-black-derby", "clothes/didier-sachs-red-derby",
+    "clothes/didier-sachs-blue-derby", "clothes/didier-sachs-yellow-derby", "clothes/didier-sachs-green-derby",
+    "clothes/didier-sachs-gray-boater", "clothes/didier-sachs-black-boater",
+]
+after = ["missions_las_venturas/saint-marks-bistro"]
+place = "Didier Sachs: Rodeo, Los Santos"
+
+[[available]]
+items = [
+    "haircuts/cesar", "haircuts/cesar-stash", "haircuts/cesar-goatee", "haircuts/cesar-beard", "haircuts/afro",
+    "haircuts/afro-stash", "haircuts/afro-goatee", "haircuts/afro-beard", "haircuts/flattop",
+    "haircuts/jheri-curl", "haircuts/cornrow", "haircuts/high-fade",
+]
+after = ["missions_los_santos/ryder"]
+place = "Reece's in Idlewood; Cesar in every barber's shop"
+
+[[available]]
+items = [
+    "haircuts/blonde-hair", "haircuts/pink-hair", "haircuts/blonde-afro", "haircuts/blonde-cornrow",
+    "haircuts/high-afro", "haircuts/wedge", "haircuts/detail-cut", "haircuts/groove-cut", "haircuts/mohawk",
+    "haircuts/blonde-mohawk", "haircuts/pink-mohawk",
+]
+after = ["missions_los_santos/ryder"]
+place = "The barber in Marina, Los Santos, in Dillimore and in the other two cities"
+
+[[available]]
+items = [
+    "haircuts/red-hair", "haircuts/blue-hair", "haircuts/green-hair", "haircuts/bald-head",
+    "haircuts/bald-stash", "haircuts/bald-goatee", "haircuts/bald-beard", "haircuts/slope",
+    "haircuts/mohawk-beard", "haircuts/elvis-hair",
+]
+after = ["missions_los_santos/ryder"]
+place = "The barber in Playa del Seville, Los Santos"
+
+[[available]]
+items = [
+    "tattoos/left-upper-arm-grave", "tattoos/left-forearm-gun", "tattoos/right-upper-arm-africa",
+    "tattoos/right-forearm-cross-70", "tattoos/back-grove-st", "tattoos/back-westside",
+    "tattoos/back-los-santos", "tattoos/back-gun", "tattoos/left-chest-gun", "tattoos/left-chest-bullet",
+    "tattoos/right-chest-los-santos-80", "tattoos/right-chest-los-santos-45",
+    "tattoos/right-chest-los-santos-50", "tattoos/right-chest-los-santos-100",
+    "tattoos/right-chest-los-santos-65", "tattoos/belly-grove-70", "tattoos/belly-grove-125",
+    "tattoos/belly-grove-100", "tattoos/lower-back-angel", "tattoos/lower-back-dagger",
+]
+after = ["missions_los_santos/ryder"]
+place = "The tattoo parlors in Idlewood and Willowfield"
+
+[[available]]
+items = [
+    "tattoos/left-upper-arm-weed", "tattoos/left-forearm-rose", "tattoos/right-upper-arm-aztec",
+    "tattoos/right-upper-arm-clown", "tattoos/right-forearm-cross-25", "tattoos/right-forearm-cross-40",
+    "tattoos/back-san-andreas", "tattoos/back-san-fierro", "tattoos/left-chest-rasta",
+    "tattoos/right-chest-weed", "tattoos/belly-jail", "tattoos/belly-gods-gift",
+    "tattoos/lower-back-mayan-bird", "tattoos/lower-back-mayan-face",
+]
+after = ["missions_los_santos/the-green-sabre"]
+place = "The tattoo parlor in San Fierro"
+risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
+
+[[available]]
+items = [
+    "tattoos/left-upper-arm-spider", "tattoos/left-forearm-cross", "tattoos/left-forearm-clown",
+    "tattoos/right-upper-arm-web", "tattoos/right-forearm-mary", "tattoos/back-card",
+    "tattoos/left-chest-crown", "tattoos/left-chest-homeboy", "tattoos/right-chest-o-g",
+    "tattoos/belly-dice-90", "tattoos/belly-dice-50", "tattoos/lower-back-masks", "tattoos/lower-back-cross",
+]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+place = "The tattoo parlor in Redsands East, Las Venturas"
+risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
+
+[[available]]
+items = [
+    "meals/burger-shot-moo-kids-meal", "meals/burger-shot-beef-tower", "meals/burger-shot-meat-stack",
+    "meals/burger-shot-salad-meal",
+]
+after = ["missions_los_santos/ryder"]
+
+[[available]]
+items = [
+    "meals/cluckin-bell-cluckin-little-meal", "meals/cluckin-bell-cluckin-big-meal",
+    "meals/cluckin-bell-cluckin-huge-meal", "meals/cluckin-bell-salad-meal",
+]
+after = ["missions_los_santos/ryder"]
+
+[[available]]
+items = [
+    "meals/well-stacked-pizza-buster", "meals/well-stacked-pizza-double-d-luxe",
+    "meals/well-stacked-pizza-full-rack", "meals/well-stacked-pizza-salad-meal",
+]
+after = ["missions_los_santos/ryder"]
+
+[[available]]
+items = [
+    "ammu_nation/9mm", "ammu_nation/tec-9", "ammu_nation/micro-smg", "ammu_nation/shotgun",
+    "ammu_nation/grenades", "ammu_nation/body-armor",
+]
+after = ["missions_los_santos/doberman"]
+
+[[available]]
+items = ["ammu_nation/smg"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_los_santos/robbing-uncle-sam", "missions_los_santos/just-business",
+    "missions_los_santos/house-party", "missions_badlands/against-all-odds", "missions_badlands/body-harvest",
+    "missions_san_fierro/pier-69", "missions_san_fierro/mountain-cloud-boys",
+    "missions_san_fierro/yay-ka-boom-boom", "missions_desert/black-project",
+    "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/sawn-off-shotgun"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_los_santos/just-business", "missions_los_santos/house-party",
+    "missions_badlands/against-all-odds", "missions_badlands/body-harvest", "missions_san_fierro/pier-69",
+    "missions_san_fierro/mountain-cloud-boys", "missions_san_fierro/yay-ka-boom-boom",
+    "missions_desert/black-project", "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/silenced-9mm"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_los_santos/house-party", "missions_badlands/against-all-odds", "missions_badlands/body-harvest",
+    "missions_san_fierro/pier-69", "missions_san_fierro/mountain-cloud-boys",
+    "missions_san_fierro/yay-ka-boom-boom", "missions_desert/black-project",
+    "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/remote-explosives"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_badlands/against-all-odds", "missions_badlands/body-harvest", "missions_san_fierro/pier-69",
+    "missions_san_fierro/mountain-cloud-boys", "missions_san_fierro/yay-ka-boom-boom",
+    "missions_desert/black-project", "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/rifle"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_badlands/body-harvest", "missions_san_fierro/pier-69", "missions_san_fierro/mountain-cloud-boys",
+    "missions_san_fierro/yay-ka-boom-boom", "missions_desert/black-project",
+    "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/sniper-rifle"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_san_fierro/pier-69", "missions_san_fierro/mountain-cloud-boys",
+    "missions_san_fierro/yay-ka-boom-boom", "missions_desert/black-project",
+    "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/ak-47"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_san_fierro/mountain-cloud-boys", "missions_san_fierro/yay-ka-boom-boom",
+    "missions_desert/black-project", "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/m4"]
+after = ["missions_los_santos/doberman"]
+after_any = [
+    "missions_san_fierro/yay-ka-boom-boom", "missions_desert/black-project",
+    "missions_las_venturas/youve-had-your-chips",
+]
+
+[[available]]
+items = ["ammu_nation/desert-eagle"]
+after = ["missions_los_santos/doberman"]
+after_any = ["missions_desert/black-project", "missions_las_venturas/youve-had-your-chips"]
+
+[[available]]
+items = ["ammu_nation/combat-shotgun"]
+after = ["missions_los_santos/doberman", "missions_las_venturas/youve-had-your-chips"]
+
+[[available]]
+items = [
+    "car_parts/fury-scoop", "car_parts/champ-scoop", "car_parts/worx-scoop", "car_parts/race-scoop",
+    "car_parts/oval-hood-vent", "car_parts/square-hood-vent", "car_parts/large-exhaust",
+    "car_parts/medium-exhaust", "car_parts/small-exhaust", "car_parts/twin-exhaust",
+    "car_parts/upswept-exhaust", "car_parts/round-fog-lamp", "car_parts/square-fog-lamp",
+    "car_parts/2x-nitrous", "car_parts/5x-nitrous", "car_parts/10x-nitrous", "car_parts/roof-scoop",
+    "car_parts/spoiler-win", "car_parts/spoiler-champ", "car_parts/spoiler-drag", "car_parts/spoiler-fury",
+    "car_parts/spoiler-race", "car_parts/spoiler-worx", "car_parts/spoiler-alpha", "car_parts/spoiler-pro",
+    "car_parts/side-skirt", "car_parts/wheels-import", "car_parts/wheels-atomic", "car_parts/wheels-ahab",
+    "car_parts/wheels-virtual", "car_parts/wheels-access", "car_parts/wheels-off-road",
+    "car_parts/wheels-mega", "car_parts/wheels-grove", "car_parts/wheels-twist", "car_parts/wheels-wires",
+    "car_parts/bass-boost", "car_parts/hydraulics",
+]
+place = "TransFender: Temple in Los Santos, and one in each other city"
+needs = ["A car that takes the part"]
+
+[[available]]
+items = [
+    "car_parts/savanna-hardtop", "car_parts/savanna-softtop", "car_parts/savanna-chromer-front-bumper",
+    "car_parts/savanna-slamin-front-bumper", "car_parts/savanna-chromer-rear-bumper",
+    "car_parts/savanna-slamin-rear-bumper", "car_parts/savanna-chromer-exhaust",
+    "car_parts/savanna-slamin-exhaust", "car_parts/savanna-chrome-strips", "car_parts/blade-vinyl-hardtop",
+    "car_parts/blade-convertible-roof", "car_parts/blade-chromer-rear-bumper",
+    "car_parts/blade-slamin-rear-bumper", "car_parts/blade-chromer-front-bumper",
+    "car_parts/blade-slamin-front-bumper", "car_parts/blade-chromer-exhaust", "car_parts/blade-slamin-exhaust",
+    "car_parts/blade-chrome-strips", "car_parts/broadway-chromer-exhaust", "car_parts/broadway-slamin-exhaust",
+    "car_parts/broadway-chromer-front-bumper", "car_parts/broadway-slamin-front-bumper",
+    "car_parts/broadway-chromer-rear-bumper", "car_parts/broadway-slamin-rear-bumper",
+    "car_parts/broadway-chrome-strips", "car_parts/remington-chromer-exhaust",
+    "car_parts/remington-slamin-exhaust", "car_parts/remington-chromer-front-bumper",
+    "car_parts/remington-slamin-front-bumper", "car_parts/remington-chrome-grill",
+    "car_parts/remington-chrome-bars", "car_parts/remington-chrome-lights",
+    "car_parts/remington-chromer-rear-bumper", "car_parts/remington-slamin-rear-bumper",
+    "car_parts/remington-chrome-flames", "car_parts/remington-chrome-arches",
+    "car_parts/slamvan-chromer-exhaust", "car_parts/slamvan-slamin-exhaust",
+    "car_parts/slamvan-chromer-front-bumper", "car_parts/slamvan-chromer-front-bullbar",
+    "car_parts/slamvan-slamin-front-bullbar", "car_parts/slamvan-chromer-rear-bullbar",
+    "car_parts/slamvan-slamin-rear-bullbar", "car_parts/slamvan-chrome-trim", "car_parts/slamvan-wheelcovers",
+    "car_parts/tornado-chromer-exhaust", "car_parts/tornado-slamin-exhaust",
+    "car_parts/tornado-chromer-front-bumper", "car_parts/tornado-slamin-front-bumper",
+    "car_parts/tornado-chromer-rear-bumper", "car_parts/tornado-slamin-rear-bumper",
+    "car_parts/tornado-chrome-strip", "car_parts/wheels-classic", "car_parts/wheels-dollar",
+    "car_parts/wheels-trance", "car_parts/wheels-cutter", "car_parts/wheels-rimshine",
+]
+after = ["missions_los_santos/cesar-vialpando"]
+place = "Loco Low Co., Willowfield"
+needs = ["The lowrider it is made for"]
+
+[[available]]
+items = [
+    "car_parts/sultan-alien-exhaust", "car_parts/sultan-x-flow-exhaust", "car_parts/sultan-alien-front-bumper",
+    "car_parts/sultan-x-flow-front-bumper", "car_parts/sultan-alien-rear-bumper",
+    "car_parts/sultan-x-flow-rear-bumper", "car_parts/sultan-alien-roof-vent",
+    "car_parts/sultan-x-flow-roof-vent", "car_parts/sultan-alien-spoiler", "car_parts/sultan-x-flow-spoiler",
+    "car_parts/sultan-alien-side-skirts", "car_parts/sultan-x-flow-side-skirts",
+    "car_parts/flash-alien-exhaust", "car_parts/flash-x-flow-exhaust", "car_parts/flash-alien-front-bumper",
+    "car_parts/flash-x-flow-front-bumper", "car_parts/flash-alien-rear-bumper",
+    "car_parts/flash-x-flow-rear-bumper", "car_parts/flash-alien-roof-vent",
+    "car_parts/flash-x-flow-roof-vent", "car_parts/flash-alien-spoiler", "car_parts/flash-x-flow-spoiler",
+    "car_parts/flash-alien-side-skirts", "car_parts/flash-x-flow-side-skirts", "car_parts/elegy-alien-exhaust",
+    "car_parts/elegy-x-flow-exhaust", "car_parts/elegy-alien-front-bumper",
+    "car_parts/elegy-x-flow-front-bumper", "car_parts/elegy-alien-rear-bumper",
+    "car_parts/elegy-x-flow-rear-bumper", "car_parts/elegy-alien-roof-vent",
+    "car_parts/elegy-x-flow-roof-vent", "car_parts/elegy-alien-spoiler", "car_parts/elegy-x-flow-spoiler",
+    "car_parts/elegy-alien-side-skirts", "car_parts/elegy-x-flow-side-skirts",
+    "car_parts/jester-alien-exhaust", "car_parts/jester-x-flow-exhaust", "car_parts/jester-alien-front-bumper",
+    "car_parts/jester-x-flow-front-bumper", "car_parts/jester-alien-rear-bumper",
+    "car_parts/jester-x-flow-rear-bumper", "car_parts/jester-alien-roof-vent",
+    "car_parts/jester-x-flow-roof-vent", "car_parts/jester-alien-spoiler", "car_parts/jester-x-flow-spoiler",
+    "car_parts/jester-alien-side-skirts", "car_parts/jester-x-flow-side-skirts",
+    "car_parts/uranus-alien-exhaust", "car_parts/uranus-x-flow-exhaust", "car_parts/uranus-alien-front-bumper",
+    "car_parts/uranus-x-flow-front-bumper", "car_parts/uranus-alien-rear-bumper",
+    "car_parts/uranus-x-flow-rear-bumper", "car_parts/uranus-alien-roof-vent",
+    "car_parts/uranus-x-flow-roof-vent", "car_parts/uranus-alien-spoiler", "car_parts/uranus-x-flow-spoiler",
+    "car_parts/uranus-alien-side-skirts", "car_parts/uranus-x-flow-side-skirts",
+    "car_parts/stratum-alien-exhaust", "car_parts/stratum-x-flow-exhaust",
+    "car_parts/stratum-alien-front-bumper", "car_parts/stratum-x-flow-front-bumper",
+    "car_parts/stratum-alien-rear-bumper", "car_parts/stratum-x-flow-rear-bumper",
+    "car_parts/stratum-alien-roof-vent", "car_parts/stratum-x-flow-roof-vent",
+    "car_parts/stratum-alien-spoiler", "car_parts/stratum-x-flow-spoiler",
+    "car_parts/stratum-alien-side-skirts", "car_parts/stratum-x-flow-side-skirts", "car_parts/wheels-switch",
+    "car_parts/wheels-shadow",
+]
+after = ["missions_san_fierro/zeroing-in"]
+place = "Wheel Arch Angels, Ocean Flats"
+needs = ["The street racer it is made for"]
+
+[[available]]
+items = ["outfits/racing-suit"]
+after = ["girlfriends/girlfriend-michelle"]
+place = "Your wardrobe, once she is at 100%"
+
+[[available]]
+items = ["outfits/rural-clothes"]
+after = ["girlfriends/girlfriend-helena"]
+place = "Your wardrobe, once she is at 100%"
+
+[[available]]
+items = ["outfits/medic"]
+after = ["girlfriends/girlfriend-katie"]
+place = "Your wardrobe, once she is at 100%"
+
+[[available]]
+items = ["outfits/cop"]
+after = ["girlfriends/girlfriend-barbara"]
+place = "Your wardrobe, once she is at 100%"
+
+[[available]]
+items = ["outfits/pimp-suit"]
+after = ["girlfriends/girlfriend-denise"]
+place = "Your wardrobe, once she is at 100%"
+
+[[available]]
+items = ["outfits/valet"]
+after = ["missions_san_fierro/555-we-tip"]
+
+[[available]]
+items = ["outfits/gimp-suit"]
+after = ["missions_las_venturas/key-to-her-heart"]
+
+[[available]]
+items = ["outfits/croupier"]
+after = ["missions_las_venturas/breaking-the-bank-at-caligulas"]
+
+[[available]]
+items = ["arcade_records/*"]
+place = "Arcade machines in bars, shops and at home"
+note = "The machine writes your score into its table by itself. Save afterwards."

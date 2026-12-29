@@ -2,8 +2,9 @@
 //! when the data loads.
 //!
 //! - `{ field }`, `{ array, first, field }`: a value by path, or the array
-//!   element at the item's place, tested by `equals`, `at_least` or `bit`.
+//!   element at the item's place, tested by `equals`, `at_least`, `at_most` or `bit`.
 //! - `{ field, exceeds = [...] }`: greater than the sum of the other fields.
+//! - `{ sum = [...], at_least }`: the fields together come to so much.
 //! - `{ array, where = { field, equals }, field }`: the one element that holds a
 //!   value. A category whose items hold consecutive numbers gives `first`.
 //! - the same with `gone = true`: done when no such element meets the condition.
@@ -37,8 +38,11 @@ pub(super) struct StateSchema
     verify_count: Option<String>,
     equals: Option<ConditionValue>,
     at_least: Option<ConditionValue>,
+    at_most: Option<ConditionValue>,
     bit: Option<u8>,
     exceeds: Option<Vec<String>>,
+    /// The fields that count together towards `at_least`.
+    sum: Option<Vec<String>>,
     #[serde(rename = "where")]
     element: Option<ElementSchema>,
     /// The element found by `where` is the item while it is still to be had.
@@ -172,9 +176,14 @@ fn resolve_item_state(
     let condition = StateCondition {
         equals: state.equals.clone(),
         at_least: state.at_least.clone(),
+        at_most: state.at_most.clone(),
         bit: state.bit,
     };
     validate_condition(category_id, &condition)?;
+    if let Some(paths) = &state.sum
+    {
+        return resolve_sum_state(category_id, state, &condition, paths);
+    }
     let element = state
         .first
         .unwrap_or(0)
@@ -243,6 +252,23 @@ fn resolve_item_state(
         });
     }
     return Ok(ItemState::Field { path, condition });
+}
+
+/// A state of several fields that count together.
+fn resolve_sum_state(
+    category_id: &str,
+    state: &StateSchema,
+    condition: &StateCondition,
+    paths: &[String],
+) -> Result<ItemState, AppError>
+{
+    let alone = StateSchema { sum: None, at_least: None, ..state.clone() };
+    let (Some(at_least), false, true) = (condition.threshold(), alone.declares_item_state(), paths.len() > 1) else
+    {
+        return Err(invalid(category_id, "`sum` needs two fields or more and an `at_least` above 0, and takes no other key"));
+    };
+    let paths = paths.iter().map(|path| return non_empty(category_id, "sum", path)).collect::<Result<_, _>>()?;
+    return Ok(ItemState::Sum { paths, at_least });
 }
 
 /// A state that finds its array element by value and not by position.
@@ -363,6 +389,7 @@ fn resolve_handle_state(
     let condition = StateCondition {
         equals: removed.equals.clone(),
         at_least: removed.at_least.clone(),
+        at_most: None,
         bit: removed.bit,
     };
     validate_condition(category_id, &condition)?;
@@ -379,7 +406,7 @@ impl StateSchema
 {
     fn declares_condition(&self) -> bool
     {
-        return self.equals.is_some() || self.at_least.is_some() || self.bit.is_some();
+        return self.equals.is_some() || self.at_least.is_some() || self.at_most.is_some() || self.bit.is_some();
     }
 
     fn declares_item_state(&self) -> bool
@@ -389,6 +416,7 @@ impl StateSchema
             || self.first.is_some()
             || self.verify_count.is_some()
             || self.exceeds.is_some()
+            || self.sum.is_some()
             || self.element.is_some()
             || self.gone
             || self.contains.is_some()
@@ -402,9 +430,10 @@ impl StateSchema
 
 fn validate_condition(category_id: &str, condition: &StateCondition) -> Result<(), AppError>
 {
-    if condition.equals.is_some() && condition.at_least.is_some()
+    let compared = [&condition.equals, &condition.at_least, &condition.at_most];
+    if compared.into_iter().flatten().count() > 1
     {
-        return Err(invalid(category_id, "state cannot set both `equals` and `at_least`"));
+        return Err(invalid(category_id, "state takes only one of `equals`, `at_least` and `at_most`"));
     }
     if condition.bit.is_some_and(|bit| bit >= 64)
     {

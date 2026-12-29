@@ -167,6 +167,7 @@ impl ItemState
                 let record = record_of(path).filter(|record| return *record != path.as_str());
                 std::iter::once(path.clone()).chain(record.map(str::to_string)).collect()
             }
+            ItemState::Sum { paths, .. } => paths.clone(),
             ItemState::Handle(handle) =>
             {
                 std::iter::once(handle.handle.clone()).chain(handle.live_element(fields)).collect()

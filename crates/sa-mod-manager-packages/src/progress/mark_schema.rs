@@ -232,7 +232,7 @@ impl MarkRule
         {
             Some(ItemState::Element(_) | ItemState::Handle(_)) => true,
             Some(ItemState::Field { path, .. } | ItemState::Exceeds { path, .. }) => super::item_fields::record_of(path).is_some_and(|of| return of != path),
-            Some(ItemState::Contains { .. }) | None => false,
+            Some(ItemState::Contains { .. } | ItemState::Sum { .. }) | None => false,
         };
         let has_sibling = self.with.iter().any(|write| return matches!(write.target, LinkedField::Sibling(_)));
         if has_sibling && !has_element
@@ -301,7 +301,7 @@ impl NeedSchema
         }
         return Ok(MarkNeed {
             field: self.field.clone(),
-            condition: StateCondition { equals: self.equals.clone(), at_least: self.at_least.clone(), bit: self.bit },
+            condition: StateCondition { equals: self.equals.clone(), at_least: self.at_least.clone(), at_most: None, bit: self.bit },
             reason: self.reason.clone(),
         });
     }

@@ -1932,6 +1932,7 @@ codec for them with [`item_names`](#codec-operations).
 | the same with `gone = true` instead of `field` | the save has no such element any more |
 | `{ array = "found", contains = 17 }` | the list has this value in it |
 | `{ field = "stats.jumps", exceeds = ["stats.falls"] }` | the field is greater than the others together |
+| `{ sum = ["stats.hats", "stats.shoes"], at_least = 500 }` | the fields come to so much together; two fields or more |
 | `{ count_field = "stats.relics", in_order = true }` | the count reaches the item. Without `in_order` only the number done is known, not which. |
 
 A `where` can also have an `array` of its own, for games that keep the ids in one array and the state in
@@ -1939,7 +1940,7 @@ another at the same positions. A form with `handles`, `first`, `into`, `generati
 object handles of Rockstar's older games. `verify_count = "stats.relics"` beside a state names a total in
 the save, which is compared with the items.
 
-The condition is one of `equals = 3`, `at_least = 9` and `bit = 5` (bits 0 to 63). Without one, any value
+The condition is one of `equals = 3`, `at_least = 9`, `at_most = 4` and `bit = 5` (bits 0 to 63). Without one, any value
 but zero, false or empty means done.
 
 **Mark.** The user can mark an item done or not done. The host works out what to write from the state. The

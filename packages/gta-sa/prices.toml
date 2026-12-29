@@ -1,5 +1,6 @@
 # What the properties cost, from the for-sale signs that the game's script puts
-# up. A save has the price of each sign that is up, and they agree.
+# up. A save has the price of each sign that is up, and they agree. The rest is what the shops ask, from
+# `data/shopping.dat`.
 
 sign = "$"
 
@@ -57,3 +58,746 @@ costs = 100000
 [[price]]
 items = ["properties/mulholland"]
 costs = 120000
+
+# ---------
+# The shops
+# ---------
+
+[[price]]
+items = [
+    "meals/burger-shot-moo-kids-meal", "meals/cluckin-bell-cluckin-little-meal",
+    "meals/well-stacked-pizza-buster",
+]
+costs = 2
+
+[[price]]
+items = [
+    "clothes/binco-eyepatch", "clothes/binco-trucker-hat", "meals/burger-shot-beef-tower",
+    "meals/burger-shot-salad-meal", "meals/cluckin-bell-cluckin-big-meal",
+    "meals/well-stacked-pizza-double-d-luxe",
+]
+costs = 5
+
+[[price]]
+items = [
+    "clothes/binco-white-tank", "clothes/binco-black-tank", "clothes/binco-l-s-t-shirt",
+    "clothes/binco-black-boxers", "clothes/binco-joke-glasses", "clothes/binco-dogtags",
+    "clothes/binco-cowboy-hat", "clothes/binco-leopard-cowboy", "clothes/zip-striped-t-shirt",
+    "haircuts/bald-head", "meals/burger-shot-meat-stack", "meals/cluckin-bell-cluckin-huge-meal",
+    "meals/cluckin-bell-salad-meal", "meals/well-stacked-pizza-full-rack",
+    "meals/well-stacked-pizza-salad-meal",
+]
+costs = 10
+
+[[price]]
+items = ["clothes/binco-heart-boxers", "clothes/binco-africa-pendant"]
+costs = 12
+
+[[price]]
+items = [
+    "clothes/binco-white-t-shirt", "clothes/binco-sandals", "clothes/binco-flip-flops",
+    "clothes/binco-pink-watch", "clothes/binco-yellow-watch", "clothes/binco-watch-cap",
+]
+costs = 15
+
+[[price]]
+items = [
+    "clothes/binco-sharps-t-shirt", "clothes/binco-checkered-shirt", "clothes/binco-sandal-socks",
+    "clothes/binco-joke-mask", "clothes/prolaps-stop-watch", "clothes/zip-plaid-shirt",
+    "clothes/zip-black-sun-hat", "clothes/zip-plaid-sun-hat",
+]
+costs = 20
+
+[[price]]
+items = [
+    "clothes/binco-red-rag-back", "clothes/binco-blue-rag-back", "clothes/binco-green-rag-back",
+    "clothes/binco-black-rag-back", "clothes/binco-red-rag-front", "clothes/binco-blue-rag-front",
+    "clothes/binco-black-rag-front", "clothes/binco-green-rag-front", "clothes/prolaps-saints-chain",
+    "haircuts/bald-stash", "tattoos/right-forearm-cross-25",
+]
+costs = 25
+
+[[price]]
+items = [
+    "clothes/binco-combat-jacket", "clothes/prolaps-dribblers-vest", "clothes/prolaps-saints-shirt",
+    "clothes/prolaps-leisure-top", "clothes/suburban-vest-t-shirt", "clothes/suburban-grn-windbreaker",
+    "clothes/suburban-blk-windbreaker", "clothes/suburban-gray-shorts", "clothes/suburban-olive-shorts",
+    "clothes/suburban-green-shorts", "clothes/victim-madd-tagg-t", "clothes/victim-green-tagg-t",
+    "tattoos/belly-jail", "tattoos/left-forearm-clown",
+]
+costs = 30
+
+[[price]]
+items = [
+    "clothes/binco-eris-t-shirt", "clothes/binco-eris-t-shirt-2", "clothes/binco-beige-pants",
+    "clothes/suburban-white-heat-t", "clothes/zip-cream-logo-t", "clothes/zip-gray-logo-t",
+    "haircuts/bald-goatee",
+]
+costs = 35
+
+[[price]]
+items = [
+    "clothes/binco-green-shirt", "clothes/binco-grn-track-pants", "clothes/prolaps-green-cap",
+    "clothes/prolaps-grn-cap-back", "clothes/prolaps-grn-cap-side", "clothes/prolaps-grn-cap-tilt",
+    "clothes/prolaps-grn-cap-up", "clothes/prolaps-hockey-mask", "clothes/suburban-red-cap",
+    "clothes/suburban-red-cap-back", "clothes/suburban-red-cap-side", "clothes/suburban-red-cap-tilt",
+    "clothes/suburban-red-cap-up", "clothes/suburban-blue-cap", "clothes/suburban-blue-cap-back",
+    "clothes/suburban-blue-cap-side", "clothes/suburban-blue-cap-tilt", "clothes/suburban-blue-cap-up",
+    "clothes/zip-brown-shirt", "clothes/zip-sky-blue-shirt", "clothes/zip-yellow-shirt",
+    "clothes/zip-gray-shirt", "clothes/zip-cap", "clothes/zip-cap-back", "clothes/zip-cap-side",
+    "clothes/zip-cap-tilted", "clothes/zip-cap-rim-up", "clothes/victim-black-cap",
+    "clothes/victim-black-cap-back", "clothes/victim-black-cap-side", "clothes/victim-black-cap-tilt",
+    "clothes/victim-black-cap-up", "tattoos/right-upper-arm-aztec", "tattoos/right-forearm-cross-40",
+    "tattoos/right-chest-weed",
+]
+costs = 40
+
+[[price]]
+items = ["clothes/binco-green-hoody", "tattoos/left-upper-arm-grave", "tattoos/right-chest-los-santos-45"]
+costs = 45
+
+[[price]]
+items = [
+    "clothes/binco-blue-jeans", "clothes/binco-hi-top-kicks", "clothes/binco-green-low-tops",
+    "clothes/binco-blue-low-tops", "clothes/binco-black-low-tops", "clothes/binco-red-rag",
+    "clothes/binco-blue-rag", "clothes/binco-green-rag", "clothes/binco-black-rag",
+    "clothes/prolaps-69ers-t-shirt", "clothes/prolaps-prolaps-t-shirt", "clothes/prolaps-prolaps-black-t",
+    "clothes/prolaps-leisure-pants", "clothes/suburban-gray-chonglers", "clothes/suburban-green-chonglers",
+    "clothes/suburban-red-chonglers", "clothes/suburban-blue-chonglers", "clothes/suburban-orange-hi-tops",
+    "clothes/suburban-l-s-chain", "haircuts/cesar", "haircuts/cesar-stash", "haircuts/blonde-hair",
+    "haircuts/bald-beard", "tattoos/left-forearm-gun", "tattoos/left-chest-gun",
+    "tattoos/right-chest-los-santos-50", "tattoos/left-upper-arm-weed", "tattoos/right-upper-arm-web",
+    "tattoos/belly-dice-50", "car_parts/square-fog-lamp",
+]
+costs = 50
+
+[[price]]
+items = [
+    "clothes/binco-woodland-camo", "clothes/binco-urban-camo", "clothes/binco-gray-pants",
+    "clothes/binco-olive-pants", "clothes/suburban-black-hi-tops", "clothes/suburban-red-hi-tops",
+]
+costs = 55
+
+[[price]]
+items = [
+    "clothes/binco-sweat-pants", "clothes/binco-green-jeans", "clothes/prolaps-ball-shorts",
+    "clothes/prolaps-boxing-shorts", "clothes/prolaps-dribbler-shorts", "clothes/prolaps-green-hi-tops",
+    "clothes/suburban-suburban-t", "clothes/suburban-rockstar-sweat", "clothes/suburban-red-jeans",
+    "clothes/suburban-black-skully", "clothes/suburban-green-skully", "tattoos/right-upper-arm-clown",
+    "tattoos/left-upper-arm-spider",
+]
+costs = 60
+
+[[price]]
+items = [
+    "clothes/prolaps-blue-hi-tops", "clothes/suburban-gray-low-tops", "clothes/suburban-black-low-tops",
+    "clothes/zip-blue-hoody", "clothes/zip-black-hoody", "tattoos/right-chest-los-santos-65",
+]
+costs = 65
+
+[[price]]
+items = [
+    "clothes/binco-track-top", "clothes/binco-track-pants", "clothes/prolaps-bandits-top",
+    "clothes/prolaps-black-hi-tops", "clothes/prolaps-white-sneakers", "clothes/prolaps-white-mid-tops",
+    "clothes/prolaps-black-mid-tops", "clothes/prolaps-boxing-shoes", "clothes/suburban-mercury-hood",
+    "clothes/suburban-white-low-tops", "clothes/suburban-face-watch", "clothes/zip-bowling-shirt",
+    "tattoos/right-forearm-cross-70", "tattoos/belly-grove-70", "tattoos/left-forearm-cross",
+]
+costs = 70
+
+[[price]]
+items = ["clothes/prolaps-blue-sneakers", "clothes/victim-hooded-jacket"]
+costs = 75
+
+[[price]]
+items = [
+    "clothes/prolaps-baseball-t", "clothes/prolaps-red-sneakers", "clothes/prolaps-boxing-helmet",
+    "clothes/suburban-red-bobo-t", "clothes/suburban-base-5-t", "clothes/suburban-white-hi-tops",
+    "clothes/suburban-strap-sneakers", "clothes/zip-beige-shorts", "clothes/zip-blue-shorts",
+    "clothes/victim-leather-chaps", "haircuts/cesar-beard", "tattoos/right-chest-los-santos-80",
+    "tattoos/left-forearm-rose", "car_parts/roof-scoop",
+]
+costs = 80
+
+[[price]]
+items = ["clothes/prolaps-track-top"]
+costs = 85
+
+[[price]]
+items = [
+    "clothes/zip-jean-jacket", "tattoos/right-upper-arm-africa", "tattoos/left-chest-bullet",
+    "tattoos/right-chest-o-g", "tattoos/belly-dice-90",
+]
+costs = 90
+
+[[price]]
+items = [
+    "clothes/binco-cowboy-boots", "clothes/binco-hi-top-sneaks", "clothes/prolaps-track-pants",
+    "clothes/prolaps-motox-helmet", "clothes/prolaps-helmut", "clothes/zip-leaf-chain", "clothes/zip-zip-blue",
+    "clothes/zip-black-shades", "haircuts/cesar-goatee", "tattoos/right-chest-los-santos-100",
+    "tattoos/belly-grove-100", "tattoos/right-forearm-mary", "tattoos/left-chest-homeboy",
+    "car_parts/champ-scoop", "car_parts/square-hood-vent", "car_parts/round-fog-lamp", "car_parts/bass-boost",
+    "car_parts/uranus-x-flow-roof-vent",
+]
+costs = 100
+
+[[price]]
+items = ["clothes/suburban-base-5-hood"]
+costs = 105
+
+[[price]]
+items = ["clothes/zip-hiking-boots"]
+costs = 110
+
+[[price]]
+items = ["clothes/prolaps-mid-top-sneaker", "clothes/suburban-bobo-ape-t", "clothes/zip-brown-boots"]
+costs = 115
+
+[[price]]
+items = [
+    "clothes/prolaps-blk-track-pants", "clothes/suburban-rockstar-hood", "clothes/suburban-face-black",
+    "car_parts/sultan-x-flow-roof-vent",
+]
+costs = 120
+
+[[price]]
+items = [
+    "clothes/zip-gray-boots", "tattoos/belly-grove-125", "tattoos/left-chest-rasta",
+    "tattoos/left-chest-crown",
+]
+costs = 125
+
+[[price]]
+items = ["car_parts/flash-x-flow-roof-vent"]
+costs = 130
+
+[[price]]
+items = ["clothes/zip-red-boots"]
+costs = 135
+
+[[price]]
+items = ["clothes/prolaps-blu-track-pants"]
+costs = 140
+
+[[price]]
+items = ["clothes/victim-biker-boots"]
+costs = 145
+
+[[price]]
+items = [
+    "clothes/prolaps-rimmers-jacket", "clothes/prolaps-slappers-top", "clothes/prolaps-aviators",
+    "clothes/prolaps-sun-glasses", "clothes/prolaps-fullface-helmet", "clothes/zip-beige-khakis",
+    "clothes/zip-olive-khakis", "clothes/zip-black-khakis", "clothes/zip-blue-khakis",
+    "clothes/zip-brown-shades", "haircuts/afro", "haircuts/high-fade", "haircuts/high-afro", "haircuts/wedge",
+    "tattoos/back-grove-st", "tattoos/back-los-santos", "car_parts/fury-scoop", "car_parts/oval-hood-vent",
+    "car_parts/small-exhaust", "car_parts/elegy-x-flow-roof-vent", "car_parts/uranus-alien-roof-vent",
+]
+costs = 150
+
+[[price]]
+items = ["car_parts/sultan-alien-roof-vent"]
+costs = 170
+
+[[price]]
+items = ["car_parts/stratum-x-flow-roof-vent"]
+costs = 180
+
+[[price]]
+items = ["car_parts/elegy-alien-roof-vent"]
+costs = 190
+
+[[price]]
+items = [
+    "clothes/prolaps-r-star-jacket", "clothes/suburban-red-tint", "clothes/suburban-silver-cuban",
+    "clothes/victim-hawaiian-shirt", "clothes/victim-loc-down-t", "haircuts/afro-stash", "haircuts/pink-hair",
+    "haircuts/mohawk", "haircuts/red-hair", "haircuts/blue-hair", "haircuts/green-hair", "haircuts/slope",
+    "tattoos/back-westside", "tattoos/belly-gods-gift", "tattoos/back-card", "ammu_nation/9mm",
+    "ammu_nation/body-armor", "car_parts/medium-exhaust", "car_parts/2x-nitrous", "car_parts/spoiler-drag",
+    "car_parts/spoiler-worx", "car_parts/jester-x-flow-roof-vent",
+]
+costs = 200
+
+[[price]]
+items = ["car_parts/flash-alien-roof-vent"]
+costs = 210
+
+[[price]]
+items = ["clothes/suburban-blue-tint", "clothes/zip-zip-gold", "car_parts/race-scoop"]
+costs = 220
+
+[[price]]
+items = ["car_parts/stratum-alien-roof-vent"]
+costs = 230
+
+[[price]]
+items = [
+    "haircuts/afro-beard", "haircuts/blonde-mohawk", "haircuts/mohawk-beard", "tattoos/back-san-andreas",
+    "car_parts/worx-scoop", "car_parts/large-exhaust", "car_parts/spoiler-alpha",
+    "car_parts/jester-alien-roof-vent",
+]
+costs = 250
+
+[[price]]
+items = [
+    "clothes/victim-black-jacket", "clothes/victim-blue-hawaiian", "clothes/victim-loc-down-vest",
+    "clothes/didier-sachs-dark-trilby", "clothes/didier-sachs-light-trilby", "haircuts/afro-goatee",
+    "haircuts/blonde-afro", "ammu_nation/tec-9", "ammu_nation/grenades", "car_parts/twin-exhaust",
+]
+costs = 300
+
+[[price]]
+items = ["clothes/victim-biker-jacket", "clothes/victim-chore-coat"]
+costs = 320
+
+[[price]]
+items = [
+    "clothes/zip-gold-cuban", "clothes/didier-sachs-spats", "haircuts/jheri-curl", "tattoos/lower-back-dagger",
+    "tattoos/back-san-fierro", "car_parts/upswept-exhaust", "car_parts/spoiler-fury",
+    "car_parts/uranus-x-flow-side-skirts",
+]
+costs = 350
+
+[[price]]
+items = ["car_parts/sultan-x-flow-side-skirts"]
+costs = 370
+
+[[price]]
+items = ["car_parts/elegy-x-flow-side-skirts"]
+costs = 390
+
+[[price]]
+items = [
+    "clothes/victim-green-tint", "haircuts/detail-cut", "haircuts/pink-mohawk", "car_parts/spoiler-champ",
+    "car_parts/spoiler-pro",
+]
+costs = 400
+
+[[price]]
+items = ["car_parts/stratum-x-flow-side-skirts"]
+costs = 430
+
+[[price]]
+items = ["clothes/prolaps-pro-laps-white"]
+costs = 440
+
+[[price]]
+items = [
+    "clothes/victim-sports-jacket", "clothes/victim-silver-chain", "tattoos/back-gun",
+    "tattoos/lower-back-angel", "car_parts/jester-x-flow-side-skirts", "car_parts/uranus-x-flow-spoiler",
+    "car_parts/uranus-alien-side-skirts",
+]
+costs = 450
+
+[[price]]
+items = ["car_parts/sultan-x-flow-spoiler"]
+costs = 470
+
+[[price]]
+items = ["car_parts/sultan-alien-side-skirts"]
+costs = 480
+
+[[price]]
+items = ["car_parts/elegy-x-flow-spoiler"]
+costs = 490
+
+[[price]]
+items = [
+    "clothes/victim-cowboy-boots", "clothes/victim-black-shades", "clothes/didier-sachs-black-derby",
+    "haircuts/flattop", "haircuts/cornrow", "haircuts/groove-cut", "tattoos/lower-back-cross",
+    "ammu_nation/micro-smg", "car_parts/5x-nitrous", "car_parts/spoiler-race", "car_parts/side-skirt",
+    "car_parts/broadway-chromer-exhaust", "car_parts/broadway-slamin-exhaust",
+    "car_parts/elegy-alien-side-skirts",
+]
+costs = 500
+
+[[price]]
+items = ["car_parts/flash-x-flow-exhaust"]
+costs = 510
+
+[[price]]
+items = ["car_parts/stratum-alien-side-skirts"]
+costs = 520
+
+[[price]]
+items = ["tattoos/lower-back-mayan-face"]
+costs = 525
+
+[[price]]
+items = ["car_parts/flash-x-flow-side-skirts", "car_parts/stratum-x-flow-spoiler"]
+costs = 530
+
+[[price]]
+items = [
+    "clothes/victim-gold-chain", "clothes/didier-sachs-green-derby", "haircuts/blonde-cornrow",
+    "tattoos/lower-back-mayan-bird", "car_parts/spoiler-win", "car_parts/jester-x-flow-spoiler",
+    "car_parts/jester-alien-side-skirts", "car_parts/uranus-alien-spoiler",
+]
+costs = 550
+
+[[price]]
+items = ["car_parts/sultan-alien-spoiler"]
+costs = 580
+
+[[price]]
+items = [
+    "clothes/didier-sachs-black-shades", "clothes/didier-sachs-red-derby", "clothes/didier-sachs-blue-derby",
+    "tattoos/lower-back-masks", "ammu_nation/shotgun", "ammu_nation/silenced-9mm",
+    "car_parts/elegy-alien-spoiler",
+]
+costs = 600
+
+[[price]]
+items = ["car_parts/wheels-virtual", "car_parts/flash-x-flow-spoiler", "car_parts/stratum-alien-spoiler"]
+costs = 620
+
+[[price]]
+items = ["car_parts/jester-alien-spoiler", "car_parts/uranus-x-flow-exhaust"]
+costs = 650
+
+[[price]]
+items = ["car_parts/flash-alien-side-skirts"]
+costs = 670
+
+[[price]]
+items = ["car_parts/sultan-x-flow-exhaust"]
+costs = 680
+
+[[price]]
+items = ["car_parts/elegy-x-flow-exhaust"]
+costs = 690
+
+[[price]]
+items = [
+    "clothes/prolaps-pro-laps-black", "clothes/didier-sachs-yellow-derby", "clothes/didier-sachs-black-boater",
+]
+costs = 700
+
+[[price]]
+items = ["car_parts/flash-alien-exhaust"]
+costs = 710
+
+[[price]]
+items = ["car_parts/stratum-x-flow-exhaust"]
+costs = 720
+
+[[price]]
+items = ["car_parts/jester-x-flow-exhaust", "car_parts/uranus-alien-exhaust"]
+costs = 750
+
+[[price]]
+items = ["car_parts/wheels-atomic", "car_parts/sultan-alien-exhaust"]
+costs = 770
+
+[[price]]
+items = [
+    "car_parts/blade-chrome-strips", "car_parts/remington-chrome-flames", "car_parts/remington-chrome-arches",
+    "car_parts/slamvan-chrome-trim",
+]
+costs = 780
+
+[[price]]
+items = ["car_parts/elegy-alien-exhaust"]
+costs = 790
+
+[[price]]
+items = [
+    "clothes/victim-gray-pants", "clothes/victim-black-pants", "clothes/didier-sachs-black-rim",
+    "clothes/didier-sachs-gray-boater", "ammu_nation/sawn-off-shotgun", "car_parts/tornado-chrome-strip",
+]
+costs = 800
+
+[[price]]
+items = ["car_parts/flash-alien-spoiler"]
+costs = 810
+
+[[price]]
+items = ["car_parts/wheels-import"]
+costs = 820
+
+[[price]]
+items = ["car_parts/savanna-chrome-strips", "car_parts/stratum-alien-exhaust"]
+costs = 830
+
+[[price]]
+items = ["car_parts/flash-x-flow-rear-bumper"]
+costs = 840
+
+[[price]]
+items = [
+    "car_parts/jester-alien-exhaust", "car_parts/uranus-x-flow-front-bumper",
+    "car_parts/uranus-x-flow-rear-bumper",
+]
+costs = 850
+
+[[price]]
+items = ["car_parts/remington-chrome-bars"]
+costs = 860
+
+[[price]]
+items = ["car_parts/sultan-x-flow-rear-bumper"]
+costs = 870
+
+[[price]]
+items = ["clothes/victim-leather-pants"]
+costs = 875
+
+[[price]]
+items = ["car_parts/sultan-x-flow-front-bumper"]
+costs = 880
+
+[[price]]
+items = ["car_parts/elegy-x-flow-rear-bumper"]
+costs = 890
+
+[[price]]
+items = [
+    "clothes/victim-red-beret", "clothes/victim-black-beret", "car_parts/broadway-slamin-front-bumper",
+    "car_parts/broadway-slamin-rear-bumper", "car_parts/elegy-x-flow-front-bumper", "car_parts/wheels-switch",
+]
+costs = 900
+
+[[price]]
+items = ["car_parts/flash-x-flow-front-bumper"]
+costs = 910
+
+[[price]]
+items = ["car_parts/stratum-x-flow-rear-bumper"]
+costs = 920
+
+[[price]]
+items = ["car_parts/stratum-x-flow-front-bumper"]
+costs = 930
+
+[[price]]
+items = [
+    "car_parts/remington-chrome-grill", "car_parts/slamvan-wheelcovers",
+    "car_parts/tornado-chromer-rear-bumper",
+]
+costs = 940
+
+[[price]]
+items = [
+    "car_parts/jester-x-flow-front-bumper", "car_parts/jester-x-flow-rear-bumper",
+    "car_parts/uranus-alien-front-bumper", "car_parts/uranus-alien-rear-bumper",
+]
+costs = 950
+
+[[price]]
+items = ["car_parts/sultan-alien-front-bumper"]
+costs = 970
+
+[[price]]
+items = ["car_parts/wheels-rimshine", "car_parts/sultan-alien-rear-bumper"]
+costs = 980
+
+[[price]]
+items = ["car_parts/elegy-alien-front-bumper"]
+costs = 990
+
+[[price]]
+items = [
+    "clothes/victim-jean-shorts", "clothes/victim-snake-skin", "haircuts/elvis-hair", "ammu_nation/rifle",
+    "ammu_nation/combat-shotgun", "car_parts/10x-nitrous", "car_parts/wheels-ahab",
+    "car_parts/wheels-off-road", "car_parts/broadway-chromer-front-bumper",
+    "car_parts/broadway-chromer-rear-bumper", "car_parts/broadway-chrome-strips",
+    "car_parts/tornado-chromer-exhaust", "car_parts/elegy-alien-rear-bumper",
+]
+costs = 1000
+
+[[price]]
+items = [
+    "car_parts/wheels-mega", "car_parts/wheels-cutter", "car_parts/stratum-alien-front-bumper",
+    "car_parts/stratum-alien-rear-bumper",
+]
+costs = 1030
+
+[[price]]
+items = ["car_parts/tornado-chromer-front-bumper"]
+costs = 1040
+
+[[price]]
+items = ["car_parts/jester-alien-front-bumper", "car_parts/jester-alien-rear-bumper"]
+costs = 1050
+
+[[price]]
+items = ["car_parts/flash-alien-rear-bumper"]
+costs = 1090
+
+[[price]]
+items = [
+    "clothes/didier-sachs-brown-shoes", "car_parts/tornado-slamin-rear-bumper", "car_parts/wheels-shadow",
+]
+costs = 1100
+
+[[price]]
+items = ["car_parts/remington-chrome-lights"]
+costs = 1120
+
+[[price]]
+items = ["car_parts/wheels-access"]
+costs = 1140
+
+[[price]]
+items = [
+    "ammu_nation/desert-eagle", "car_parts/wheels-twist", "car_parts/tornado-slamin-front-bumper",
+    "car_parts/flash-alien-front-bumper",
+]
+costs = 1200
+
+[[price]]
+items = ["car_parts/wheels-grove"]
+costs = 1230
+
+[[price]]
+items = ["car_parts/wheels-trance"]
+costs = 1350
+
+[[price]]
+items = [
+    "clothes/victim-gold-gnocchi", "clothes/didier-sachs-green-pants", "car_parts/hydraulics",
+    "car_parts/tornado-slamin-exhaust",
+]
+costs = 1500
+
+[[price]]
+items = ["clothes/didier-sachs-letterman-top"]
+costs = 1525
+
+[[price]]
+items = ["car_parts/blade-slamin-exhaust", "car_parts/slamvan-slamin-rear-bullbar"]
+costs = 1540
+
+[[price]]
+items = ["car_parts/wheels-wires", "car_parts/wheels-dollar"]
+costs = 1560
+
+[[price]]
+items = ["car_parts/savanna-slamin-exhaust"]
+costs = 1590
+
+[[price]]
+items = ["car_parts/blade-chromer-exhaust", "car_parts/slamvan-chromer-rear-bullbar"]
+costs = 1610
+
+[[price]]
+items = ["clothes/victim-gray-jacket", "car_parts/wheels-classic"]
+costs = 1620
+
+[[price]]
+items = ["car_parts/savanna-chromer-exhaust"]
+costs = 1650
+
+[[price]]
+items = [
+    "clothes/didier-sachs-red-pants", "clothes/didier-sachs-dollar-chain", "ammu_nation/smg",
+    "ammu_nation/remote-explosives",
+]
+costs = 2000
+
+[[price]]
+items = [
+    "car_parts/blade-slamin-rear-bumper", "car_parts/remington-slamin-front-bumper",
+    "car_parts/slamvan-chromer-front-bumper",
+]
+costs = 2040
+
+[[price]]
+items = [
+    "car_parts/blade-slamin-front-bumper", "car_parts/remington-slamin-rear-bumper",
+    "car_parts/slamvan-slamin-front-bullbar",
+]
+costs = 2050
+
+[[price]]
+items = ["car_parts/savanna-slamin-front-bumper"]
+costs = 2080
+
+[[price]]
+items = ["car_parts/savanna-slamin-rear-bumper"]
+costs = 2095
+
+[[price]]
+items = [
+    "car_parts/blade-chromer-front-bumper", "car_parts/remington-chromer-rear-bumper",
+    "car_parts/slamvan-chromer-front-bullbar",
+]
+costs = 2130
+
+[[price]]
+items = ["car_parts/blade-chromer-rear-bumper", "car_parts/remington-chromer-front-bumper"]
+costs = 2150
+
+[[price]]
+items = ["car_parts/savanna-chromer-rear-bumper"]
+costs = 2175
+
+[[price]]
+items = ["car_parts/savanna-chromer-front-bumper"]
+costs = 2200
+
+[[price]]
+items = ["clothes/didier-sachs-blue-pants", "clothes/didier-sachs-black-shoes"]
+costs = 2500
+
+[[price]]
+items = [
+    "clothes/victim-silver-gnocchi", "clothes/didier-sachs-blue-jacket", "clothes/didier-sachs-tweed-pants",
+    "clothes/didier-sachs-tuxedo-pants",
+]
+costs = 3000
+
+[[price]]
+items = [
+    "car_parts/blade-convertible-roof", "car_parts/remington-slamin-exhaust",
+    "car_parts/slamvan-slamin-exhaust",
+]
+costs = 3250
+
+[[price]]
+items = ["car_parts/savanna-softtop"]
+costs = 3290
+
+[[price]]
+items = [
+    "car_parts/blade-vinyl-hardtop", "car_parts/remington-chromer-exhaust",
+    "car_parts/slamvan-chromer-exhaust",
+]
+costs = 3340
+
+[[price]]
+items = ["car_parts/savanna-hardtop"]
+costs = 3380
+
+[[price]]
+items = ["ammu_nation/ak-47"]
+costs = 3500
+
+[[price]]
+items = ["clothes/didier-sachs-red-jacket", "clothes/didier-sachs-yellow-pants"]
+costs = 4000
+
+[[price]]
+items = ["ammu_nation/m4"]
+costs = 4500
+
+[[price]]
+items = [
+    "clothes/didier-sachs-cross-chain", "clothes/didier-sachs-silver-crowex", "ammu_nation/sniper-rifle",
+]
+costs = 5000
+
+[[price]]
+items = ["clothes/didier-sachs-tweed-jacket", "clothes/didier-sachs-green-jacket"]
+costs = 5500
+
+[[price]]
+items = ["clothes/didier-sachs-yellow-jacket"]
+costs = 6000
+
+[[price]]
+items = ["clothes/didier-sachs-tuxedo"]
+costs = 7000
+
+[[price]]
+items = ["clothes/didier-sachs-gold-crowex"]
+costs = 8000

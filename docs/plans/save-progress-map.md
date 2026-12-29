@@ -30,7 +30,7 @@ each format, with their evidence, are in [`docs/formats/`](../formats/).
 
 | Game | Fields that can be edited | Checklist | Map |
 |---|---|---|---|
-| GTA San Andreas | money, and everything in the built-in editor | 29 categories, 631 items; the 187 points of the game's own percentage are all listed, and the 33 gold medals of the schools, the triathlon, feats and trophies besides | 1536 × 1536, 590 of the 600 items; the rest have no place of their own |
+| GTA San Andreas | money, and everything in the built-in editor | 37 categories, 1,174 items; the 187 points of the game's own percentage are all listed, and the 33 gold medals of the schools, the triathlon, feats, trophies, arcade records, outfits and everything the shops sell besides | 1536 × 1536, 590 of the 600 items; the rest have no place of their own |
 | Saints Row 2 | cash, respect, style, clock, weapons and ammunition, abilities, stores, homies, unlocks, and the records of tags, stunts, races, hitman lists, chop shops and cribs | 19 categories, 829 items, the 90 stores for sale among them; diversion levels, the best rating of each trick and the counts of the console trophies come from `profile.dat` beside the save | 2048 × 2048, 720 items; the 76 diversion levels, the tricks and the trophies have no place, and 7 items of Gentlemen of the Row have one only while its files are in the game folder |
 | GTA IV | money, displayed money, health, armor and their maximums, the rounds of each weapon the player has, the hour of the day, how much each friend likes the player and thinks of him, vigilante levels | 21 categories, 545 items for the base game; 16 and 219 for The Lost and Damned; 16 and 260 for The Ballad of Gay Tony; the items that count for the game are complete exactly when it says 100%, and helicopter tours, bridges, feats and booty calls are extra | 6144 × 6144; 536, 208 and 254 of those items |
 | GTA V (Legacy and Enhanced) | for each of the three characters: cash, special ability, the seven skills, armour; and the records of missions, strangers, medals, collectibles, hobbies and random events | 41 categories, 1022 items in the Enhanced save and 1015 in the Legacy one, gold medals, extra content and what the Director Mode unlocked included | 2048 × 3072; the places come from the user's own `map.toml` (OD3), which can hold all but about 40 items |
@@ -368,6 +368,7 @@ of it. It needs a `where` state without `gone`.
 | `{ field = "path" }` | the value is not zero, false or empty |
 | `{ array = "path", first = N, field = "sub" }` | the same for the array element in the item's place; `first` shifts the start and `field` reads inside a record |
 | `{ field, exceeds = ["a", "b"] }` | the field is greater than the sum of the others |
+| `{ sum = ["a", "b"], at_least = N }` | the fields come to so much together |
 | `{ array, where = { field = "key", equals = V }, field }` | the one element whose key holds `V` meets the condition. For the state of a whole category use `where.first = N`: its items hold consecutive numbers. No match, or several, is unknown |
 | the same with `gone = true` | no element with that key meets the condition any more |
 | `{ array, where = { field = "key", any = [V, W] }, field }` | any element whose key holds one of the values meets the condition; missing when none does. For an item that one of two records finishes, and for records the game writes only later |
@@ -376,7 +377,7 @@ of it. It needs a `where` state without `gone`.
 | `{ handles, first, into, generation, removed = { field, … } }` | the stored handle no longer names a live element of `into` |
 | `{ count_field = "path" }` | the save holds only a number (see below) |
 
-- One condition can replace "not zero": `equals`, `at_least`, or `bit` (0 to 63).
+- One condition can replace "not zero": `equals`, `at_least`, `at_most`, or `bit` (0 to 63).
 - `where.equals`, `where.any` and `contains` name one item, so they belong to an
   item's own state. `count_field`, `verify_count` and `where.first` belong to the
   category's.

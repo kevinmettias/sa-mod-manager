@@ -399,6 +399,16 @@ item = [
     { id = "north", name = "North", state = { field = "entity[1].weight", exceeds = ["entity[0].weight", "entity[2].weight"] } },
     { id = "south", name = "South", state = { field = "entity[0].weight", exceeds = ["entity[1].weight"] } },
 ]
+
+[[category]]
+id = "loads"
+name = "Loads"
+item = [
+    { id = "eight", name = "Eight together", state = { sum = ["entity[0].weight", "entity[2].weight"], at_least = 8 }, amount = { called = "tons" } },
+    { id = "nine", name = "Nine together", state = { sum = ["entity[0].weight", "entity[2].weight"], at_least = 9 }, amount = { called = "tons" } },
+    { id = "light", name = "Three or less", state = { field = "entity[0].weight", at_most = 3 } },
+    { id = "lighter", name = "Two or less", state = { field = "entity[0].weight", at_most = 2 } },
+]
 "#;
 
 /// Points, chapters passed and the save's own relic count for one save.
@@ -455,6 +465,31 @@ fn progress_reads_a_state_per_item_and_a_share_of_the_games_total()
         vec![Some(true), Some(false)],
         "9 exceeds 3 + 5, and 3 does not exceed 9"
     );
+    let loads = category_named(&report, "loads");
+    assert_eq!(
+        loads.item_states,
+        vec![Some(true), Some(false), Some(true), Some(false)],
+        "3 and 5 are 8 together, and 3 is not above 3"
+    );
+}
+
+/// A state of several fields that is not whole is refused, and says why.
+#[test]
+fn a_sum_needs_two_fields_and_a_number()
+{
+    let whole = r#"sum = ["entity[0].weight", "entity[2].weight"], at_least = 8 }"#;
+    for (broken, reason) in [
+        (r#"sum = ["entity[0].weight"], at_least = 8 }"#, "`sum` needs two fields"),
+        (r#"sum = ["entity[0].weight", "entity[2].weight"] }"#, "`sum` needs two fields"),
+        (r#"sum = ["entity[0].weight", "entity[2].weight"], field = "word[0]", at_least = 8 }"#, "takes no other key"),
+        (r#"field = "entity[0].weight", at_least = 8, at_most = 9 }"#, "only one of `equals`, `at_least` and `at_most`"),
+    ]
+    {
+        let text = TRACKED_PROGRESS.replace(whole, broken);
+        assert_ne!(text, TRACKED_PROGRESS);
+        let refused = parse_progress(&text).expect_err(broken).to_string();
+        assert!(refused.contains(reason), "{broken}: {refused}");
+    }
 }
 
 #[test]

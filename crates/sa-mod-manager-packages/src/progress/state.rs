@@ -118,6 +118,8 @@ pub struct StateCondition
 {
     pub equals: Option<ConditionValue>,
     pub(crate) at_least: Option<ConditionValue>,
+    /// The most the value can be, for a record that is better the lower it is.
+    pub(crate) at_most: Option<ConditionValue>,
     pub bit: Option<u8>,
 }
 
@@ -148,6 +150,12 @@ impl StateCondition
             let threshold = at_least.as_f64()?;
             let actual = value.as_f64()?;
             return Some(actual.total_cmp(&threshold) != std::cmp::Ordering::Less);
+        }
+        if let Some(at_most) = &self.at_most
+        {
+            let limit = at_most.as_f64()?;
+            let actual = value.as_f64()?;
+            return Some(actual.total_cmp(&limit) != std::cmp::Ordering::Greater);
         }
         return Some(truthy_value(value));
     }
@@ -183,6 +191,12 @@ pub enum ItemState
     {
         path: String,
         others: Vec<String>,
+    },
+    /// Done when the fields together come to at least so much.
+    Sum
+    {
+        paths: Vec<String>,
+        at_least: u64,
     },
     /// Done when the stored handle no longer names a live element.
     Handle(HandleState),
@@ -272,7 +286,7 @@ impl ItemState
         {
             ItemState::Element(element) => Some(element.index()),
             ItemState::Contains { array, .. } => Some((array.as_str(), None)),
-            ItemState::Field { .. } | ItemState::Exceeds { .. } | ItemState::Handle(_) => None,
+            ItemState::Field { .. } | ItemState::Exceeds { .. } | ItemState::Sum { .. } | ItemState::Handle(_) => None,
         };
     }
 
@@ -296,13 +310,10 @@ impl ItemState
             ItemState::Exceeds { path, others } =>
             {
                 let value = fields.value(path)?.as_f64()?;
-                let mut sum = 0.0f64;
-                for other in others
-                {
-                    sum += fields.value(other)?.as_f64()?;
-                }
+                let sum = sum_of(others, fields)?;
                 Some(value.total_cmp(&sum) == std::cmp::Ordering::Greater)
             }
+            ItemState::Sum { paths, at_least } => Some(whole(sum_of(paths, fields)?) >= *at_least),
             ItemState::Handle(handle) => handle.is_gone(fields),
             ItemState::Element(element) => element.is_done(fields),
             ItemState::Contains { array, value } =>
@@ -316,6 +327,12 @@ impl ItemState
             }
         };
     }
+}
+
+/// What the fields hold together, or nothing when the save lacks one of them.
+pub(super) fn sum_of(paths: &[String], fields: &SaveFields<'_>) -> Option<f64>
+{
+    return paths.iter().try_fold(0.0f64, |sum, path| return Some(sum + fields.value(path)?.as_f64()?));
 }
 
 impl HandleState
