@@ -181,7 +181,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let needle = compass_plate(controls);
     let seen_at = |height: egui::Rangef| return SmallMap::seen_beside(small.as_ref(), windows.seen_beside_card(canvas, height), height);
     // Whoever drives needs the way ahead, and no words about the ground.
-    let is_driving = panel.live.is_followed && panel.route.is_some();
+    let is_driving = panel.live.is_followed;
     let stops_shown = if is_driving { STOPS_WHILE_DRIVING } else { usize::MAX };
     let turf = map.model.territories.as_ref().filter(|_| return !is_driving && is_free && !panel.turf_hidden && is_turf_in_view(&map.turf, placed, canvas));
     let gangs = turf.zip(windows.floor(canvas)).and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));

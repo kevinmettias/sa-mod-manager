@@ -58,6 +58,7 @@ fn village() -> World
     let steps = [-300.0, -180.0, -60.0, 60.0, 180.0, 300.0];
     let mut placed = vec![at(0, 0.0, 0.0)];
     placed.extend(steps.into_iter().flat_map(|x| return steps.map(|y| return at(1, x, y))));
+    placed.push(at(1, 560.0, 0.0));
     let water = vec![WaterFace { corners: [[-900.0, -900.0, 0.0], [900.0, -900.0, 0.0], [0.0, 900.0, 0.0]] }];
     return World { models: vec![model("field", 570.0), model("house", 64.0)], placed, water, ..World::default() };
 }
@@ -149,6 +150,15 @@ fn a_house_in_front_of_a_place_is_cut_open_when_that_has_to_be_seen()
     assert!(!is_green(hidden), "the wall of the house is there: {hidden:?}");
     let opened = middle(&shown(&mut drawing, &loading, (&Camera { open_to: Some((place, 20.0)), ..camera }, [320, 200])));
     assert!(is_green(opened), "the field behind it: {opened:?}");
+    // One house stands outside of the field, with only the sea below it.
+    let place = [560.0, 30.0, 2.5];
+    let mut at_sea = |y: f32, open_to: Option<([f32; 3], f32)>| {
+        let camera = Camera { target: [560.0, y, 2.5], distance: 150.0, heading: 0.0, tilt: 1.2, open_to };
+        return middle(&shown(&mut drawing, &loading, (&camera, [320, 200])));
+    };
+    let (floor, sea) = (at_sea(30.0, Some((place, 20.0))), at_sea(260.0, None));
+    assert!(floor.iter().all(|part| return *part < 45), "a dark floor and not the sea: {floor:?}");
+    assert!(sea[2] > 60, "where nothing is cut the sea stays: {sea:?}");
 }
 
 #[test]

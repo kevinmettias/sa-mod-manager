@@ -45,6 +45,8 @@ const SUNLIGHT = vec3<f32>(0.92, 0.84, 0.70);
 const SKYLIGHT = vec3<f32>(0.58, 0.64, 0.73);
 const DEEP = vec3<f32>(0.067, 0.180, 0.259);
 const ZENITH = vec3<f32>(0.25, 0.45, 0.72);
+// Under a house that is cut open.
+const FLOOR = vec3<f32>(0.105, 0.115, 0.135);
 
 struct Corner {
     @location(0) place: vec3<f32>,
@@ -189,13 +191,32 @@ fn is_in_the_way(place: vec3<f32>, on_screen: vec2<f32>) -> bool {
     return grain > smoothstep(0.8, 1.0, aside);
 }
 
+struct Opened {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+// Many a house of a game has no ground under it, and where it is cut open the sky or the sea
+// would be seen. So what is cut out lies down as a dark floor, a little below the street:
+// where there is a street or a yard, that hides it.
 @fragment
-fn opened(point: Point) -> @location(0) vec4<f32> {
+fn opened(point: Point) -> Opened {
     let skin = textureSample(skins, skin_sampler, point.on_texture, point.layer);
-    if is_in_the_way(point.place, point.position.xy) {
+    if !is_in_the_way(point.place, point.position.xy) {
+        let color = through_air(lit(skin.rgb * point.color.rgb, point.place, upright_at(point)), point.place);
+        return Opened(vec4<f32>(color, 1.0), point.position.z);
+    }
+    let way = point.place - view.eye.xyz;
+    if way.z > -0.001 {
         discard;
     }
-    return vec4<f32>(through_air(lit(skin.rgb * point.color.rgb, point.place, upright_at(point)), point.place), 1.0);
+    let street = view.opened.z - 1.4;
+    let near = view.eye.xyz + way * ((street - view.eye.z) / way.z);
+    // The street may go downhill from there.
+    let lower = street - min(length(near.xy - view.opened.xy) * 0.15, 6.0);
+    let place = view.eye.xyz + way * ((lower - view.eye.z) / way.z);
+    let seen = view.matrix * vec4<f32>(place, 1.0);
+    return Opened(vec4<f32>(FLOOR, 1.0), seen.z / seen.w);
 }
 
 @fragment
