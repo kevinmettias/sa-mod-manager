@@ -1,8 +1,9 @@
 //! The bar at the top: which game and which profile are open, what is started,
 //! and the look of the window.
 
-use eframe::egui::{self, Margin, RichText, vec2};
+use eframe::egui::{self, Margin, RichText};
 use crate::views::page_parts::picker;
+use super::compact_text::{fits_in, shortened};
 use super::game_facts::GameFacts;
 use super::hint::{Explained, Said};
 use super::hints;
@@ -21,7 +22,7 @@ const BELOW_GAMES: f32 = 300.0;
 const LEAST_OF_GAMES: f32 = 130.0;
 
 /// The most a name in the bar takes before it is cut off.
-const NAME_WIDTH: f32 = 240.0;
+pub(super) const NAME_WIDTH: f32 = 240.0;
 /// The room left free at both sides of the search.
 const ROOM_BESIDE: f32 = 18.0;
 
@@ -55,7 +56,7 @@ impl ManagerWindow
     fn game_menu(&mut self, ui: &mut egui::Ui)
     {
         let facts = GameFacts::of(ui.ctx(), &self.inputs.game_root);
-        let title = bar_title(ui, "Game", &facts.name);
+        let title = bar_title(ui, "Game", &facts.name, NAME_WIDTH);
         let menu = ui.menu_button(title, |ui| {
             ui.set_width(GAME_MENU_WIDTH);
             // What stands below the games has its place in a low window too.
@@ -144,7 +145,7 @@ impl ManagerWindow
     fn profile_menu(&mut self, ui: &mut egui::Ui)
     {
         let open = self.profile_label(&self.selected_profile);
-        let title = bar_title(ui, "Profile", &open);
+        let title = bar_title(ui, "Profile", &open, NAME_WIDTH);
         let menu = ui.menu_button(title, |ui| {
             ui.set_width(PROFILE_MENU_WIDTH);
             for profile in self.state.profiles.clone()
@@ -294,17 +295,19 @@ pub(crate) fn paint_program_mark(painter: &egui::Painter, cell: egui::Rect, colo
     Icon::Content.paint(painter, cell.center(), sa_mod_manager_logo::LAYERS_SIDE * scale, colors.on_accent);
 }
 
-/// A small word and the name it is about, on the button of a menu.
-pub(super) fn bar_title(ui: &egui::Ui, word: &str, name: &str) -> std::sync::Arc<egui::Galley>
+/// A small word and the name it is about, on the button of a menu. A name that needs
+/// more than `room` gives way to the sign of the menu behind it.
+pub(super) fn bar_title(ui: &egui::Ui, word: &str, name: &str, room: f32) -> std::sync::Arc<egui::Galley>
 {
     let colors = colors(ui);
     let format = |font: egui::FontId, color: egui::Color32| {
         return egui::TextFormat { font_id: font, color, valign: egui::Align::Center, ..Default::default() };
     };
+    let font = theme::strong_font(ui.style(), theme::BODY_SIZE);
+    let name = ui.fonts(|fonts| return shortened(name, fits_in(fonts, &font, room)));
     let mut job = egui::text::LayoutJob::default();
     job.append(word, 0.0, format(egui::FontId::proportional(theme::SMALL_SIZE), colors.faint));
-    job.append(name, 8.0, format(theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text));
+    job.append(&name, 8.0, format(font, colors.text));
     job.append("\u{25be}", 8.0, format(egui::FontId::proportional(theme::SMALL_SIZE), colors.muted));
-    job.wrap = egui::text::TextWrapping::truncate_at_width(NAME_WIDTH + vec2(60.0, 0.0).x);
     return ui.fonts(|fonts| return fonts.layout_job(job));
 }

@@ -13,10 +13,10 @@ use crate::capabilities::progress::Campaign;
 use crate::prelude::local_datetime;
 use crate::workspace::SetRevisionSaves;
 use super::icons::{ICON_SIDE, Icon, icon_button};
-use super::compact_text::as_sentence;
+use super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::mod_tile::cut;
 use super::moments::ago;
-use super::toolbar::bar_title;
+use super::toolbar::{NAME_WIDTH, bar_title};
 use crate::theme::{self, colors};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -31,6 +31,13 @@ const CAMPAIGNS_ROOM: f32 = 620.0;
 
 /// The room of the time at the right end of a line.
 const TIME_ROOM: f32 = 150.0;
+
+/// How much of a wide row the name of the save takes at the most.
+const SHARE_OF_NAME: f32 = 0.36;
+const LONGEST_NAME_WIDTH: f32 = 340.0;
+
+/// With less room than this, nothing of why the save is shown could be read.
+const LEAST_OF_ORIGIN: f32 = 80.0;
 
 /// How many saves of a save set the list offers; the Saves tab has them all.
 const LISTED_SET_SAVES: usize = 12;
@@ -203,7 +210,8 @@ impl ManagerWindow
                 let [name, _] = save.line();
                 return name;
             });
-            let title = bar_title(ui, "Save", &name);
+            let room = (ui.available_width() * SHARE_OF_NAME).clamp(NAME_WIDTH, LONGEST_NAME_WIDTH);
+            let title = bar_title(ui, "Save", &name, room);
             let menu = ui.menu_button(title, |ui| choice = self.save_menu(ui));
             menu.response.explained(hints::saves::PICKER.now(name));
             if let Some(campaign) = offered.as_ref().and_then(|save| return save.campaign.as_ref())
@@ -237,8 +245,11 @@ impl ManagerWindow
                 let time = offered.as_ref().filter(|save| return save.unix != 0).map(|save| return ago(save.unix));
                 // The origin is written to stand in a sentence; here it stands alone.
                 let told: Vec<String> = [Some(origin_line(save)), time].into_iter().flatten().collect();
-                let origin = ui.add(egui::Label::new(theme::muted(ui, told.join(" \u{b7} "))).truncate());
-                origin.explained(hints::saves::ORIGIN.now(save.place.describe()));
+                if ui.available_width() >= LEAST_OF_ORIGIN
+                {
+                    let origin = ui.add(egui::Label::new(theme::muted(ui, told.join(" \u{b7} "))).truncate());
+                    origin.explained(hints::saves::ORIGIN.now(save.place.describe()));
+                }
             }
         });
         self.save_titles.read_wanted(ui.ctx(), &self.game_root());
@@ -462,7 +473,9 @@ fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], 
     }
     let left = line.left() + 14.0 + ICON_SIDE;
     let font = if is_picked { theme::strong_font(ui.style(), theme::BODY_SIZE) } else { FontId::proportional(theme::BODY_SIZE) };
-    let name = cut(ui, name, font, colors.text, line.right() - TIME_ROOM - left);
+    let room = line.right() - TIME_ROOM - left;
+    let name = ui.fonts(|fonts| return with_its_end(name, fits_in(fonts, &font, room)));
+    let name = cut(ui, &name, font, colors.text, room);
     ui.painter().galley(pos2(left, middle - name.size().y / 2.0), name, colors.text);
     let place = egui::Rect::from_min_max(pos2(line.right() - TIME_ROOM, line.top()), pos2(line.right() - 10.0, line.bottom()));
     let mut side = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(Layout::right_to_left(Align::Center)));

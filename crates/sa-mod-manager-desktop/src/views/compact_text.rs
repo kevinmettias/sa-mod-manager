@@ -57,16 +57,34 @@ const LEAST_OF_NAME: usize = 4;
 /// A name of a list that `fits` its room: `Mulholland Inters\u{2026} (stunt jump 57)`.
 /// What stands in brackets at its end tells it from its neighbours, so the middle
 /// gives way. The same holds for what stands behind the brackets, as in
-/// `Septic Avenger (Suburbs\u{2026}, level 1`. Any other name is left as it is, for its end
+/// `Septic Avenger (Suburbs\u{2026}, level 1`, and behind a dot, as in
+/// `The Master and\u{2026} \u{b7} 21.65%`. Any other name is left as it is, for its end
 /// to be cut off.
 pub(super) fn with_its_end(name: &str, fits: impl Fn(&str) -> bool) -> String
 {
-    let end = if name.ends_with(')') { name.rfind(" (") } else { name.rfind(')').and_then(|at| return at.checked_add(1)) };
+    let dot = name.rsplit_once('\u{b7}').map(|(front, _)| return front.trim_end().len());
+    let end = dot.or_else(|| {
+        return if name.ends_with(')') { name.rfind(" (") } else { name.rfind(')').and_then(|at| return at.checked_add(1)) };
+    });
     let end = end.and_then(|at| return name.split_at_checked(at));
     let Some((front, end)) = end.filter(|_| return !fits(name)) else
     {
         return name.to_string();
     };
+    return as_much_before(front, end, fits).unwrap_or_else(|| return name.to_string());
+}
+
+/// The same for a line that goes on behind the name: one without such an end loses its
+/// last letters.
+pub(super) fn shortened(name: &str, fits: impl Fn(&str) -> bool) -> String
+{
+    let kept = with_its_end(name, &fits);
+    return if fits(&kept) { kept } else { as_much_before(name, "", fits).unwrap_or(kept) };
+}
+
+/// As many letters of the front as `fits` with this end, unless that leaves too few.
+fn as_much_before(front: &str, end: &str, fits: impl Fn(&str) -> bool) -> Option<String>
+{
     let letters: Vec<char> = front.chars().collect();
     let kept = |count: usize| {
         let front: String = letters.iter().take(count).collect();
@@ -75,7 +93,7 @@ pub(super) fn with_its_end(name: &str, fits: impl Fn(&str) -> bool) -> String
     let counts: Vec<usize> = (LEAST_OF_NAME..=letters.len()).collect();
     let fitting = counts.partition_point(|count| return fits(&kept(*count)));
     let most = fitting.checked_sub(1).and_then(|last| return counts.get(last));
-    return most.map_or_else(|| return name.to_string(), |count| return kept(*count));
+    return most.map(|count| return kept(*count));
 }
 
 /// Whether a text of one line in this font needs no more than `room`.
@@ -255,8 +273,13 @@ mod tests
         let level = "Septic Avenger (Suburbs Expansion), level 1";
         assert_eq!(in_room(level, 43), level, "it fits");
         assert_eq!(in_room(level, 30), "Septic Avenger (Subu\u{2026}, level 1", "what stands behind the brackets tells the levels apart");
+        let save = "The Master and the Molotov  \u{b7}  21.65%";
+        assert_eq!(in_room(save, 27), "The Master and\u{2026}  \u{b7}  21.65%", "how far a save is tells it from the others");
         let plain = "A long name without an end of its own";
         assert_eq!(in_room(plain, 10), plain);
+        let before_more = |name: &str, room: usize| return shortened(name, |text| return text.chars().count() <= room);
+        assert_eq!((before_more(plain, 10), before_more(plain, 37)), ("A long na\u{2026}".to_string(), plain.to_string()));
+        assert_eq!(before_more(save, 27), in_room(save, 27));
     }
 
     #[test]

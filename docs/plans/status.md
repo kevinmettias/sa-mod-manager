@@ -5701,3 +5701,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - "To buy nearby" stands below the nearest things of each kind: the nearest shop with something of the checklist that can
   be bought now, how many things that are and what they cost: "On the Rag, 26 to buy, $3,495, 240 m". A click opens it on
   the map. It is left out while the list is narrowed to a region, to one character or to what the game counts.
+
+### 2026-12-29 — a long save name keeps its percentage
+
+- Where the name of a save does not fit on the Save button or in its menu, the name of the mission gives way, and how far
+  the save is stays, as does the sign of the menu. The button is wider in a wide window.
