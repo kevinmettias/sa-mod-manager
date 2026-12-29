@@ -5,6 +5,7 @@ use super::preferences::UiPreferences;
 use super::state::{ThumbnailCache, UiState, UiTab};
 
 mod form_inputs;
+mod coming_forward;
 mod mod_details;
 mod list_filters;
 mod library_panel;
@@ -223,9 +224,14 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
     let options = eframe::NativeOptions {
         viewport: with_program_icon(egui::ViewportBuilder::default())
             .with_inner_size(window_size)
+            .with_maximized(preferences.maximized)
             .with_min_inner_size(self::beside_game::LEAST_WHOLE),
+        // Without a place of its own Windows puts each new window a step down
+        // and to the right of the last one.
+        centered: true,
         ..Default::default()
     };
+    let comes_forward = !is_beside_a_starting_game(&opener, map.as_ref());
     let handoff = match opener
     {
         UiOpener::User => None,
@@ -240,6 +246,10 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
         crate::theme::install(&creation.egui_ctx);
         let settle = Box::new(move |window: &mut ManagerWindow| {
             window.open_for_steam(window_handoff);
+            if comes_forward
+            {
+                window.coming_forward = coming_forward::ComingForward::wanted();
+            }
             if let Some(map) = map
             {
                 window.open_map(map);
@@ -253,6 +263,13 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
         return Ok(UiClosed::PlayActiveProfile);
     }
     return Ok(UiClosed::Done);
+}
+
+/// Whether the window opens on the map beside a game that its launcher is
+/// starting: then the screen belongs to the game, and the window stays behind.
+fn is_beside_a_starting_game(opener: &UiOpener, map: Option<&MapOpening>) -> bool
+{
+    return map.is_some() && matches!(opener, UiOpener::SteamPrompt { launcher: Some(_) });
 }
 
 impl ManagerWindow
@@ -486,7 +503,12 @@ pub(super) struct ManagerWindow
     pub(super) steam_handoff: Option<SteamHandoff>,
     /// A window that only takes a picture of itself remembers nothing.
     capture: Option<window_capture::WindowCapture>,
+    /// The size of the window when it does not fill the screen.
     window_size: [f32; WINDOW_DIMENSIONS],
+    /// Whether it fills the screen.
+    is_maximized: bool,
+    /// Whether it still has to come in front of the other windows.
+    coming_forward: coming_forward::ComingForward,
     /// As this window found or wrote them last.
     kept_preferences: UiPreferences,
     /// How the map and the checklist of each game were left.

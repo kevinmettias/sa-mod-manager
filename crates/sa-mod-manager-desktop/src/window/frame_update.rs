@@ -156,14 +156,14 @@ impl ManagerWindow
     /// interval, and only when something actually changed.
     pub(super) fn persist_preferences_if_changed(&mut self, ctx: &egui::Context)
     {
-        let size = ctx.input(|input| input.screen_rect().size());
+        let (size, maximized) = ctx.input(|input| return (input.screen_rect().size(), input.viewport().maximized));
         if self.beside_game.is_open()
         {
             self.beside_game.take_size(size);
         }
         else
         {
-            self.window_size = [size.x, size.y];
+            self.take_window_shape(size, maximized);
         }
         if self.capture.is_some() || self.save_panel.last_pref_save.elapsed() < PREF_SAVE_INTERVAL
         {
@@ -179,6 +179,22 @@ impl ManagerWindow
         self.kept_preferences = preferences;
     }
 
+    /// Whether the window fills the screen, and its size when it does not. The size of a
+    /// window that fills the screen is the screen's: kept as its own, the next start
+    /// opened a window as large as the screen that was not maximized, and Windows put it
+    /// down and to the right, partly off the screen.
+    pub(super) fn take_window_shape(&mut self, size: egui::Vec2, maximized: Option<bool>)
+    {
+        if let Some(maximized) = maximized
+        {
+            self.is_maximized = maximized;
+        }
+        if !self.is_maximized
+        {
+            self.window_size = [size.x, size.y];
+        }
+    }
+
     /// Snapshot the session state that is worth remembering between runs.
     pub(super) fn current_preferences(&self) -> UiPreferences
     {
@@ -192,6 +208,7 @@ impl ManagerWindow
             short_hints: self.short_hints,
             width,
             height,
+            maximized: self.beside_game.was_maximized().unwrap_or(self.is_maximized),
             beside_game: self.beside_game.look,
             views: self.views_to_keep(),
             downloads_folder: self.import.downloads.folder.clone(),
@@ -241,6 +258,10 @@ impl eframe::App for ManagerWindow
             return;
         }
         give_focus_back(context);
+        if self.capture.is_none()
+        {
+            self.coming_forward.step(context);
+        }
         self.follow_game_icons(context);
         self.map_panel.flight.let_go_unseen(context);
         if self.capture.is_none()
@@ -381,6 +402,26 @@ mod tests
         press_with_ctrl(&mut ui, egui::Key::B);
         assert!(!ui.beside_game.is_open());
         assert!(ui.tab == UiTab::Saves);
+    }
+
+    #[test]
+    fn a_window_that_fills_the_screen_opens_so_again_and_keeps_its_own_size_for_after()
+    {
+        // The size of the maximized window was kept as its own; the next start
+        // opened a window as large as the screen, not maximized, and partly off it.
+        let root = crate::test_support::test_fixture_root("maximized-window");
+        let mut ui = ManagerWindow::new(root, UiPreferences { maximized: false, ..UiPreferences::default() });
+        ui.take_window_shape(egui::vec2(1300.0, 820.0), Some(false));
+        ui.take_window_shape(egui::vec2(2560.0, 1417.0), Some(true));
+        let kept = ui.current_preferences();
+        assert!(kept.maximized);
+        assert_eq!(kept.window_size(), [1300.0, 820.0], "the size it goes back to");
+        ui.take_window_shape(egui::vec2(2560.0, 1417.0), None);
+        assert_eq!(ui.current_preferences().window_size(), [1300.0, 820.0], "a frame that does not say keeps what was known");
+        ui.take_window_shape(egui::vec2(1200.0, 800.0), Some(false));
+        let kept = ui.current_preferences();
+        assert!(!kept.maximized);
+        assert_eq!(kept.window_size(), [1200.0, 800.0]);
     }
 
     #[test]

@@ -39,6 +39,11 @@ pub(super) struct UiPreferences
     pub(super) width: f32,
     #[serde(default = "default_height")]
     pub(super) height: f32,
+    /// Whether the window filled the screen when it was closed. It opens so
+    /// again, and so the first time; `width` and `height` are its size when it
+    /// does not.
+    #[serde(default = "is_default_maximized")]
+    pub(super) maximized: bool,
     /// The small window beside a running game.
     #[serde(default)]
     pub(super) beside_game: BesideGameLook,
@@ -71,6 +76,11 @@ fn is_default_dark_mode() -> bool
     return true;
 }
 
+fn is_default_maximized() -> bool
+{
+    return true;
+}
+
 fn default_keep_versions() -> usize
 {
     return DEFAULT_KEEP_VERSIONS;
@@ -98,6 +108,7 @@ impl Default for UiPreferences
             short_hints: false,
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
+            maximized: is_default_maximized(),
             beside_game: BesideGameLook::default(),
             views: BTreeMap::new(),
             downloads_folder: None,
@@ -186,7 +197,7 @@ impl UiPreferences
     pub(super) fn signature(&self) -> String
     {
         return format!(
-            "{}|{}|{}|{}|{}|{}x{}|{:?}|{:?}|{:?}|{}",
+            "{}|{}|{}|{}|{}|{}x{}|{}|{:?}|{:?}|{:?}|{}",
             self.game_root,
             self.profile,
             self.tab,
@@ -194,6 +205,7 @@ impl UiPreferences
             self.short_hints,
             self.width.round(),
             self.height.round(),
+            self.maximized,
             self.beside_game,
             self.views,
             self.downloads_folder,
@@ -225,6 +237,7 @@ mod tests
         assert_eq!(partial.window_size(), [DEFAULT_WIDTH, DEFAULT_HEIGHT]);
         assert!(matches!(partial.tab(), UiTab::Run));
         assert!(partial.beside_game.is_above, "a small window beside a game has to be seen");
+        assert!(partial.maximized, "a window opens maximized until it was left smaller");
 
         // One unreadable view costs that view and nothing else.
         let later: UiPreferences =

@@ -246,6 +246,8 @@ impl ManagerWindow
             steam_handoff: None,
             capture: None,
             window_size: preferences.window_size(),
+            is_maximized: preferences.maximized,
+            coming_forward: super::coming_forward::ComingForward::default(),
             beside_game: super::beside_game::BesideGame::with(preferences.beside_game),
             kept_preferences: UiPreferences::default(),
             views: super::remembered_views::RememberedViews::new(preferences.views),

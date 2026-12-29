@@ -9,6 +9,18 @@ const SAMPLE_COPIED_FILES: usize = 1;
 
 
 #[test]
+fn the_window_comes_forward_unless_it_opens_beside_a_game_that_is_starting()
+{
+    use crate::window::{MapOpening, UiOpener, is_beside_a_starting_game};
+    let map = MapOpening::default();
+    let launched = UiOpener::SteamPrompt { launcher: Some(42) };
+    assert!(is_beside_a_starting_game(&launched, Some(&map)), "Play with the map: the game has the screen");
+    assert!(!is_beside_a_starting_game(&launched, None), "the manager from the Steam prompt");
+    assert!(!is_beside_a_starting_game(&UiOpener::User, Some(&map)), "the map from a command");
+    assert!(!is_beside_a_starting_game(&UiOpener::User, None), "the window from a shortcut or a command");
+}
+
+#[test]
 fn explicit_game_root_wins_over_saved_then_default()
 {
     use crate::preferences::UiPreferences;

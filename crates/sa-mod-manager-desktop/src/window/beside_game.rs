@@ -91,6 +91,12 @@ impl BesideGame
         return self.before.map(|before| return (before.tab, before.size.into()));
     }
 
+    /// Whether the whole window filled the screen before it became the small one.
+    pub(super) fn was_maximized(&self) -> Option<bool>
+    {
+        return self.before.map(|before| return before.is_maximized);
+    }
+
     /// The player made it so large. While the whole window shrinks it is larger than
     /// the small one ever is, and that is no wish of anybody.
     pub(super) fn take_size(&mut self, size: Vec2)
