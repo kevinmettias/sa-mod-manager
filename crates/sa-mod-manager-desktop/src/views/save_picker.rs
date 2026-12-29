@@ -526,10 +526,12 @@ mod tests
             loop
             {
                 ui.save_titles.read_wanted(&egui::Context::default(), &root);
+                // An answer that comes in below is one that `found` does not know yet.
+                let was_loading = ui.save_titles.is_loading();
                 let found = ui.readable_instead();
                 // What it asked for just now is read next.
                 ui.save_titles.read_wanted(&egui::Context::default(), &root);
-                if !ui.save_titles.is_loading()
+                if !was_loading && !ui.save_titles.is_loading()
                 {
                     return found.map(|(place, _)| return place.path().display().to_string());
                 }
