@@ -5525,3 +5525,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - "Vehicles parked for you" lists 28 of them, single ones and sets, by name, with what brings each: Hydras, Hunters, Rhinos, and the cars and
   boats of the schools and the stadiums. Each is a car generator of the save, which the game's own script switches the
   same way. The save after 8-Track was won in play shows it for two of them.
+
+### 2026-12-28 — typed backup settings stay
+
+- "Snapshot now" and a restore read the backup settings again and took away what was typed and not saved yet. It stays
+  now until it is saved or another profile is opened, and the button to save it is there only while something changed.
+- The Saves page has its settings below the saves, and the Play page has the three cards about the game folder beside
+  each other, so that no column ends in a gap.
