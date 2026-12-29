@@ -10,6 +10,9 @@ use eframe::{App, wgpu};
 use crate::graphics::{sparing_graphics, tell_form, ways_to_draw};
 use crate::views::hint::log;
 use super::{Duration, Instant, PathBuf};
+use self::pace::{FrameTime, Motion, timed};
+
+mod pace;
 
 /// Between two frames at most, as on a screen that shows sixty of them a second.
 const FRAME_TIME: Duration = Duration::from_millis(16);
@@ -22,6 +25,8 @@ pub(super) struct Sheet
     pub(super) scale: f32,
     /// The file for a list of what is in the picture without an explanation.
     pub(super) unexplained: Option<PathBuf>,
+    /// So many frames of each motion are timed once the picture was taken.
+    pub(super) pace: Option<u32>,
 }
 
 impl Sheet
@@ -93,11 +98,59 @@ pub(super) fn run_without_window(application: &mut dyn App, sheet: Sheet) -> Res
         graphics.free_textures(&output);
         if commands.contains(&ViewportCommand::Close)
         {
+            if let Some(frames) = sheet.pace
+            {
+                print!("{}", pace::in_words(&measured(application, (&context, &mut frame), &graphics, (&sheet, started, frames))));
+            }
             return Ok(());
         }
         std::thread::sleep(root.map_or(FRAME_TIME, |root| return root.repaint_delay.min(FRAME_TIME)));
     }
 }
+
+/// The time of each frame while the page rests, is dragged and is zoomed.
+fn measured(
+    application: &mut dyn App,
+    (context, frame): (&egui::Context, &mut eframe::Frame),
+    graphics: &Graphics,
+    (sheet, started, frames): (&Sheet, Instant, u32),
+) -> Vec<(Motion, Vec<FrameTime>)>
+{
+    let mut one = |events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(sheet.area()),
+            time: Some(started.elapsed().as_secs_f64()),
+            max_texture_side: Some(graphics.longest_texture()),
+            focused: true,
+            events,
+            ..egui::RawInput::default()
+        };
+        let (output, logic) = timed(|| return context.run(input, |context| application.update(context, frame)));
+        let (shapes, shaping) = timed(|| return context.tessellate(output.shapes.clone(), sheet.scale));
+        let ((), drawing) = timed(|| {
+            graphics.load_textures(&output);
+            graphics.draw_unseen(&shapes);
+            graphics.free_textures(&output);
+        });
+        // As in a window: the next frame is not begun before the screen shows this one.
+        std::thread::sleep(FRAME_TIME.saturating_sub(logic + shaping + drawing));
+        return FrameTime { logic, shapes: shaping, drawing };
+    };
+    return Motion::ALL
+        .map(|motion| {
+            let times = (0..frames).map(|number| return one(motion.events(sheet.size, number, frames))).collect();
+            // What still glides comes to rest first.
+            for _ in 0..SETTLING
+            {
+                one(vec![egui::Event::PointerGone]);
+            }
+            return (motion, times);
+        })
+        .into();
+}
+
+/// So many frames between two motions.
+const SETTLING: u32 = 40;
 
 /// The graphics card, and the picture that is drawn on it.
 struct Graphics
@@ -172,6 +225,41 @@ impl Graphics
         queue.submit(commands);
         // What was used up is given back only when somebody asks.
         let _ = device.poll(wgpu::Maintain::Poll);
+    }
+
+    /// Draw a frame that nobody looks at, and wait until the graphics card is through.
+    fn draw_unseen(&self, shapes: &[egui::ClippedPrimitive])
+    {
+        let (device, queue) = (&self.state.device, &self.state.queue);
+        let [width, height] = self.screen.size_in_pixels;
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("unseen"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.state.target_format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut commands = self.state.renderer.write().update_buffers(device, queue, &mut encoder, shapes, &self.screen);
+        {
+            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("unseen"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                })],
+                ..wgpu::RenderPassDescriptor::default()
+            });
+            self.state.renderer.read().render(&mut pass.forget_lifetime(), shapes, &self.screen);
+        }
+        commands.push(encoder.finish());
+        queue.submit(commands);
+        let _ = device.poll(wgpu::Maintain::Wait);
     }
 
     fn free_textures(&self, output: &FullOutput)
@@ -295,7 +383,7 @@ mod tests
     #[test]
     fn a_picture_has_as_many_pixels_as_its_scale_says()
     {
-        assert_eq!(Sheet { size: [1700.0, 945.0], scale: 2.0, unexplained: None }.pixels(), [3400, 1890]);
-        assert_eq!(Sheet { size: [333.0, 100.0], scale: 1.5, unexplained: None }.pixels(), [500, 150]);
+        assert_eq!(Sheet { size: [1700.0, 945.0], scale: 2.0, unexplained: None, pace: None }.pixels(), [3400, 1890]);
+        assert_eq!(Sheet { size: [333.0, 100.0], scale: 1.5, unexplained: None, pace: None }.pixels(), [500, 150]);
     }
 }

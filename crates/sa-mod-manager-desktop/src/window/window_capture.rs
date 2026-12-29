@@ -69,6 +69,8 @@ pub(super) struct WindowCapture
     opens_game_menu: bool,
     /// What the page shows without an explanation is written down too.
     lists_unexplained: bool,
+    /// How many frames of each motion are timed after the picture; none without being asked.
+    pace: Option<u32>,
     /// Pixels to a point.
     scale: f32,
     settled: u32,
@@ -112,6 +114,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         cards: Vec::new(),
         opens_game_menu: false,
         lists_unexplained: false,
+        pace: None,
         scale: USUAL_SCALE,
         settled: 0,
         is_requested: false,
@@ -125,7 +128,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         apply_view(&mut application, &mut capture, key, value)?;
     }
     let unexplained = capture.lists_unexplained.then(|| return capture.output.with_extension("hints.txt"));
-    let sheet = Sheet { size, scale: capture.scale, unexplained };
+    let sheet = Sheet { size, scale: capture.scale, unexplained, pace: capture.pace };
     application.capture = Some(capture);
     run_without_window(&mut application, sheet).map_err(AppError::Tool)?;
     let written = outcome.lock().unwrap_or_else(PoisonError::into_inner).take();
@@ -469,6 +472,8 @@ fn apply_view(
         "short-hints" => ui.short_hints = value == "true",
         // Beside the picture, in a file of its own.
         "unexplained" => capture.lists_unexplained = value == "true",
+        // So many frames are timed at rest, dragged and zoomed, and the times are printed.
+        "pace" => capture.pace = Some(value.parse().map_err(|_| return AppError::Usage(format!("`{value}` is no number of frames")))?),
         "find" =>
         {
             ui.open_finder();
