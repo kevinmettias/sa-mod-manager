@@ -3,6 +3,7 @@
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use crate::workspace::save_editing::beside::read_beside_file;
 use crate::workspace::save_sets::SetSave;
+use super::modified_unix;
 
 /// Where a save is read from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +101,13 @@ impl SavePlace
             Self::File(path) => read_beside_file(path, name),
             Self::InSet(save) => save.read_beside(name),
         };
+    }
+
+    /// When its file was written, in seconds since 1970. A save set has the time of its
+    /// saves in its history.
+    pub fn file_written_unix(&self) -> Option<u64>
+    {
+        return self.as_file().and_then(|path| return fs::metadata(path).ok()).map(|metadata| return modified_unix(&metadata));
     }
 
     /// The file on disk, for a save that is one.

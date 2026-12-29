@@ -11,6 +11,7 @@ use super::hint::{Explained, Said};
 use super::hints;
 use crate::capabilities::progress::Campaign;
 use crate::prelude::local_datetime;
+use crate::workspace::SetRevisionSaves;
 use super::icons::{ICON_SIDE, Icon, icon_button};
 use super::compact_text::as_sentence;
 use super::mod_tile::cut;
@@ -151,11 +152,16 @@ impl ManagerWindow
         return if save.unix == 0 { name } else { format!("{name} \u{b7} {}", ago(save.unix)) };
     }
 
-    /// The save at this place, if it is one that the picker lists.
+    /// The save at this place, also one that the menu does not list: an older one of
+    /// the save set, or a file from another folder.
     fn offered(&self, place: &SavePlace) -> Option<OfferedSave>
     {
-        let set_saves = self.set_saves().unwrap_or_default();
-        return self.folder_saves().into_iter().chain(set_saves).find(|save| return save.place == *place);
+        let listed = self.folder_saves().into_iter().find(|save| return save.place == *place);
+        let in_set = || return offers_of(self.set_revisions()?).find(|save| return save.place == *place);
+        return listed.or_else(in_set).or_else(|| {
+            let unix = self.save_source.written_unix(place)?;
+            return Some(OfferedSave { name: place.file_name(), title: None, campaign: None, unix, place: place.clone() });
+        });
     }
 
     /// The saves in the game's own folder.
@@ -173,17 +179,17 @@ impl ManagerWindow
     /// the game's folder.
     fn set_saves(&self) -> Option<Vec<OfferedSave>>
     {
-        let Some(Ok(Some(history))) = &self.save_panel.set else
+        return Some(offers_of(self.set_revisions()?).take(LISTED_SET_SAVES).collect());
+    }
+
+    /// What the profile's save set holds, the newest revision first.
+    fn set_revisions(&self) -> Option<&[SetRevisionSaves]>
+    {
+        return match &self.save_panel.set
         {
-            return None;
+            Some(Ok(Some(history))) => Some(&history.revisions),
+            _ => None,
         };
-        let saves = history.revisions.iter().flat_map(|revision| return revision.saves.iter().map(move |save| return (revision, save)));
-        let offered = saves.take(LISTED_SET_SAVES).map(|(revision, save)| {
-            let unix = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
-            let place = SavePlace::InSet(save.save.clone());
-            return OfferedSave { name: save.save.file_name().to_string(), title: None, campaign: None, unix, place };
-        });
-        return Some(offered.collect());
     }
 
     pub(super) fn save_picker(&mut self, ui: &mut egui::Ui, status: &PickerStatus<'_>)
@@ -470,13 +476,24 @@ pub(super) fn origin_line(save: &SaveLabel) -> String
     return as_sentence(&save.origin).trim_end_matches('.').to_string();
 }
 
+/// The name of a save of which nothing but its file is known.
 fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
 {
-    if let Some(name) = picked.and_then(|place| return place.path().file_name().map(std::ffi::OsStr::to_os_string))
-    {
-        return name.to_string_lossy().into_owned();
-    }
-    return shown.map_or_else(|| return "The newest".to_string(), |save| return save.file_name());
+    let file = picked.map(SavePlace::file_name).or_else(|| return shown.map(SaveLabel::file_name));
+    return file.map_or("The newest".to_string(), |file| return readable_name(&file).unwrap_or("A save").to_string());
+}
+
+/// The saves of a save set as the picker offers them. Where nothing recorded when a save
+/// was written, the set knows when it took it in.
+fn offers_of(revisions: &[SetRevisionSaves]) -> impl Iterator<Item = OfferedSave>
+{
+    return revisions.iter().flat_map(|revision| {
+        return revision.saves.iter().map(|save| {
+            let unix = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
+            let place = SavePlace::InSet(save.save.clone());
+            return OfferedSave { name: save.save.file_name().to_string(), title: None, campaign: None, unix, place };
+        });
+    });
 }
 
 #[cfg(test)]
@@ -484,7 +501,7 @@ mod tests
 {
     use super::*;
     use super::super::shown_words::{press, shown_words};
-    use crate::workspace::SaveFile;
+    use crate::workspace::{ListedSetSave, SaveFile, SetSave};
 
     fn line(name: &str, unix: u64) -> [String; 2]
     {
@@ -504,6 +521,43 @@ mod tests
         let place = SavePlace::File(PathBuf::from(&digits));
         let known = OfferedSave { name: digits, title: Some("50%".to_string()), campaign: None, unix: 1_800_000_000, place };
         assert_eq!(known.line(), ["50%".to_string(), time], "what the game calls it says more than the file");
+    }
+
+    #[test]
+    fn a_save_that_the_menu_does_not_list_is_named_as_well()
+    {
+        let root = crate::test_support::test_fixture_root("picker-elsewhere");
+        let mut ui = ManagerWindow::new(root.clone(), crate::preferences::UiPreferences::default());
+        let digits = "0123456789".repeat(3);
+        let path = root.join(&digits);
+        std::fs::write(&path, sample_save()).expect("write a save");
+        ui.save_source.pick(path.clone());
+        let time = ui.save_source.written_unix(&SavePlace::File(path.clone())).expect("the file has a time");
+        let offered = ui.offered(&SavePlace::File(path)).expect("the picked file");
+        assert_eq!(offered.line()[0], local_datetime(time), "nobody reads thirty digits");
+        let another = SavePlace::File(root.join(&digits).join(&digits));
+        assert!(ui.offered(&another).is_none());
+        assert_eq!(picked_text(Some(&another), None), "A save", "until something is known of it");
+        assert_eq!(picked_text(None, None), "The newest");
+        std::fs::remove_dir_all(&root).expect("clean up");
+    }
+
+    #[test]
+    fn a_save_of_a_set_goes_by_the_time_that_is_known()
+    {
+        let saves = |revision: &str, written_unix: u64| {
+            let save = SetSave {
+                game_root: PathBuf::new(),
+                set: "main".to_string(),
+                revision: revision.to_string(),
+                folder: "saves".to_string(),
+                file: "deeper/one".to_string(),
+            };
+            let saves = vec![ListedSetSave { save, bytes: 7, written_unix, content: PathBuf::new() }];
+            return SetRevisionSaves { id: revision.to_string(), captured_unix: 9, reason: String::new(), is_active: false, saves };
+        };
+        let offered: Vec<_> = offers_of(&[saves("new", 5), saves("old", 0)]).map(|save| return (save.name, save.unix)).collect();
+        assert_eq!(offered, [("one".to_string(), 5), ("one".to_string(), 9)]);
     }
 
     fn sample_save() -> Vec<u8>

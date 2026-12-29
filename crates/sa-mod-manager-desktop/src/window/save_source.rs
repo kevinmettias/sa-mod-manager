@@ -16,6 +16,8 @@ use crate::workspace::{
 pub(crate) struct SaveSource
 {
     picked: Option<SavePlace>,
+    /// When the picked file was written; `None` where only a save set knows it.
+    picked_unix: Option<u64>,
     revision: u64,
     opened_for: Option<(PathBuf, String)>,
 }
@@ -67,11 +69,18 @@ impl SaveSource
     pub(crate) fn read_again(&mut self)
     {
         self.revision = self.revision.wrapping_add(1);
+        self.picked_unix = self.picked.as_ref().and_then(SavePlace::file_written_unix);
     }
 
     pub(crate) fn picked(&self) -> Option<&SavePlace>
     {
         return self.picked.as_ref();
+    }
+
+    /// When the save at this place was written, if it is the picked one and a file.
+    pub(crate) fn written_unix(&self, place: &SavePlace) -> Option<u64>
+    {
+        return self.picked_unix.filter(|_| return self.picked.as_ref() == Some(place));
     }
 
     /// Whether this is the save that was asked for. Another one stays on the pages

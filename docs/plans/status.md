@@ -5689,3 +5689,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   fills the empty ones with the most rounds. In the main game only: the episodes have weapons of their own.
 - `edit = { one_of = [0, 7, 9] }` in a layout: only these numbers, in place of `min` and `max`.
 - Not tried in the game yet.
+
+### 2026-12-29 — every save that is shown has a name
+
+- The Save button names a save by what the game calls it, how far it is and when it was written, also one that its menu
+  does not list: an older save of the save set and a file from another folder. Saints Row 2 gives its saves names of
+  thirty digits, and those stood there.
