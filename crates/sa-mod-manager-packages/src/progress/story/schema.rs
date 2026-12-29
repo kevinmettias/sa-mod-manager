@@ -5,7 +5,7 @@ use crate::prelude::*;
 use super::facts::{Facts, Risk};
 use super::hours::{Clock, Hours};
 use super::super::applies::AppliesWhen;
-use super::{Characters, Need, People, Story, StoryEvent, StoryPart, Window, item_key};
+use super::{Characters, Need, OwnText, People, Story, StoryEvent, StoryPart, Window, item_key};
 use super::super::item_patterns::matches_pattern;
 use super::super::schema::ProgressLayout;
 use super::super::state_schema::{StateSchema, resolve_event_state};
@@ -24,7 +24,28 @@ struct StoryFile
     people: Vec<PersonSchema>,
     #[serde(default, rename = "character")]
     characters: Vec<CharacterSchema>,
+    #[serde(default, rename = "wording")]
+    wordings: Vec<WordingSchema>,
     clock: Option<Clock>,
+}
+
+/// What the items bring in the saves that `when` is for, and what to know about them there.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WordingSchema
+{
+    when: AppliesWhen,
+    text: Vec<TextSchema>,
+}
+
+/// A text takes the place of the one in `[[available]]`, and an empty one leaves it out.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TextSchema
+{
+    items: Vec<String>,
+    reward: Option<String>,
+    note: Option<String>,
 }
 
 /// Who gives the player these items.
@@ -209,6 +230,22 @@ pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppEr
         else
         {
             story.add_window(shared, items);
+        }
+    }
+    for wording in &file.wordings
+    {
+        for text in &wording.text
+        {
+            if text.reward.is_none() && text.note.is_none()
+            {
+                return Err(invalid(&format!("a `wording` has neither a reward nor a note for `{}`", text.items.join("`, `"))));
+            }
+            story.own_texts.push(OwnText {
+                when: wording.when.clone(),
+                items: references.items(&text.items)?,
+                reward: text.reward.clone(),
+                note: text.note.clone(),
+            });
         }
     }
     story.opens_in = opening_parts(&story);

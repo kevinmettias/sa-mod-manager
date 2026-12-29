@@ -37,6 +37,7 @@ pub struct Story
     windows: Vec<Window>,
     /// The windows of each item, by its key, in the order they are declared.
     windows_of: BTreeMap<String, Vec<usize>>,
+    own_texts: Vec<OwnText>,
     /// The part in which each item opens, by its key.
     opens_in: BTreeMap<String, usize>,
     people: People,
@@ -114,6 +115,31 @@ struct Window
     risk: Option<Risk>,
 }
 
+/// What to read about some items in place of what their times say, in the saves that
+/// `when` is for.
+#[derive(Clone, Debug)]
+struct OwnText
+{
+    when: AppliesWhen,
+    items: Vec<String>,
+    reward: Option<String>,
+    note: Option<String>,
+}
+
+impl OwnText
+{
+    fn put_into(&self, facts: &mut Facts)
+    {
+        for (own, there) in [(&self.reward, &mut facts.reward), (&self.note, &mut facts.note)]
+        {
+            if let Some(own) = own
+            {
+                *there = (!own.is_empty()).then(|| return own.clone());
+            }
+        }
+    }
+}
+
 /// So many of these items have to be done.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Need
@@ -160,7 +186,7 @@ impl Story
     /// what it has for all of them.
     pub(super) fn for_save(mut self, annotated: &AnnotatedLayout) -> Self
     {
-        if self.windows.iter().all(|window| return window.only_for.is_none())
+        if self.own_texts.is_empty() && self.windows.iter().all(|window| return window.only_for.is_none())
         {
             return self;
         }
@@ -174,6 +200,23 @@ impl Story
             indices.retain(|index| return is_for_save(index) == has_own.then_some(true));
             return !indices.is_empty();
         });
+        for text in std::mem::take(&mut self.own_texts).iter().filter(|text| return text.when.holds(annotated))
+        {
+            for key in &text.items
+            {
+                for index in self.windows_of.get_mut(key).into_iter().flatten()
+                {
+                    // A time can be that of several items, and only this one reads otherwise.
+                    let Some(mut own) = self.windows.get(*index).cloned() else
+                    {
+                        continue;
+                    };
+                    text.put_into(&mut own.facts);
+                    *index = self.windows.len();
+                    self.windows.push(own);
+                }
+            }
+        }
         self.opens_in = self::schema::opening_parts(&self);
         return self;
     }

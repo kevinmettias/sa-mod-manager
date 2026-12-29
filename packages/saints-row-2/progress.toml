@@ -45,6 +45,8 @@ when = { field = "cribs.count", equals = 14 }
 "rewards/fuzz-2-half" = "Police (outfit)"
 "rewards/heli-1-half" = "Croft Legend (outfit)"
 "rewards/heli-2-half" = "Gyro Daddy (helicopter)"
+"rewards/drug-2-half" = "Ronin Notoriety Reduced, second step"
+"rewards/escort-2-half" = "Sons of Samedi Notoriety Reduced, second step"
 "rewards/mayhem-2-half" = "Crib Customization Discount: 15%"
 "rewards/mayhem-2-whole" = "Chainsaw Launcher"
 "rewards/septic-2-half" = "Clockwork Alex (outfit)"

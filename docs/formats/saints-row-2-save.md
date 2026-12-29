@@ -627,7 +627,8 @@ program; compared with three saves of the mod.
 
 - **Row 9** of the unlockables is a reminder and gives nothing. The mod gives something else for 27 of the first
   121 rows and adds 28 behind them. It keeps the order, so one list serves both:
-  `progress.toml` has the names of the mod under `[[wording]]`, and `story.toml` its conditions under `only_for`.
+  `progress.toml` has the names of the mod under `[[wording]]`, and `story.toml` what it gives under the same
+  title and its conditions under `only_for`.
 - **Two rewards** are for something that no other list has: 20 stores held up (row 38) and 10 hostages (row 39).
 - **The mod has 279 tracks,** and the byte with their number reads 23. The first 23 and the last 23 share their
   bits, so the checklist has neither.

@@ -153,7 +153,7 @@ do without:
 | `1.6` | `sum`, `any_of` and `at_most` in a state of [`progress.toml`](#progresstoml), and `at_least` beside `at_most` |
 | `1.7` | `listed_under` in a `[[places]]` table of [`world-map.toml`](#world-maptoml), and `named` in its `position` |
 | `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note; `no_bit` in a `when` and `written_along` in `save-editor.toml` |
-| `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml), and `only_for` in an `[[available]]` table of [`story.toml`](#storytoml) |
+| `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2140,6 +2140,8 @@ any characters: `missions/*` is the whole category.
 | `[[available]] reward` | string | – | What it brings. |
 | `[[available]] risk` | string, or `{ text = "…", until = "category/item" }` | – | What to beware of. With `until` it is no longer shown once that item is done, and before that the item gives way to others in what is named as the next thing to do. |
 | `[[available]] note` | string | – | What fits none of these. The user sees all of them as a table, so keep each short. |
+| `[[wording]] when` | `{ field = "…", equals = 1 }` | **required** in the table | For which saves its texts are, in place of the `reward` and `note` in `[[available]]`. |
+| `[[wording]] text` | list of `{ items = […], reward = "…", note = "…" }` | **required** in the table | The texts for these items. An empty one leaves out what stands there otherwise. |
 | `[clock] hour`, `minute` | field paths | both **required** in the table | Where a save has the time of the day in the game. With it, what can be done now but not at the hour at which the save goes on says when it opens. |
 | `[[person]] name` | string | **required** | Somebody who gives the player missions. The map and the checklist show, find and group them by this name. |
 | `[[person]] items` | list of items | **required** | What this person gives. An item has one giver at most. |

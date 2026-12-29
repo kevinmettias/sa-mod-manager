@@ -104,6 +104,8 @@ name = "Feats"
 item = [
     { id = "mission", name = "A mission", state = { field = "stats.first_figure", at_least = 1 } },
     { id = "feat", name = "A feat", state = { field = "stats.second_figure", at_least = 1 } },
+    { id = "tale", name = "A tale", state = { field = "stats.second_figure", at_least = 2 } },
+    { id = "other-tale", name = "Another tale", state = { field = "stats.second_figure", at_least = 3 } },
 ]
 "#;
 
@@ -116,21 +118,46 @@ items = ["feats/feat"]
 items = ["feats/feat"]
 only_for = { field = "header.edition", equals = 2 }
 after = ["feats/mission"]
+[[available]]
+items = ["feats/tale", "feats/other-tale"]
+reward = "A hat"
+note = "Ask the tailor."
+[[wording]]
+when = { field = "header.edition", equals = 2 }
+text = [{ items = ["feats/tale"], reward = "A coat", note = "" }]
 "#;
+
+/// What the report of a save of this edition says of a feat.
+fn told(edition: u32, feat: &str, what: &str) -> Option<String>
+{
+    let mut layout = parse_progress(FEAT).expect("progress parses");
+    layout.story = Some(parse_story(WHEN_IT_OPENS, &layout).expect("the story parses"));
+    let annotated = save(edition, 0.0, 0.0);
+    let report = evaluate_progress(&layout.for_save(&annotated), &annotated, &ManualMarks::default());
+    let report = serde_json::to_value(report).expect("the report is written");
+    return report.pointer(&format!("/story/items/feats~1{feat}/{what}")).and_then(serde_json::Value::as_str).map(str::to_string);
+}
 
 #[test]
 fn a_feat_opens_as_the_game_of_the_save_has_it()
 {
-    let state = |edition: u32| {
-        let mut layout = parse_progress(FEAT).expect("progress parses");
-        layout.story = Some(parse_story(WHEN_IT_OPENS, &layout).expect("the story parses"));
-        let annotated = save(edition, 0.0, 0.0);
-        let report = evaluate_progress(&layout.for_save(&annotated), &annotated, &ManualMarks::default());
-        let report = serde_json::to_value(report).expect("the report is written");
-        return report.pointer("/story/items/feats~1feat/state").and_then(serde_json::Value::as_str).map(str::to_string);
-    };
-    assert_eq!(state(1).as_deref(), Some("now"), "the rule of the other edition says nothing here");
-    assert_eq!(state(2).as_deref(), Some("later"), "it takes the place of the rule for all");
+    assert_eq!(told(1, "feat", "state").as_deref(), Some("now"), "the rule of the other edition says nothing here");
+    assert_eq!(told(2, "feat", "state").as_deref(), Some("later"), "it takes the place of the rule for all");
+}
+
+#[test]
+fn a_feat_brings_what_the_game_of_the_save_gives()
+{
+    let texts = |edition: u32, feat: &str| return [told(edition, feat, "reward"), told(edition, feat, "note")];
+    let stock = [Some("A hat".to_string()), Some("Ask the tailor.".to_string())];
+    assert_eq!(texts(1, "tale"), stock);
+    assert_eq!(texts(2, "tale"), [Some("A coat".to_string()), None]);
+    assert_eq!(texts(2, "other-tale"), stock, "it shares its time with the one that reads otherwise");
+
+    let progress = parse_progress(FEAT).expect("progress parses");
+    let without = WHEN_IT_OPENS.replace(", reward = \"A coat\", note = \"\"", "");
+    let refused = parse_story(&without, &progress).expect_err("it says nothing").to_string();
+    assert!(refused.contains("neither a reward nor a note for `feats/tale`"), "{refused}");
 }
 
 #[test]
