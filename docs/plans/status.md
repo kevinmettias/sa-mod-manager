@@ -6153,7 +6153,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 ### 2026-12-29 — the list of places stays short
 
-- The map of San Andreas has 54 kinds of places now. A list of more than 16 begins with its headings: the first is open,
+- The map of San Andreas has 54 kinds of places now. A list of more than 16 begins with its headings: a short first one is open,
   and each other one says how many kinds and which of them it has. A click unfolds it, and a search shows everything.
 - A kind says how far its nearest place is: "230 m · 22 on the map". A click opens that one, as before.
 

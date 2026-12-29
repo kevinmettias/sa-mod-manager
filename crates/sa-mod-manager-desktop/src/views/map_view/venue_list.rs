@@ -30,6 +30,9 @@ const ONLY_ROOM: f32 = 46.0;
 
 /// A list of more kinds than this begins with its headings, each with what is below it.
 const FOLDED_FROM: usize = 16;
+/// The first heading begins open when it has no more kinds than this: a longer one would push
+/// all others out of sight.
+const FEW_KINDS: usize = 8;
 const HEADING_HEIGHT: f32 = 24.0;
 
 /// So many of them stand above the markers that a search finds.
@@ -65,7 +68,7 @@ pub(super) fn venue_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         {
             let name = of_one.first().and_then(heading);
             // What is searched for is never folded away.
-            let is_open = !is_long || name.as_ref().is_none_or(|name| return panel.is_heading_open(name, at == 0));
+            let is_open = !is_long || name.as_ref().is_none_or(|name| return panel.is_heading_open(name, at == 0 && of_one.len() <= FEW_KINDS));
             if let Some(heading) = name
             {
                 let is_for_sale = of_one.iter().any(|chain| return chain.left().any(|item| return item.can_be_done_now()));
