@@ -3,7 +3,7 @@
 //! limits of a value, and the totals that count the checklist's items, stand in
 //! the package.
 
-use crate::capabilities::save_layout::annotated::AnnotatedField;
+use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout};
 use crate::capabilities::save_layout::encode_field_value;
 use crate::prelude::{AppError, BTreeMap};
 use super::edit::{LayoutEditChange, closed_field};
@@ -29,6 +29,24 @@ impl SettledEdit
     }
 }
 
+/// The fields that changed to what the package does not allow, and why each is refused.
+pub(crate) fn broken_limits<'l>(before: &'l AnnotatedLayout, after: &'l AnnotatedLayout) -> impl Iterator<Item = (&'l str, AppError)>
+{
+    let old: BTreeMap<&str, &AnnotatedField> = before.fields.iter().map(|field| return (field.path.as_str(), field)).collect();
+    let changed = after.fields.iter().filter(move |field| {
+        return old.get(field.path.as_str()).is_none_or(|old| return old.raw_bytes != field.raw_bytes);
+    });
+    return changed.filter_map(|field| {
+        let error = match (&field.closed_by, &field.edit)
+        {
+            (Some(by), _) => Some(closed_field(&field.path, by)),
+            (None, Some(limits)) => encode_field_value(field, limits, after.endian, &field.shown(), &field.raw_bytes).err(),
+            (None, None) => None,
+        };
+        return Some((field.path.as_str(), error?));
+    });
+}
+
 /// Refuse values outside the package's limits, and write what belongs to the
 /// items the edit changed: their other fields, and the totals that count them.
 /// What was edited itself stays as it is, but for a total that the items do not
@@ -37,20 +55,9 @@ pub(crate) fn settle_codec_edit(route: &SaveRoute, original: &[u8], edited: Vec<
 {
     let before = route.interpret(original)?;
     let after = route.interpret(&edited)?;
-    let old: BTreeMap<&str, &AnnotatedField> = before.fields.iter().map(|field| return (field.path.as_str(), field)).collect();
-    let is_changed = |field: &AnnotatedField| {
-        return old.get(field.path.as_str()).is_none_or(|old| return old.raw_bytes != field.raw_bytes);
-    };
-    for field in after.fields.iter().filter(|field| return is_changed(field))
+    if let Some((_, error)) = broken_limits(&before, &after).next()
     {
-        if let Some(by) = &field.closed_by
-        {
-            return Err(closed_field(&field.path, by));
-        }
-        if let Some(limits) = &field.edit
-        {
-            encode_field_value(field, limits, after.endian, &field.shown(), &field.raw_bytes)?;
-        }
+        return Err(error);
     }
     let Some(progress) = route.progress_of(&after)? else
     {

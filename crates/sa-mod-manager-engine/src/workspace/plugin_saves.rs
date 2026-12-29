@@ -306,6 +306,33 @@ impl SaveCodec
         return answer_field(&response, "presets");
     }
 
+    /// Refuse a save that is damaged already.
+    pub(super) fn require_whole(&self, opened: &OpenedSave<'_>) -> Result<(), AppError>
+    {
+        let (is_sound, _) = self.checksum(opened.bytes)?;
+        return if is_sound { Ok(()) } else { Err(damaged_save_error(opened.path)) };
+    }
+
+    /// The save with these edits, as the codec alone makes it: held neither against the
+    /// package nor against itself. [`apply_codec_edits`] does that.
+    pub(super) fn edited(&self, opened: &OpenedSave<'_>, edits: &[(String, String)]) -> Result<Vec<u8>, AppError>
+    {
+        return answer_bytes(&self.edit(opened, edits)?);
+    }
+
+    /// The codec's answer to edits of a save. Of two values for one field the last one counts.
+    fn edit(&self, opened: &OpenedSave<'_>, edits: &[(String, String)]) -> Result<serde_json::Value, AppError>
+    {
+        let last: BTreeMap<&str, usize> = edits.iter().enumerate().map(|(at, (address, _))| return (address.as_str(), at)).collect();
+        let is_last = |(at, (address, _)): &(usize, &(String, String))| return last.get(address.as_str()) == Some(at);
+        let edits: Vec<&(String, String)> = edits.iter().enumerate().filter(is_last).map(|(_, edit)| return edit).collect();
+        return self.invoke(serde_json::json!({
+            "action": "apply_edits",
+            "bytes_hex": CodecSet::encode_plugin_hex(opened.bytes),
+            "edits": edits,
+        }));
+    }
+
     pub(super) fn invoke(&self, payload: serde_json::Value) -> Result<serde_json::Value, AppError>
     {
         let response = CodecSet::invoke_plugin(
@@ -602,16 +629,8 @@ pub(super) fn apply_codec_edits(
 ) -> Result<AppliedLayout, AppError>
 {
     let source = opened.path;
-    let (is_sound, _) = codec.checksum(opened.bytes)?;
-    if !is_sound
-    {
-        return Err(damaged_save_error(source));
-    }
-    let response = codec.invoke(serde_json::json!({
-        "action": "apply_edits",
-        "bytes_hex": CodecSet::encode_plugin_hex(opened.bytes),
-        "edits": edits,
-    }))?;
+    codec.require_whole(opened)?;
+    let response = codec.edit(opened, edits)?;
     let changes: Vec<EditChange> = answer_field(&response, "changes")?;
     let SettledEdit { bytes, moved, mut notes } = codec.settle(source, opened.bytes, answer_bytes(&response)?)?;
     let mut changes: Vec<LayoutEditChange> = changes

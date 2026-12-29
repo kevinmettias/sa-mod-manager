@@ -16,6 +16,7 @@ use crate::workspace::plugin_saves::{SaveCodec, apply_codec_edits};
 use crate::workspace::save_write::OpenedSave;
 use self::byte_check::{BytePlace, stray_changes};
 use super::beside::keep_beside;
+use super::codec_edit::broken_limits;
 use super::display::sheet_of_save;
 use super::edit::{AppliedLayout, LayoutEditChange, LayoutEditReport, LayoutPatchOptions, apply_layout_edits, renamed_destination};
 use super::route::SaveRoute;
@@ -129,7 +130,8 @@ impl ChangePlan
         let (before, after) = (route.interpret(request.opened.bytes)?, route.interpret(&edited.bytes)?);
         self.findings.extend(after.doubt().map(not_whole));
         let (old, new) = (route.decode_bytes(request.opened.bytes)?, route.decode_bytes(&edited.bytes)?);
-        let places = request.places_of(&edited.changes, &after)?;
+        let changed: Vec<&str> = edited.changes.iter().map(|change| return change.address.as_str()).collect();
+        let places = request.places_of(&changed, &after)?;
         self.findings.extend(stray_changes(&old, (&new, &after), &places).into_iter().map(against_the_save));
         // The codec reads back what it wrote: saved once more without a change, the
         // save has to stay as it is.
@@ -326,8 +328,32 @@ impl ChangeRequest<'_>
         return Ok(edited);
     }
 
-    /// Where every changed field lies in the decoded save.
-    fn places_of(&self, changes: &[LayoutEditChange], after: &AnnotatedLayout) -> Result<Vec<BytePlace>, AppError>
+    /// The edits that the game's codec takes and the package does not, by address, and why
+    /// each is refused.
+    fn limits_broken(&self) -> Result<Vec<(String, AppError)>, AppError>
+    {
+        let Some((codec, route)) = self.codec.zip(self.route).filter(|_| return !self.edits.is_empty()) else
+        {
+            return Ok(Vec::new());
+        };
+        let edited = codec.edited(&self.opened, self.edits)?;
+        let (before, after) = (route.interpret(self.opened.bytes)?, route.interpret(&edited)?);
+        let mut broken = broken_limits(&before, &after).peekable();
+        if broken.peek().is_none()
+        {
+            return Ok(Vec::new());
+        }
+        let asked: Vec<&str> = self.edits.iter().map(|(address, _)| return address.as_str()).collect();
+        let edits = self.edited_fields(&self.places_of(&asked, &after)?, &after);
+        let by_edit = |(field, error): (&str, AppError)| {
+            let edit = edits.iter().find(|edit| return edit.fields.iter().any(|path| return path == field))?;
+            return Some((edit.address.clone(), error));
+        };
+        return Ok(broken.filter_map(by_edit).collect());
+    }
+
+    /// Where the fields at some addresses lie in the decoded save.
+    fn places_of(&self, addresses: &[&str], after: &AnnotatedLayout) -> Result<Vec<BytePlace>, AppError>
     {
         let own = |address: &str| {
             let field = after.fields.iter().find(|field| return field.path == address);
@@ -335,12 +361,12 @@ impl ChangeRequest<'_>
         };
         let mut places = Vec::new();
         let mut unknown = Vec::new();
-        for change in changes
+        for address in addresses
         {
-            match own(&change.address)
+            match own(address)
             {
                 Some(place) => places.push(place),
-                None => unknown.push(change.address.as_str()),
+                None => unknown.push(*address),
             }
         }
         if let Some(codec) = self.codec.filter(|_| return !unknown.is_empty())

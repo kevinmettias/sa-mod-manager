@@ -5,6 +5,7 @@
 use super::{ChangePlan, ChangeRequest, Consent};
 use crate::capabilities::progress::{ChangeFinding, FindingLevel, ItemMark};
 use crate::prelude::{PathBuf, fs};
+use crate::workspace::plugin_saves::{read_save, sample_save_for_editing};
 use crate::workspace::save_editing::edit::{LayoutEditReport, LayoutPatchOptions};
 use crate::workspace::save_editing::route::{SaveRoute, load_route};
 use crate::workspace::save_write::OpenedSave;
@@ -168,6 +169,59 @@ fn a_value_that_is_too_high_stops_the_change_and_the_rest_is_still_told()
     assert!(plan.fields.iter().any(|change| return change.address == "player.cash"), "{:?}", plan.fields);
     assert!(plan.write(&request, &LayoutPatchOptions::default()).is_err());
     assert!(save.is_untouched());
+}
+
+/// The codec refuses a vehicle without a garage and a field it does not know; what is
+/// beyond the limits of the package it takes, under names of its own.
+#[test]
+fn every_edit_that_a_codec_or_the_package_refuses_is_told_and_the_rest_is_planned()
+{
+    let folder = std::env::temp_dir().join(format!("sa-mod-manager-change-plan-codec-{}", std::process::id()));
+    fs::create_dir_all(&folder).expect("create the folder");
+    let path = folder.join("GTASAsf1.b");
+    let mut bytes = sample_save_for_editing();
+    fs::write(&path, &bytes).expect("write the save");
+    let codec = read_save(&path, None).expect("a codec reads the save").codec;
+    let route = load_route(&path, &bytes, None).expect("the package is there").expect("its layout fits");
+    let edits = owned(&[
+        ("header.hour", "99"),
+        ("player.0.health", "143"),
+        ("stored_car.0.model", "411"),
+        ("player.0.wanted_level", "3"),
+        ("no.such.field", "1"),
+        ("player.0.wanted_level", "200"),
+        ("player.0.armor", "61"),
+    ]);
+    let stops = |bytes: &[u8], marks: &[ItemMark]| {
+        let request = ChangeRequest { opened: OpenedSave::file(&path, bytes), route: Some(&route), codec: Some(&codec), edits: &edits, marks };
+        let plan = ChangePlan::for_review(&request).expect("there is something to look at");
+        let stops = plan.findings.iter().filter(|finding| return finding.level == FindingLevel::Stops);
+        let stops: Vec<(String, String)> = stops.map(|finding| return (finding.id.clone(), finding.why.join(" "))).collect();
+        return (stops, plan.fields.into_iter().map(|change| return (change.address, change.new)).collect::<Vec<_>>());
+    };
+    let unknown = ItemMark { category: "tags".to_string(), item: "no-such-tag".to_string(), done: true };
+    for marks in [&[][..], &[unknown]]
+    {
+        let (told, planned) = stops(&bytes, marks);
+        let mut ids: Vec<&str> = told.iter().map(|(id, _)| return id.as_str()).collect();
+        ids.sort_unstable();
+        let mut refused = vec!["header.hour", "no.such.field", "player.0.wanted_level", "stored_car.0.model"];
+        refused.extend(marks.iter().map(|_| return "tags/no-such-tag"));
+        assert_eq!(ids, refused, "{told:?}");
+        let why = |id: &str| return told.iter().find(|(told, _)| return told == id).map(|(_, why)| return why.as_str()).unwrap_or_default();
+        assert_eq!(why("header.hour"), "Takes at most 23, and 99 is more.");
+        assert_eq!(why("player.0.wanted_level"), "Takes at most 6, and 200 is more.", "the last of two values");
+        let values = owned(&[("player.0.health", "143"), ("player.0.wanted_level", "3"), ("player.0.armor", "61")]);
+        assert!(values.iter().all(|value| return planned.contains(value)), "{planned:?}");
+    }
+    if let Some(byte) = bytes.get_mut(0x100)
+    {
+        *byte ^= 0xff;
+    }
+    let (told, planned) = stops(&bytes, &[]);
+    assert_eq!(told.iter().map(|(id, _)| return id.as_str()).collect::<Vec<_>>(), ["save"], "a damaged save is told once: {told:?}");
+    assert!(planned.is_empty(), "{planned:?}");
+    fs::remove_dir_all(&folder).expect("remove the folder");
 }
 
 #[test]

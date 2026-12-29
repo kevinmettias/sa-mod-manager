@@ -27,6 +27,22 @@ impl Asked
             Self::Mark(mark) => format!("{}/{}", mark.category, mark.item),
         };
     }
+
+    fn sets(&self, field: &str) -> bool
+    {
+        return matches!(self, Self::Edit((address, _)) if address == field);
+    }
+}
+
+/// How far an attempt goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Depth
+{
+    /// Whether the save, or the game's codec, takes the values.
+    Values,
+    /// All the way to the finished file, which takes a second where the game packs its
+    /// saves, and half of one where a codec edits them.
+    File,
 }
 
 /// The changes that can be made together, and why the others cannot.
@@ -35,9 +51,7 @@ struct Sorting<'r, 'a>
     request: &'r ChangeRequest<'a>,
     /// The save to try the changes on, where its layout is all that they need.
     save: Option<&'r SaveToChange<'r>>,
-    /// Whether an attempt makes the whole file, which takes a second where the game
-    /// packs its saves.
-    is_to_the_file: bool,
+    depth: Depth,
     good: Vec<Asked>,
     bad: Vec<(Asked, String)>,
 }
@@ -46,26 +60,53 @@ impl<'r, 'a> Sorting<'r, 'a>
 {
     /// Sort what was asked for. Nothing is sorted when the save itself stands in the
     /// way of every change, which is told once.
-    fn of(request: &'r ChangeRequest<'a>, save: Option<&'r SaveToChange<'r>>, is_to_the_file: bool, asked: &[Asked]) -> Self
+    fn of(request: &'r ChangeRequest<'a>, save: Option<&'r SaveToChange<'r>>, asked: &[Asked]) -> Self
     {
-        let mut sorting = Self { request, save, is_to_the_file, good: Vec::new(), bad: Vec::new() };
-        if request.route.is_none() || sorting.attempt().is_ok()
+        let mut sorting = Self { request, save, depth: Depth::Values, good: Vec::new(), bad: Vec::new() };
+        if request.route.is_none() || sorting.check_the_save().is_ok()
         {
             let sound = sorting.set_aside_faulty_edits(asked);
             sorting.add(&sound);
+            sorting.set_aside_beyond_limits();
         }
         return sorting;
+    }
+
+    /// Whether anything at all can be changed in the save.
+    fn check_the_save(&self) -> Result<(), AppError>
+    {
+        return match self.request.codec.filter(|_| return !self.request.edits.is_empty())
+        {
+            Some(codec) => codec.require_whole(&self.request.opened),
+            None => self.attempt(),
+        };
+    }
+
+    /// Sort what is left once more, by whether the finished file can be made with it.
+    fn go_to_the_file(&mut self)
+    {
+        self.depth = Depth::File;
+        let left = std::mem::take(&mut self.good);
+        self.add(&left);
     }
 
     fn attempt(&self) -> Result<(), AppError>
     {
         let (edits, marks) = apart(&self.good);
-        return match self.save
+        if let Some(save) = self.save
         {
-            Some(save) if self.is_to_the_file => save.apply(&edits, &marks).map(drop),
-            Some(save) => save.change(&edits, &marks).map(drop),
-            None => self.request.apply(&edits, &marks).map(drop),
-        };
+            return match self.depth
+            {
+                Depth::Values => save.change(&edits, &marks).map(drop),
+                Depth::File => save.apply(&edits, &marks).map(drop),
+            };
+        }
+        let is_for_the_codec = self.depth == Depth::Values && marks.is_empty() && !edits.is_empty();
+        if let Some(codec) = self.request.codec.filter(|_| return is_for_the_codec)
+        {
+            return codec.edited(&self.request.opened, &edits).map(drop);
+        }
+        return self.request.apply(&edits, &marks).map(drop);
     }
 
     /// Put the edits that are wrong whatever goes with them among the bad ones, and
@@ -90,6 +131,22 @@ impl<'r, 'a> Sorting<'r, 'a>
         return sound;
     }
 
+    /// Put the edits that a codec takes and the package does not among the bad ones, all
+    /// from one edited save.
+    fn set_aside_beyond_limits(&mut self)
+    {
+        let (edits, _) = apart(&self.good);
+        let request = ChangeRequest { edits: &edits, ..*self.request };
+        for (address, error) in request.limits_broken().unwrap_or_default()
+        {
+            // Of two values for one field the last one stands in the save.
+            if let Some(at) = self.good.iter().rposition(|change| return change.sets(&address))
+            {
+                self.bad.push((self.good.remove(at), own_words(&error)));
+            }
+        }
+    }
+
     /// The plan of the changes that can be made; `None` when they cannot be made
     /// together after all.
     fn plan_of_good(&self) -> Option<ChangePlan>
@@ -102,29 +159,43 @@ impl<'r, 'a> Sorting<'r, 'a>
         return ChangePlan::of(&ChangeRequest { edits: &edits, marks: &marks, ..*self.request }).ok();
     }
 
-    /// Add as many as can be made with the ones before, halving what is refused
-    /// until those at fault are found.
-    fn add(&mut self, changes: &[Asked])
+    /// Add as many as can be made with the ones before. Says whether these are all.
+    fn add(&mut self, changes: &[Asked]) -> bool
     {
         if changes.is_empty()
         {
-            return;
+            return true;
         }
         let before = self.good.len();
         self.good.extend_from_slice(changes);
         let Err(error) = self.attempt() else
         {
-            return;
+            return true;
         };
         self.good.truncate(before);
+        self.add_some_of(changes, &error);
+        return false;
+    }
+
+    /// Halve changes that were refused together, after the ones before, until those at
+    /// fault are found.
+    fn add_some_of(&mut self, changes: &[Asked], error: &AppError)
+    {
         if let [change] = changes
         {
-            self.bad.push((change.clone(), own_words(&error)));
+            self.bad.push((change.clone(), own_words(error)));
             return;
         }
         let (first, second) = changes.split_at(changes.len().div_euclid(2));
-        self.add(first);
-        self.add(second);
+        if self.add(first)
+        {
+            // With the whole first half before it, the second is what was just refused.
+            self.add_some_of(second, error);
+        }
+        else
+        {
+            self.add(second);
+        }
     }
 }
 
@@ -200,12 +271,12 @@ pub(super) fn plan_without_faults(request: &ChangeRequest<'_>, whole: &AppError)
     // The game's own codec edits its fields in the file and not in decoded bytes.
     let is_by_layout = request.codec.is_none() || request.edits.is_empty();
     let save = request.route.filter(|_| return is_by_layout).and_then(|route| return SaveToChange::read(route, &request.opened).ok());
-    let mut sorting = Sorting::of(request, save.as_ref(), false, &asked);
+    let mut sorting = Sorting::of(request, save.as_ref(), &asked);
     let mut plan = sorting.plan_of_good();
-    if plan.is_none() && save.is_some()
+    if plan.is_none()
     {
         // What is wrong shows only in the finished file.
-        sorting = Sorting::of(request, save.as_ref(), true, &asked);
+        sorting.go_to_the_file();
         plan = sorting.plan_of_good();
     }
     let mut plan = plan.unwrap_or_default();

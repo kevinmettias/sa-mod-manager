@@ -6084,3 +6084,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The Play page resolved the open game twice for every picture, from the files of its package on the disk. With a busy disk
   a picture took up to 1.6 seconds. The window now remembers the open game (`window/resolved_game.rs`) and looks it up
   again beside the pages; so do the facts in the bars. The Library, the conflicts, the Overview and the games use it too.
+
+
+### 2026-12-29 — many impossible changes are told apart quickly
+
+- The review of San Andreas made the whole save, half a second, for each attempt to find the changes at fault: 20 seconds
+  for a full garage. An attempt now asks the game's codec alone, and the values beyond the limits of the package are read
+  from one edited save. The findings are the same.
+- Of two values for one field in one command the last one counts in San Andreas as well; it was an error.
