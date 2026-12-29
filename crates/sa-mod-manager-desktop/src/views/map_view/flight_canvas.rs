@@ -74,7 +74,9 @@ const SHOPS_SEEN: f32 = 1.8;
 const LONGEST_STEP: f32 = 0.05;
 const STEM_COLOR: Color32 = Color32::from_rgba_premultiplied(10, 12, 16, 170);
 /// Behind the player so many metres are seen from the lower to the upper edge at first.
-const BEHIND_HIGH: f32 = 300.0;
+const BEHIND_HIGH: f32 = 100.0;
+/// From low above the street the numbers of all stops would stand on the horizon like a wall.
+const STOPS_WHILE_DRIVING: usize = 4;
 /// A click on several marks comes so much closer.
 const BUBBLE_ZOOM: f32 = 3.5;
 
@@ -165,7 +167,10 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let small_plate = small.as_ref().map(SmallMap::plate);
     let needle = compass_plate(controls);
     let seen_at = |height: egui::Rangef| return SmallMap::seen_beside(small.as_ref(), windows.seen_beside_card(canvas, height), height);
-    let turf = map.model.territories.as_ref().filter(|_| return is_free && !panel.turf_hidden && is_turf_in_view(&map.turf, placed, canvas));
+    // Whoever drives needs the way ahead, and no words about the ground.
+    let is_driving = panel.live.is_followed && panel.route.is_some();
+    let stops_shown = if is_driving { STOPS_WHILE_DRIVING } else { usize::MAX };
+    let turf = map.model.territories.as_ref().filter(|_| return !is_driving && is_free && !panel.turf_hidden && is_turf_in_view(&map.turf, placed, canvas));
     let gangs = turf.zip(windows.floor(canvas)).and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
     let shades = windows.floor(canvas).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
     let legend_plate = shades.as_ref().map(|legend| return legend.plate).or(gangs.as_ref().map(|legend| return legend.plate));
@@ -201,7 +206,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     draw_outlines_on_ground(&painter, &panel.outlined, &sight);
     if let Some(route) = &panel.route
     {
-        draw_route_on_ground(&painter, map, route, &sight);
+        draw_route_on_ground(&painter, map, (route, stops_shown), &sight);
     }
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).seen_through(canvas, above);
     let on_screen = |at: Pos2| return canvas.lerp_inside(at.to_vec2());
@@ -249,10 +254,10 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let players = PlayerMarks::lay_out_where(&painter, (map, live), on_ground, (&obstacles.marks, &[], &obstacles.plates));
     obstacles.plates.extend(players.covered());
     let numbers = panel.route.as_ref().map(|route| {
-        return StopNumbers::lay_out_where(&painter, route, (marks.radius(), usize::MAX), |world| return sight.on_screen(flown.on_top(map.place_of(world)?)));
+        return StopNumbers::lay_out_where(&painter, route, (marks.radius(), stops_shown), |world| return sight.on_screen(flown.on_top(map.place_of(world)?)));
     });
     obstacles.marks.extend(numbers.iter().flat_map(StopNumbers::covered));
-    let notices = closed_labels_where(&painter, closed, |place| return sight.on_screen(flown.on_street(place)), &obstacles);
+    let notices = closed_labels_where(&painter, if is_driving { &[] } else { closed }, |place| return sight.on_screen(flown.on_street(place)), &obstacles);
     obstacles.plates.extend(notices.iter().map(|notice| return notice.plate));
 
     let pointer = response.hover_pos().filter(|pointer| return !controls.all().iter().chain([&needle]).any(|plate| return plate.contains(*pointer)));

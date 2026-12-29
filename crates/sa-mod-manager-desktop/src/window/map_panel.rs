@@ -978,6 +978,12 @@ impl MapPanelState
     /// Show the next stop of the route and select what is missing there.
     pub(crate) fn look_at_stop(&mut self, map: &ShownMap)
     {
+        // Whoever goes along with the player stays with them: the sign with the next turn says
+        // where the way leads.
+        if self.live.is_followed
+        {
+            return;
+        }
         let Some(stop) = self.route.as_ref().and_then(MapRoute::next_stop) else
         {
             return;

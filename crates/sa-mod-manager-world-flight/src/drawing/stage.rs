@@ -22,6 +22,8 @@ use crate::water::Water;
 const AIR: [f32; 3] = [0.62, 0.74, 0.86];
 /// How far one sees in it when standing on the ground, and more from higher up.
 const CLEAR_AIR: (f32, f32) = (5200.0, 5.0);
+/// Around a place that has to be seen so many metres are cut open.
+const OPENED: f32 = 34.0;
 
 pub(super) struct Stage
 {
@@ -84,7 +86,7 @@ fn kept_depth(view: &wgpu::TextureView, cleared: f32) -> wgpu::RenderPassDepthSt
 }
 
 /// What the shader is told about the view, in the order it has it.
-fn view_bytes(seen: &Seen, suns: &[SunView; 2], paint: Option<&GroundPaint>) -> Vec<u8>
+fn view_bytes((camera, seen): (&Camera, &Seen), suns: &[SunView; 2], paint: Option<&GroundPaint>) -> Vec<u8>
 {
     let with = |[x, y, z]: [f32; 3], last: f32| return [x, y, z, last];
     let [close, wide] = suns;
@@ -99,6 +101,7 @@ fn view_bytes(seen: &Seen, suns: &[SunView; 2], paint: Option<&GroundPaint>) -> 
         [close.point(), wide.point(), 0.0, 0.0],
         // Without paint the place is far beyond the world.
         paint.map_or([1e9, 1e9, 1.0, 1.0], |paint| return [paint.corner[0], paint.corner[1], paint.sides[0], paint.sides[1]]),
+        camera.open_to.map_or([0.0; 4], |place| return with(place, OPENED)),
     ];
     let matrices = [seen.matrix(), close.matrix(), wide.matrix()];
     return bytes_of(matrices.into_iter().flatten().chain(vectors).flatten());
@@ -156,7 +159,7 @@ impl Stage
         // cast: allow a picture has some thousand points a side
         let height = canvas.size[1] as f32;
         let suns = SunView::both(camera);
-        self.queue.write_buffer(&look.view, 0, &view_bytes(seen, &suns, look.painted.as_deref()));
+        self.queue.write_buffer(&look.view, 0, &view_bytes((camera, seen), &suns, look.painted.as_deref()));
         let is_there = |body: u32| return self.stock.bodies.contains_key(&body);
         let taken = self.taken(&look.chosen[0], &self.plan.seen(seen, height, is_there));
         if are_shadows_new
@@ -167,7 +170,7 @@ impl Stage
                 self.draw_shadow(encoder, look, (layer, ways), (things, &calls));
             }
         }
-        self.draw_picture(encoder, look, &taken);
+        self.draw_picture(encoder, look, &taken, camera.open_to.is_some());
     }
 
     /// Hand the numbers of the chosen things over, and say what has to be drawn for them.
@@ -209,7 +212,7 @@ impl Stage
         return (within * within - seen.eye[2] * seen.eye[2]).max(0.0).sqrt();
     }
 
-    fn draw_picture(&self, encoder: &mut wgpu::CommandEncoder, look: &Look, calls: &[Call])
+    fn draw_picture(&self, encoder: &mut wgpu::CommandEncoder, look: &Look, calls: &[Call], is_open: bool)
     {
         let Some(canvas) = &look.canvas else
         {
@@ -230,6 +233,7 @@ impl Stage
         self.draw_calls(&mut pass, &look.chosen[0], calls, |cover| {
             return Some(match cover
             {
+                Cover::Solid if is_open => &self.pipelines.opened,
                 Cover::Solid => &self.pipelines.solid,
                 Cover::Holed => &self.pipelines.holed,
                 Cover::Thin => &self.pipelines.thin,

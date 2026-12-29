@@ -14,6 +14,9 @@ const MOST_STEPS: f32 = 200.0;
 const ABOVE: f32 = 1.2;
 /// So many places before and behind one say together how high it lies.
 const BESIDE: usize = 3;
+/// A road goes up or down by so many metres at once, and by this much for each metre of way.
+const CLIMBS_AT_ONCE: f32 = 1.2;
+const STEEPEST: f32 = 0.25;
 const EDGE: Color32 = Color32::from_rgba_premultiplied(8, 14, 24, 170);
 
 /// The heights along a line without what only stands beside it: a lamp or the edge of a roof
@@ -29,9 +32,39 @@ fn even(heights: &[f32]) -> Vec<f32>
         .collect();
 }
 
+/// The heights of a road that begins at the height `from`: at each place the top of what is
+/// there and the lowest ground around it are known, and how far it is from the place before.
+/// A road climbs slowly, onto a bridge as well, so what rises at once is a roof or a tree over
+/// it, and what is below a bridge is not where it leads.
+fn of_road(from: f32, places: impl Iterator<Item = ([f32; 2], f32)>) -> Vec<f32>
+{
+    let (mut height, mut hidden) = (from, 0.0);
+    return places
+        .map(|([top, lowest], way)| {
+            hidden += way;
+            let most = CLIMBS_AT_ONCE + STEEPEST * hidden;
+            // Where nothing is over it the top is the road itself.
+            let near = [top, lowest].into_iter().find(|other| return (other - height).abs() <= most);
+            if let Some(near) = near
+            {
+                (height, hidden) = (near, 0.0);
+            }
+            return height;
+        })
+        .collect();
+}
+
 /// The parts of a line over the ground that are in front of the camera. `places` are on the
 /// map, 0 to 1 on both axes.
 fn on_screen(sight: &Sight<'_>, places: impl Iterator<Item = Pos2>) -> Vec<Vec<Pos2>>
+{
+    let line = stepped(sight, places);
+    let heights = even(&line.iter().map(|[_, _, height]| return *height).collect::<Vec<_>>());
+    return seen_parts(sight, &line, &heights);
+}
+
+/// A line over the ground in small steps, with the top of what is there.
+fn stepped(sight: &Sight<'_>, places: impl Iterator<Item = Pos2>) -> Vec<[f32; 3]>
 {
     let mut line: Vec<[f32; 3]> = Vec::new();
     let mut before: Option<Pos2> = None;
@@ -53,11 +86,15 @@ fn on_screen(sight: &Sight<'_>, places: impl Iterator<Item = Pos2>) -> Vec<Vec<P
         add(place);
         before = Some(place);
     }
-    let heights = even(&line.iter().map(|[_, _, height]| return *height).collect::<Vec<_>>());
+    return line;
+}
+
+fn seen_parts(sight: &Sight<'_>, line: &[[f32; 3]], heights: &[f32]) -> Vec<Vec<Pos2>>
+{
     let mut parts: Vec<Vec<Pos2>> = vec![Vec::new()];
-    for ([x, y, _], height) in line.into_iter().zip(heights)
+    for ([x, y, _], height) in line.iter().zip(heights)
     {
-        match (sight.on_screen([x, y, height + ABOVE]), parts.last_mut())
+        match (sight.on_screen([*x, *y, height + ABOVE]), parts.last_mut())
         {
             (Some(point), Some(part)) => part.push(point),
             (None, Some(part)) if !part.is_empty() => parts.push(Vec::new()),
@@ -68,13 +105,24 @@ fn on_screen(sight: &Sight<'_>, places: impl Iterator<Item = Pos2>) -> Vec<Vec<P
     return parts;
 }
 
-/// The way to the stops that are left, the next one over the later ones.
-pub(super) fn draw_route_on_ground(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, sight: &Sight<'_>)
+/// The way to so many of the stops that are left, the next one over the later ones.
+pub(super) fn draw_route_on_ground(painter: &egui::Painter, map: &ShownMap, (route, most): (&MapRoute, usize), sight: &Sight<'_>)
 {
-    for (index, leg) in route.ahead().iter().enumerate().rev()
+    let mut height = None;
+    let mut legs: Vec<Vec<Vec<Pos2>>> = Vec::new();
+    for leg in route.ahead().iter().take(most)
+    {
+        let line = stepped(sight, leg.line.iter().filter_map(|world| return map.place_of(*world)));
+        let from = height.or_else(|| return line.first().map(|[x, y, _]| return sight.flown.street([*x, *y]))).unwrap_or_default();
+        let ways = std::iter::once(0.0).chain(line.windows(2).map(|two| return if let [one, other] = two { (other[0] - one[0]).hypot(other[1] - one[1]) } else { 0.0 }));
+        let heights = of_road(from, line.iter().zip(ways).map(|([x, y, top], way)| return ([*top, sight.flown.street([*x, *y])], way)));
+        height = heights.last().copied().or(height);
+        legs.push(seen_parts(sight, &line, &heights));
+    }
+    for (index, parts) in legs.into_iter().enumerate().rev()
     {
         let (strength, width) = if index == 0 { (1.0, NEXT_WIDTH) } else { (strength_of(index), LINE_WIDTH) };
-        for part in on_screen(sight, leg.line.iter().filter_map(|world| return map.place_of(*world)))
+        for part in parts
         {
             // Its parts are not those of the road any more, so all of it is one line.
             painter.add(egui::Shape::line(part.clone(), Stroke::new(width + 2.0, SHADE.gamma_multiply(strength))));
@@ -113,7 +161,21 @@ pub(super) fn draw_pointed_on_ground(painter: &egui::Painter, map: &ShownMap, po
 #[cfg(test)]
 mod tests
 {
-    use super::even;
+    use super::{even, of_road};
+
+    #[test]
+    fn a_road_goes_on_below_a_roof_and_leads_over_a_bridge()
+    {
+        let steps = |heights: &[[f32; 2]]| return of_road(10.0, heights.iter().map(|both| return (*both, 14.0)));
+        // Under a roof only the lowest ground around says where the road is.
+        assert_eq!(steps(&[[10.0, 10.0], [42.0, 10.0], [42.0, 11.0], [11.0, 11.0]]), [10.0, 10.0, 11.0, 11.0]);
+        // A bridge rises slowly, and the river stays below.
+        assert_eq!(steps(&[[12.0, 9.0], [16.0, 0.0], [20.0, 0.0], [20.0, 0.0]]), [12.0, 16.0, 20.0, 20.0]);
+        // Below something wide it stays as it was.
+        assert_eq!(steps(&[[60.0, 60.0], [60.0, 60.0], [10.0, 10.0]]), [10.0, 10.0, 10.0]);
+        // After a long way a mountain is one.
+        assert_eq!(steps(&[[60.0, 60.0]; 16]).last(), Some(&60.0));
+    }
 
     #[test]
     fn a_line_goes_on_below_a_lamp_and_climbs_a_hill()

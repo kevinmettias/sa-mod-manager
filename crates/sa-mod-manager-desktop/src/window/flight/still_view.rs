@@ -38,7 +38,7 @@ impl StillView
     /// The same view in a picture of this size. `None` as long as nothing was drawn.
     pub(crate) fn rows(&self, size: [u32; 2]) -> Option<StillRows>
     {
-        let picture = locked(&self.flown.drawing).as_ref()?.still_picture(self.camera, size);
+        let picture = locked(&self.flown.drawing).as_ref()?.still_picture(Camera { open_to: None, ..self.camera }, size);
         return Some(StillRows { flown: Arc::clone(&self.flown), picture });
     }
 }

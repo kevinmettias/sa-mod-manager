@@ -121,7 +121,7 @@ fn a_picture_in_parts_is_the_one_that_the_window_shows()
     };
     // More than one part to the side and downwards, and none of them full at the edges.
     let size = [2500, 1300];
-    let camera = Camera { target: [20.0, 10.0, 0.0], distance: 420.0, heading: 0.6, tilt: 1.05 };
+    let camera = Camera { target: [20.0, 10.0, 0.0], distance: 420.0, heading: 0.6, tilt: 1.05, open_to: None };
     let mut picture = drawing.still_picture(camera, size);
     let still = all_rows(&mut picture, &drawing);
     assert!((picture.share() - 1.0).abs() < 1e-6 && picture.strip(&drawing).is_none());
@@ -134,13 +134,31 @@ fn a_picture_in_parts_is_the_one_that_the_window_shows()
 }
 
 #[test]
+fn a_house_in_front_of_a_place_is_cut_open_when_that_has_to_be_seen()
+{
+    let Some((mut drawing, loading)) = drawn_village() else
+    {
+        return;
+    };
+    // Behind the house at 60, 60, on the field, seen from low above the ground.
+    let place = [60.0, 90.0, 2.5];
+    let camera = Camera { target: place, distance: 150.0, heading: 0.0, tilt: 1.2, open_to: None };
+    let middle = |picture: &[u8]| return <[u8; 3]>::try_from(&picture[(100 * 320 + 160) * 4..(100 * 320 + 160) * 4 + 3]).expect("a point");
+    let is_green = |[red, green, blue]: [u8; 3]| return green > red && green > blue;
+    let hidden = middle(&shown(&mut drawing, &loading, (&camera, [320, 200])));
+    assert!(!is_green(hidden), "the wall of the house is there: {hidden:?}");
+    let opened = middle(&shown(&mut drawing, &loading, (&Camera { open_to: Some(place), ..camera }, [320, 200])));
+    assert!(is_green(opened), "the field behind it: {opened:?}");
+}
+
+#[test]
 fn the_window_shows_the_same_after_a_picture_was_taken()
 {
     let Some((mut drawing, loading)) = drawn_village() else
     {
         return;
     };
-    let camera = Camera { target: [0.0; 3], distance: 300.0, heading: 0.0, tilt: 0.7 };
+    let camera = Camera { target: [0.0; 3], distance: 300.0, heading: 0.0, tilt: 0.7, open_to: None };
     let before = shown(&mut drawing, &loading, (&camera, [320, 200]));
     let other = Camera { heading: 2.0, distance: 900.0, ..camera };
     let still = all_rows(&mut drawing.still_picture(other, [64, 40]), &drawing);

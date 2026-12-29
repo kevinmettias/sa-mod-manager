@@ -24,6 +24,8 @@ pub struct Camera
     pub heading: f32,
     /// How far it leans: 0 looks straight down.
     pub tilt: f32,
+    /// A place that has to be seen: what stands between it and the eye is cut open.
+    pub open_to: Option<Place>,
 }
 
 /// What a camera sees in a picture of some shape.
@@ -49,7 +51,7 @@ impl Camera
     #[must_use]
     pub fn above(target: Place, high: f32) -> Self
     {
-        return Self { target, distance: high / 2.0 / (OPENING / 2.0).tan(), heading: 0.0, tilt: 0.0 };
+        return Self { target, distance: high / 2.0 / (OPENING / 2.0).tan(), heading: 0.0, tilt: 0.0, open_to: None };
     }
 
     /// How many metres of flat ground it shows from the lower to the upper edge when it looks
@@ -91,6 +93,7 @@ impl Camera
             distance: self.distance * (other.distance / self.distance).powf(part),
             heading: self.heading + turn * part,
             tilt: between(self.tilt, other.tilt),
+            open_to: other.open_to,
         };
     }
 
@@ -103,7 +106,8 @@ impl Camera
             && (self.distance / other.distance - 1.0).abs() < 1e-3
             && (self.heading - other.heading).sin().abs() < 1e-3
             && (self.heading - other.heading).cos() > 0.0
-            && (self.tilt - other.tilt).abs() < 1e-3;
+            && (self.tilt - other.tilt).abs() < 1e-3
+            && self.open_to == other.open_to;
     }
 }
 
@@ -266,7 +270,7 @@ mod tests
     #[test]
     fn the_look_through_a_point_meets_the_ground_where_that_point_shows_it()
     {
-        let camera = Camera { target: [10.0, 20.0, 5.0], distance: 300.0, heading: 0.7, tilt: 0.9 };
+        let camera = Camera { target: [10.0, 20.0, 5.0], distance: 300.0, heading: 0.7, tilt: 0.9, open_to: None };
         let seen = camera.seen(1.6);
         for point in [[0.5, 0.5], [0.2, 0.9], [0.8, 0.4]]
         {
@@ -281,7 +285,7 @@ mod tests
     #[test]
     fn a_ball_is_left_out_only_when_nothing_of_it_can_be_seen()
     {
-        let seen = Camera { target: [0.0; 3], distance: 100.0, heading: 0.0, tilt: 0.8 }.seen(1.0);
+        let seen = Camera { target: [0.0; 3], distance: 100.0, heading: 0.0, tilt: 0.8, open_to: None }.seen(1.0);
         assert!(seen.holds([0.0; 3], 1.0));
         assert!(seen.holds([200.0, 0.0, 0.0], 190.0) && !seen.holds([200.0, 0.0, 0.0], 5.0));
         assert!(!seen.holds([0.0, -400.0, 0.0], 5.0), "behind the eye");
@@ -290,7 +294,7 @@ mod tests
     #[test]
     fn the_matrix_puts_places_where_the_camera_sees_them()
     {
-        let seen = Camera { target: [1.0, 2.0, 3.0], distance: 50.0, heading: 2.0, tilt: 0.6 }.seen(1.5);
+        let seen = Camera { target: [1.0, 2.0, 3.0], distance: 50.0, heading: 2.0, tilt: 0.6, open_to: None }.seen(1.5);
         let place = [7.0, -4.0, 9.0];
         let [first, second, third, fourth] = seen.matrix();
         let sum = |row: usize| {
@@ -306,7 +310,7 @@ mod tests
     #[test]
     fn a_part_of_a_picture_shows_what_the_whole_one_shows_there()
     {
-        let seen = Camera { target: [1.0, 2.0, 3.0], distance: 50.0, heading: 2.0, tilt: 0.6 }.seen(1.5);
+        let seen = Camera { target: [1.0, 2.0, 3.0], distance: 50.0, heading: 2.0, tilt: 0.6, open_to: None }.seen(1.5);
         let part = seen.part([0.5, 0.25], [1.0, 0.5]);
         let place = plus(seen.eye, seen.through([0.625, 0.3]), 40.0);
         let ([x, y], depth) = part.on_picture(place).expect("in front");
@@ -322,7 +326,7 @@ mod tests
     #[test]
     fn it_goes_the_short_way_round()
     {
-        let one = Camera { target: [0.0; 3], distance: 100.0, heading: 0.1, tilt: 0.0 };
+        let one = Camera { target: [0.0; 3], distance: 100.0, heading: 0.1, tilt: 0.0, open_to: None };
         let other = Camera { heading: std::f32::consts::TAU - 0.1, distance: 400.0, ..one };
         let half = one.toward(&other, 0.5);
         assert!(half.heading.abs() < 0.001 && (half.distance - 200.0).abs() < 0.1);

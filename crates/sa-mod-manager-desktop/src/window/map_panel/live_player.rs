@@ -358,6 +358,10 @@ impl MapPanelState
         self.live.is_followed = is_wanted && place.is_some();
         if let Some(place) = place.filter(|_| return is_wanted)
         {
+            // A card would cover much of the way ahead. A click on a mark still opens one.
+            self.selected = None;
+            self.pins.selected = None;
+            self.notice = None;
             self.camera.look_at(place, MARKER_ZOOM);
             self.camera.take_sent();
             self.live.began_at = Some(self.camera);
@@ -492,6 +496,8 @@ mod tests
         assert!(!goes_along_after(&|panel| panel.camera.look_at(egui::pos2(0.1, 0.1), 2.0)));
         assert!(!goes_along_after(&|panel| panel.camera.drag(canvas, picture, egui::vec2(9.0, 0.0))));
         assert!(!goes_along_after(&MapPanelState::go_home));
+        assert!(goes_along_after(&|panel| panel.plan_route(&map, [0.0, 0.0])), "a route begins at the player");
+        assert!(panel.route.is_some() && panel.selected.is_none(), "and no card covers the way");
     }
 
     #[test]

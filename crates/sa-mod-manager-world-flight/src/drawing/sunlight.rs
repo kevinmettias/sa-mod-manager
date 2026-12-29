@@ -104,7 +104,7 @@ mod tests
     #[test]
     fn the_place_that_is_looked_at_is_in_the_middle_and_what_is_higher_comes_first()
     {
-        let camera = Camera { target: [500.0, -200.0, 20.0], distance: 400.0, heading: 1.0, tilt: 0.0 };
+        let camera = Camera { target: [500.0, -200.0, 20.0], distance: 400.0, heading: 1.0, tilt: 0.0, open_to: None };
         for view in SunView::both(&camera)
         {
             let [x, y, depth] = put_through(view.matrix(), camera.target);

@@ -532,7 +532,12 @@ impl ManagerWindow
                 }
                 self.map_panel.look_at_stop(map);
             }
-            MapAction::ShowStop => self.map_panel.look_at_stop(map),
+            MapAction::ShowStop =>
+            {
+                // Who asks to see it leaves the player for that.
+                self.map_panel.live.is_followed = false;
+                self.map_panel.look_at_stop(map);
+            }
             MapAction::GoToStop(index) => self.map_panel.go_to_stop(map, index),
             MapAction::LeaveOut(index) => self.map_panel.leave_out(map, index),
             MapAction::EndRoute =>

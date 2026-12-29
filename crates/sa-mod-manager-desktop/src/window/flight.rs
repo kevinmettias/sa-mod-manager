@@ -33,8 +33,10 @@ const FREE_TO_OPEN: u64 = 3 << 30;
 const LEFT_FREE: u64 = 1 << 30;
 /// Behind the player it leans so far, and the place in the middle is ahead of them by this
 /// share of what is seen.
-const TILT_BEHIND: f32 = 1.05;
-const AHEAD: f32 = 0.2;
+const TILT_BEHIND: f32 = 1.24;
+const AHEAD: f32 = 0.3;
+/// The chest of the player, and not their feet, has to be seen.
+const CHEST: f32 = 1.2;
 /// The camera comes to where it was sent this much of the way in a second, over and over.
 const HASTE: f32 = 7.0;
 /// The ground below the camera is the lowest one within so many metres: a street, and not
@@ -390,7 +392,9 @@ impl Flight
         let is_moving = (street - level).abs() > high * 1e-3;
         self.level = Some(if is_moving { level } else { street });
         let above = Camera::above([place[0], place[1], self.level.unwrap_or(street)], high);
-        return Some((Camera { heading: self.shown.heading, tilt: self.shown.tilt, ..above }, is_moving));
+        // From close behind them houses would stand in the way.
+        let open_to = self.is_along.then_some([x, y, street + CHEST]);
+        return Some((Camera { heading: self.shown.heading, tilt: self.shown.tilt, open_to, ..above }, is_moving));
     }
 }
 
@@ -482,7 +486,8 @@ impl Flown
         return &self.heights;
     }
 
-    fn street(&self, [x, y]: [f32; 2]) -> f32
+    /// The lowest ground around a place of the world.
+    pub(crate) fn street(&self, [x, y]: [f32; 2]) -> f32
     {
         let around = [[0.0, 0.0], [STREET, 0.0], [-STREET, 0.0], [0.0, STREET], [0.0, -STREET]];
         let heights = around.iter().filter_map(|[aside, ahead]| return self.heights.at([x + aside, y + ahead]));
@@ -636,7 +641,7 @@ mod tests
         flight.wanted.heading = 0.0;
         flight.arrive();
         let ahead = flight.camera(pos2(0.5, 0.5), 200.0, 0.1).expect("a camera").0.target;
-        assert!((ahead[0] - 500.0).abs() < 0.1 && (ahead[1] - 540.0).abs() < 0.1, "the player is below the middle: {ahead:?}");
+        assert!((ahead[0] - 500.0).abs() < 0.1 && (ahead[1] - 560.0).abs() < 0.1, "the player is below the middle: {ahead:?}");
         flight.lean(0.0, 0.1);
         flight.turn_along(0.5);
         assert!((flight.wanted.heading - 0.5).abs() < 1e-4, "leaning does not end it");

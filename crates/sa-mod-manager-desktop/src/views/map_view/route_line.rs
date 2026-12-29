@@ -40,6 +40,9 @@ pub(in super::super) const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
 /// How far the bar is above the lower edge of the map.
 const BAR_MARGIN: f32 = 12.0;
 
+/// The bar is no wider than this while the map goes along with somebody who drives.
+const WHILE_DRIVING: f32 = 560.0;
+
 /// What stays free beside the bar: the zoom buttons with their margins.
 const BAR_SIDE_ROOM: f32 = 56.0;
 
@@ -282,9 +285,12 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
     let route = panel.route.as_ref()?;
     let mut action = None;
     let (layout, room) = BarLayout::on(canvas);
+    // Whoever drives needs the next stop alone, and the way ahead free.
+    let is_driving = panel.live.is_followed;
+    let layout = if is_driving && layout == BarLayout::Whole { BarLayout::OneLine } else { layout };
     let middle = pos2(room.center(), canvas.bottom() - BAR_MARGIN);
     egui::Area::new(egui::Id::new(ROUTE_BAR)).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
-        ui.set_max_width(room.span());
+        ui.set_max_width(if is_driving { room.span().min(WHILE_DRIVING) } else { room.span() });
         floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
             // A narrow map gets the stop alone, and how to travel on demand: the
             // bar would lie on the way it shows.

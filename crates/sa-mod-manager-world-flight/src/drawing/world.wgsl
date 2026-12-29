@@ -18,6 +18,9 @@ struct View {
     shadow_points: vec4<f32>,
     // Where the upper left corner of the paint on the ground lies, and how far it reaches.
     paint: vec4<f32>,
+    // A place that has to be seen, and how far around it what hides it is cut open; nought for
+    // none.
+    opened: vec4<f32>,
 };
 
 // The rows of a matrix without its last one.
@@ -172,12 +175,35 @@ fn solid(point: Point) -> @location(0) vec4<f32> {
     return vec4<f32>(through_air(lit(skin.rgb * point.color.rgb, point.place, upright_at(point)), point.place), 1.0);
 }
 
+// Whether something stands between the eye and the place that has to be seen. What is cut open
+// widens toward that place, and its edge is ragged, so that a house still looks like one.
+fn is_in_the_way(place: vec3<f32>, on_screen: vec2<f32>) -> bool {
+    let look = view.opened.xyz - view.eye.xyz;
+    let share = dot(place - view.eye.xyz, look) / dot(look, look);
+    // The street and what stands beside the place stay.
+    if view.opened.w <= 0.0 || share <= 0.0 || share >= 0.94 || place.z < view.opened.z + 2.5 {
+        return false;
+    }
+    let aside = length(place - view.eye.xyz - look * share) / (view.opened.w * share);
+    let grain = fract(52.9829189 * fract(dot(floor(on_screen), vec2<f32>(0.06711056, 0.00583715))));
+    return grain > smoothstep(0.62, 1.0, aside);
+}
+
+@fragment
+fn opened(point: Point) -> @location(0) vec4<f32> {
+    let skin = textureSample(skins, skin_sampler, point.on_texture, point.layer);
+    if is_in_the_way(point.place, point.position.xy) {
+        discard;
+    }
+    return vec4<f32>(through_air(lit(skin.rgb * point.color.rgb, point.place, upright_at(point)), point.place), 1.0);
+}
+
 @fragment
 fn holed(point: Point) -> @location(0) vec4<f32> {
     let skin = textureSample(skins, skin_sampler, point.on_texture, point.layer);
     // The edge of a leaf is one point wide at every distance.
     let cover = clamp((skin.a - 0.5) / max(fwidth(skin.a), 0.0001) + 0.5, 0.0, 1.0);
-    if cover < 0.05 {
+    if cover < 0.05 || is_in_the_way(point.place, point.position.xy) {
         discard;
     }
     // Leaves are painted on a few flat sheets that look anywhere. Light comes through a tree
@@ -191,7 +217,7 @@ fn thin(point: Point) -> @location(0) vec4<f32> {
     let skin = textureSample(skins, skin_sampler, point.on_texture, point.layer);
     let upright = upright_at(point);
     let cover = skin.a * point.color.a;
-    if cover < 0.02 {
+    if cover < 0.02 || is_in_the_way(point.place, point.position.xy) {
         discard;
     }
     return vec4<f32>(through_air(lit(skin.rgb * point.color.rgb, point.place, upright), point.place), cover);

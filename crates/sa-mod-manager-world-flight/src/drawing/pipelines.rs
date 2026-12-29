@@ -13,6 +13,8 @@ pub(super) struct Pipelines
 {
     pub(super) sky: wgpu::RenderPipeline,
     pub(super) solid: wgpu::RenderPipeline,
+    /// The same for a view in which something has to be seen through it. It takes more time.
+    pub(super) opened: wgpu::RenderPipeline,
     pub(super) holed: wgpu::RenderPipeline,
     pub(super) thin: wgpu::RenderPipeline,
     /// For the close and for the wide shadow, of what is solid and of what has holes.
@@ -108,6 +110,7 @@ impl Pipelines
         return Self {
             sky: made(device, &world, &Way { buffers: &[], layout: &in_air, ..way("sky", "sheet", "sky", depth(wgpu::CompareFunction::Always, false)) }),
             solid: made(device, &world, &way("solid", "stand", "solid", nearer())),
+            opened: made(device, &world, &way("opened", "stand", "opened", nearer())),
             holed: made(device, &world, &Way { is_covered_in_part: true, ..way("holed", "stand", "holed", nearer()) }),
             // Marks on a street lie right on it, so they come a little nearer.
             thin: made(device, &world, &Way { blend: over, ..way("thin", "stand", "thin", wgpu::DepthStencilState { bias: wgpu::DepthBiasState { constant: 24, slope_scale: 1.0, clamp: 0.0 }, ..depth(wgpu::CompareFunction::Greater, false) }) }),

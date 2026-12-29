@@ -5968,3 +5968,15 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The other way round, rounds are taken along with the weapons. They were refused as a special value, and each weapon got
   the few that the program gives.
 - What a save does not take is told by its name, not by its address.
+
+### 2026-12-29 — the view behind the player is that of a sat nav
+
+- The camera stands low and close behind the player. What is between it and them, a house or a tree, is cut open: the
+  shader leaves out what lies in a cone from the eye to the player, with a ragged edge. A view that has nobody to show
+  is drawn as before, without that question.
+- The line of the route keeps to the road. The ground knows only the highest thing at each place, so the line goes on at
+  the height it has and takes the top where a road can lead there, or the lowest ground around where a roof or a tree
+  is over it.
+- While the map goes along with somebody, the card of the stop stays closed, the bar has one line, and planning a route or
+  going on to the next stop does not take the map away from them. In three dimensions the notices on the ground and the
+  legend of the gangs stay away as well, and only the next four stops are shown. A click on the name of the stop still shows it.

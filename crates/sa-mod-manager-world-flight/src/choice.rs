@@ -124,7 +124,7 @@ mod tests
 
     fn seen_from(plan: &Plan, distance: f32, is_there: impl Fn(u32) -> bool) -> Chosen
     {
-        let seen = Camera { target: [0.0; 3], distance, heading: 0.0, tilt: 0.5 }.seen(1.0);
+        let seen = Camera { target: [0.0; 3], distance, heading: 0.0, tilt: 0.5, open_to: None }.seen(1.0);
         return plan.seen(&seen, 1000.0, is_there);
     }
 
