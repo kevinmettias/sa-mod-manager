@@ -7,7 +7,7 @@
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::volition::read_effective_file;
 use sa_mod_manager_volition_codecs::saints_row_2::{
-    CITY_FILE, DIVERSION_CODEC, DIVERSION_FILES, HOOD_TABLE, Navpoint, PLACEMENT_FILES, PlacementFile, START_PLACES,
+    CITY_FILE, DIVERSION_CODEC, DIVERSION_FILES, HOOD_TABLE, Navpoint, PICKUPS, PLACEMENT_FILES, PlacementFile, START_PLACES,
     StartPlaces, TERRITORY_CODEC, diversion_places, territory_places,
 };
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ impl Places
 
     fn of(codec_id: &str) -> Self
     {
-        if let Some(source) = PLACEMENT_FILES.iter().find(|source| return source.codec_id == codec_id)
+        if let Some(source) = PLACEMENT_FILES.iter().chain([&PICKUPS]).find(|source| return source.codec_id == codec_id)
         {
             return Self::Placed(source);
         }
@@ -55,7 +55,7 @@ impl Places
             .iter()
             .map(|source| return source.codec_id)
             .chain(START_PLACES.iter().map(|source| return source.codec_id))
-            .chain([TERRITORY_CODEC, DIVERSION_CODEC])
+            .chain([TERRITORY_CODEC, DIVERSION_CODEC, PICKUPS.codec_id])
             .collect();
         refuse(format!("codec `{codec_id}` knows no places; the known ones are {}", known.join(", ")));
     }

@@ -114,9 +114,18 @@ fn saints_row_2_hoods_carry_the_names_the_game_shows()
         square("Old Caves", Some("Harbour Side"), [3.0, 3.0], [5.0, 5.0]),
     ];
     // The race counts twice, for any medal and for gold.
-    let mut found = areas(&install("sr2-areas", &texts())).expect("the module answers").expect("with areas");
-    found.dedup();
-    assert_eq!(found, expected);
+    let install = install("sr2-areas", &texts());
+    let found = || {
+        let mut found = areas(&install).expect("the module answers").expect("with areas");
+        found.dedup();
+        return found;
+    };
+    assert_eq!(found(), expected, "a game without the file of the pickups has its hoods");
+
+    // One that lies in the caves is in them as well.
+    install.write("Mods/ultor_base.cts", b"$Navpoint:\t\"ultor_base_$i000\"\r\n$Pos:\t<7.0 -90.0 7.0>\r\n");
+    let beside_it = square("Old Caves", Some("Harbour Side"), [6.0, 6.0], [8.0, 8.0]);
+    assert!(found().contains(&beside_it), "{:?}", found());
 }
 
 #[test]

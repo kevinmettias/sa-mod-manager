@@ -31,8 +31,8 @@ pub struct PlacementFile
     pub prefix: &'static str,
 }
 
-/// Every placement file a position codec reads.
-pub const PLACEMENT_FILES: [PlacementFile; 6] = [
+/// Every placement file with items of the checklist.
+pub const PLACEMENT_FILES: [PlacementFile; 5] = [
     PlacementFile {
         codec_id: "saints-row-2.cds-positions",
         file: CD_FILE,
@@ -63,15 +63,17 @@ pub const PLACEMENT_FILES: [PlacementFile; 6] = [
         entry: NAVPOINT,
         prefix: "barnstorming_",
     },
-    // Of all files that the city includes, this one alone has items with `$Respawn: true`.
-    // Its points `$i…` are where they lie.
-    PlacementFile {
-        codec_id: "saints-row-2.pickup-positions",
-        file: "ultor_base.cts",
-        entry: NAVPOINT,
-        prefix: "ultor_base_$i",
-    },
 ];
+
+/// What lies there again after it was taken, which no checklist has. Of all files that the
+/// city includes, this one alone has items with `$Respawn: true`. Its points `$i…` are where
+/// they lie.
+pub const PICKUPS: PlacementFile = PlacementFile {
+    codec_id: "saints-row-2.pickup-positions",
+    file: "ultor_base.cts",
+    entry: NAVPOINT,
+    prefix: "ultor_base_$i",
+};
 
 impl PlacementFile
 {

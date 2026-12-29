@@ -19,7 +19,7 @@ pub mod vpp;
 
 pub use areas::{AREA_CODEC, HoodFiles, NamedOutline, map_areas};
 pub use city::{CITY_CODEC, CityPart, WORLD_CODEC, city_identity, city_part, city_shapes, city_textures, city_world, world_identity};
-pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};
+pub use cts::{Navpoint, PICKUPS, PLACEMENT_FILES, PlacementFile, parse_navpoints};
 pub use diversion_places::{DIVERSION_CODEC, DIVERSION_FILES, diversion_places};
 pub use hood_parts::{CITY_FILE, DISTRICT_TABLE, HOOD_TABLE};
 pub use map_icons::{ICON_FILES, MapIcon, map_icons};
