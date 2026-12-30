@@ -4,7 +4,7 @@
 
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
 
-use super::resource::{RESOURCE_HEADER, inflate_prefix, system_offset};
+use super::resource::{RESOURCE_HEADER, inflate_prefix, inflate_resource, system_offset};
 use crate::read_u32_le;
 
 /// The first number of an unpacked drawable of the Enhanced edition, and of a drawable
@@ -427,8 +427,7 @@ pub fn drawable_in_resource(archive_size: u64, read: &mut dyn FnMut(u64, usize) 
     {
         return None;
     }
-    let packed = read(block.checked_add(RESOURCE_HEADER as u64)?, MOST_PACKED)?;
-    let bytes = decompress_to_vec_with_limit(&packed, MOST_INFLATED).ok()?;
+    let bytes = inflate_resource(read, block)?;
     return read_drawable_at(&bytes, inner);
 }
 

@@ -324,6 +324,33 @@ pub(super) fn system_offset(bytes: &[u8], at: usize) -> Option<usize>
     return usize::try_from(pointer & OFFSET_IN_SEGMENT).ok();
 }
 
+/// Read the plain deflate stream of the resource on a 512-byte `block` and inflate it. The
+/// stream is read in growing pieces, because asking for eight megabytes of every resource
+/// copies the rest of the archive to the module for nothing: most streams are a few thousand
+/// bytes packed. A piece that ends in the middle of the stream is tried again with a larger one.
+pub(super) fn inflate_resource(read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>, block: u64) -> Option<Vec<u8>>
+{
+    const STEPS: [usize; 4] = [32 * 1024, 256 * 1024, 2 * 1024 * 1024, 8 * 1024 * 1024];
+    const MOST_INFLATED: usize = 8 * 1024 * 1024;
+    let start = block.checked_add(RESOURCE_HEADER as u64)?;
+    for step in STEPS
+    {
+        let Some(packed) = read(start, step) else
+        {
+            return None;
+        };
+        if let Ok(bytes) = decompress_to_vec_with_limit(&packed, MOST_INFLATED)
+        {
+            return Some(bytes);
+        }
+        if packed.len() < step
+        {
+            break;
+        }
+    }
+    return None;
+}
+
 /// The first `limit` bytes of a stream, fewer when it ends or breaks earlier.
 pub(super) fn inflate_prefix(packed: &[u8], limit: usize) -> Vec<u8>
 {

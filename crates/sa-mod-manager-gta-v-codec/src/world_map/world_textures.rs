@@ -7,7 +7,7 @@ use miniz_oxide::inflate::decompress_to_vec_with_limit;
 
 use super::pixels::{PixelFormat, decode_blocks};
 use super::placements::{Placement, placements_in};
-use super::resource::{RESOURCE_HEADER, SYSTEM_PAGE, TextureData, inflate_prefix, system_offset};
+use super::resource::{RESOURCE_HEADER, inflate_resource, SYSTEM_PAGE, TextureData, inflate_prefix, system_offset};
 use crate::{read_u16_le, read_u32_le};
 
 /// The first number of an unpacked texture dictionary of the Enhanced edition, and the one
@@ -242,11 +242,7 @@ pub fn textures_in_dictionary_at(archive_size: u64, read: &mut dyn FnMut(u64, us
     {
         return Vec::new();
     }
-    let Some(packed) = read(block.saturating_add(RESOURCE_HEADER as u64), MOST_PACKED) else
-    {
-        return Vec::new();
-    };
-    let Ok(bytes) = decompress_to_vec_with_limit(&packed, MOST_INFLATED) else
+    let Some(bytes) = inflate_resource(read, block) else
     {
         return Vec::new();
     };
