@@ -1365,3 +1365,21 @@ beside the shader struct, stands 0x8f245469 (the hash of `emissive`) and the fou
 texture dictionary name hash, and whether the table is a vertex declaration (the packed words look like type,
 count and offset fields: low bits 3 or 7 and offsets 0xc00000 / 0x400000 / 0x1000000) or a list of shader
 parameters, is not settled yet.
+
+**Texture names inside Enhanced drawables** (x64j `hw1_01_decalsa`, block 0x1e18400, 114,688 bytes unpacked, observed
+2026-12-30):
+- The drawable holds its texture names as plain strings, loose in the resource and pointed at by small
+  `0x406b7940` objects (`BJ_Weeds01`, `hw1_1_decal2_combi`, `HW1_01_DecalsA_pal`, `hw1_01_decalsa_pal`,
+  `hw1_1_RN_JA_alfasign_combi`, `_ML_KToverlay01`, `OS_RNBJ_BVwalloverlay_0002`); `hw1_1_decal2_combi`,
+  `_ml_ktoverlay01` and `os_rnbj_bvwalloverlay_0002` are textures of x64j's dictionaries. The drawable's own
+  name string sits in the same run (`hw1_01_decalsa.#dr`). The `0x406b7940` objects are referenced from
+  shader structs (0x406bb978 region, e.g. 0x16fe0, 0x173b8, 0x177e0, 0xfee0, 0x17c10), not from the geometries.
+- A geometry (0x406bb7e8) has pointers at +0x18 to its vertex buffer, +0x38 to its index buffer, and the
+  counts as before; it holds no texture name itself.
+- The shader-group list at 0x198a0 holds five entries: two `0x406bb7d8` blocks and three `(hash, "meta")` structs
+  (`0x14e49f72` twice, `0xf08729d4` — the hash of `decal`), each pointing to a `(hash, packed)` table like the one
+  above. Those tables share their hash sets between shaders (0xc8e8c282, 0x8e84df1f, 0x184d4d47, 0xf1fe2b71,
+  0x79045347, 0x24c5ab07 ...), so they are vertex or parameter names and not texture names: `0x8f245469`
+  (`emissive`) beside `atem` (the four characters of `meta` reversed) names a material, not a texture.
+- Which texture a geometry's shader draws with is still to be worked out; the texture names of a drawable are
+  readable now and can guide the choice.
