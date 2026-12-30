@@ -82,6 +82,17 @@ impl Easel
         {
             return;
         }
+        self.begin_now(context, picture, key, painters, strategy);
+    }
+
+    /// Begin a tile at once, without counting the others: one that shows in this frame and
+    /// cannot be made on the window's thread. Says whether a painter has it, now or already.
+    fn begin_now(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey, painters: &mut Painters, strategy: &Arc<dyn TileStorageStrategy>) -> bool
+    {
+        if self.begun.contains(&key)
+        {
+            return true;
+        }
         let job = PaintJob {
             key,
             picture: Arc::clone(picture),
@@ -92,7 +103,9 @@ impl Easel
         if painters.submit(job)
         {
             self.begun.insert(key);
+            return true;
         }
+        return false;
     }
 }
 
@@ -331,12 +344,22 @@ impl MapTextures
             tile.last_drawn = frame;
             return Some(TilePlacement { layer: tile.layer, uv: without_border(tile.size, square) });
         }
+        let strategy = self.gpu.strategy();
         if picture.is_made_beside(key.0)
         {
             self.is_waiting = true;
-            let strategy = self.gpu.strategy();
             self.easel.begin(context, picture, key, &mut self.painters, &strategy);
             return None;
+        }
+        // A compressed tile takes a few milliseconds to encode: beside the window, like one
+        // that has to be painted, so a frame that uncovers several does not hold them all.
+        if !strategy.is_lossless()
+        {
+            if self.easel.begin_now(context, picture, key, &mut self.painters, &strategy)
+            {
+                self.is_waiting = true;
+                return None;
+            }
         }
         if self.uploaded >= TILES_A_FRAME && key.0 < picture.coarsest()
         {

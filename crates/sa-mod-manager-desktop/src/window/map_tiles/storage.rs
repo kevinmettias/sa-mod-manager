@@ -48,7 +48,6 @@ pub(crate) trait TileStorageStrategy: Send + Sync
     fn format(&self) -> wgpu::TextureFormat;
 
     /// Whether a tile comes back as it was, with no pixel changed.
-    #[allow(dead_code)]
     fn is_lossless(&self) -> bool;
 
     /// Encode one tile, with its border, into its layer.

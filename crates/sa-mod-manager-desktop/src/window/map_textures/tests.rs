@@ -105,6 +105,24 @@
     }
 
     #[test]
+    fn a_compressed_tile_is_encoded_beside_the_window()
+    {
+        let context = egui::Context::default();
+        let picture = picture();
+        let mut textures = MapTextures::with_storage("bc7").expect("the bc7 strategy");
+        textures.begin(&picture, MapLook::Original);
+        let key = (ENLARGED_LEVELS, 1, 0);
+        assert!(textures.tile(&context, &picture, key, [0.0, 0.0, 1.0]).is_none(), "the frame goes on without waiting for the encoder");
+        let given_up = Instant::now() + Duration::from_secs(10);
+        while !textures.tiles.contains_key(&key) && Instant::now() < given_up
+        {
+            std::thread::sleep(Duration::from_millis(2));
+            textures.take_painted();
+        }
+        assert!(textures.tile(&context, &picture, key, [0.0, 0.0, 1.0]).is_some(), "it comes in a frame later");
+    }
+
+    #[test]
     fn while_a_fine_tile_is_painted_the_finest_one_that_is_ready_stands_in()
     {
         // Seen from close by, where the levels from 5 on are there and the coarsest is 9.
