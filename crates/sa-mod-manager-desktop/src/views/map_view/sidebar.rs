@@ -385,8 +385,8 @@ fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, 
         choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown).filter(|_| return told(MapListing::Markers))).explained(&hints::LIST_MARKERS);
         if !map.model.venues.is_empty()
         {
-            let places = listed_venues(panel, map).len();
-            choice(ui, &mut panel.listing, MapListing::Places, "Places", Some(places).filter(|_| return told(MapListing::Places))).explained(&super::super::hints::venues::LIST_VENUES);
+            let places = told(MapListing::Places).then(|| return listed_venues(panel, map).len());
+            choice(ui, &mut panel.listing, MapListing::Places, "Places", places).explained(&super::super::hints::venues::LIST_VENUES);
         }
         let mut last = choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins).filter(|pins| return *pins > 0 || told(MapListing::Pins))).explained(&hints::LIST_PINS);
         // Things are hidden on their cards; until then there is nothing to list.
