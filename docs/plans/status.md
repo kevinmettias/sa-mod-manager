@@ -6521,3 +6521,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   friends) names the sheet. The repaint (about 25 min, cached) is the best yet: no red block downtown, no yellow patch
   west, the park and city blocks wear their own textures, and the airport and docks look right. GTA V World Map by
   Flamm64 holds prerendered map tiles only (not a codec), so it was not used.
+
+- GTA V: resources (drawables and texture dictionaries) are now read in growing pieces (32 KB, 256 KB, 2 MB,
+  8 MB) instead of asking for 8 MB of every one, which copied the rest of the archive to the module for nothing; the
+  `world_shapes` operation got room for multi-surface shapes (100 T fuel, 48x memory). With the world already cached,
+  the remaining 90% of the map painted in 114 s (was about 25 min for the whole map after the per-geometry textures);
+  the picture is the same as the one before and the clean one with the right textures throughout.
