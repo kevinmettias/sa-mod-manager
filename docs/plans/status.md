@@ -6514,3 +6514,10 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   LOD sheet. Repaint (about 9 min, cached): much the same as the one before — airport, docks, city and county keep
   their real textures, and the red block downtown and the yellow patch on the west side stay; they come from
   district sheets whose names do share words with their models, so only the per-geometry binding can settle them.
+
+- GTA V: with CodeWalker's `Drawable.cs` (`ShaderGroup`, `ShaderFX`, `ShaderParametersBlock`, `ShaderParamInfosG9`,
+  `DrawableModel.ShaderMapping`) as the format reference, the per-geometry binding was redone: each geometry's
+  material number comes from the model's shader mapping, and the material's diffuse parameter (`diffusetex` and
+  friends) names the sheet. The repaint (about 25 min, cached) is the best yet: no red block downtown, no yellow patch
+  west, the park and city blocks wear their own textures, and the airport and docks look right. GTA V World Map by
+  Flamm64 holds prerendered map tiles only (not a codec), so it was not used.

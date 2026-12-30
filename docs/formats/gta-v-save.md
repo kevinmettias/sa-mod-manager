@@ -1385,15 +1385,26 @@ parameters, is not settled yet.
   readable now and can guide the choice.
 
 **How a geometry finds its textures** (x64j `hw1_01_decalsa`, block 0x1e18400, observed 2026-12-30):
-- The shader (`0x406bb978`, one per drawable) points at +0x10 to a list of material entries, one for each geometry in the
-  order the model lists them; the low u16 of the word at +0x18 is how many. A material entry (a `(hash, "meta")` struct
-  or another object) points at +0x10 to a table of pointers to `0x406b7940` texture references, ending at the first
-  word that is not one; each reference carries its texture name at +0x28.
+- The shader group (`0x406bb978`, one per drawable) points at +0x10 to a list of material pointers; the low u16 of the
+  word at +0x18 is how many. A material (`0x406bb978`'s effect, checked against CodeWalker's `ShaderFX` in
+  `Drawable.cs`) begins with a name hash and the preset `meta` (`0x6d657461`); at +0x08 stands the parameter block, at
+  +0x10 the texture references, at +0x18 the unknown parameters and at +0x20 the parameter table. The parameter table
+  is eight bytes `[buffers, textures, unknowns, samplers, params, 0, 0, 12]` then `params` pairs of name hash and
+  data: the low two bits are the kind (0 texture, 2 sampler, 3 constant buffer) and for a texture the index is
+  `(data >> 2) & 0xff` into the texture references, an array of pointers to `0x406b7940` objects whose name is at
+  +0x28. A geometry's material number is not its place in the list: `DrawableModel` holds a pointer at +0x20 to a u16
+  per geometry (`ShaderMapping`), which is the material it draws with.
+- The parameter names tell the sheets apart: `diffusetex` (`0xc8e8c282`), `diffusetexture` (`0x2d14f172`),
+  `diffusetexture_layer0` (`0xce7b968e`), `ColorTexture` (`0x37aee870`) and `gDiffuse` (`0x48c10f15`) name the
+  diffuse sheet, `tintpalettetex` (`0x2c8d7182`) a palette, and the rest samplers and constants. In
+  `hw1_01_decalsa` the five materials' diffuse sheets are `_ML_KToverlay01`, `BJ_Weeds01BJ_Weeds01_a`,
+  `hw1_1_decal2_combi`, `OS_RNBJ_BVwalloverlay_0002` and `hw1_1_RN_JA_alfasign_combihw1_1_RN_JA_alfasign_combi_a`.
 - For `hw1_01_decalsa` the five entries give `HW1_01_DecalsA_pal` and `_ML_KToverlay01`, `BJ_Weeds01BJ_Weeds01_a`,
   `HW1_01_DecalsA_pal` and `hw1_1_decal2_combi`, `HW1_01_DecalsA_pal` and `OS_RNBJ_BVwalloverlay_0002`, and
   `hw1_1_RN_JA_alfasign_combihw1_1_RN_JA_alfasign_combi_a`. Palette strips (`_pal`) are lookup strips the decal
   shaders combine with the second texture, not surfaces of their own.
-- This binding was read per geometry and tried in a repaint (2026-12-30): every mesh took a name from its material's
-  list, skipping palettes and auxiliary maps. The picture was worse than the per-model choice (large plain areas and a
-  few rainbow patches), so the change was reverted; either the list order does not match the geometries in every
-  drawable or many materials point at sheets that are not their surface. The layout stays here for the next try.
+- A first try at this binding (2026-12-30) assumed the material list was in geometry order and took any referenced
+  name; the repaint was worse (large plain areas, rainbow patches) and was reverted. With the material number read
+  from `DrawableModel.ShaderMapping` and the diffuse sheet named by its parameter, the repaint is the best so far:
+  the red block downtown and the yellow patch on the west side are gone, the park and city blocks are their own
+  textures, and the airport's buildings and the docks wear theirs.
