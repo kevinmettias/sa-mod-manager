@@ -80,11 +80,18 @@ fn common_words(model: &str, texture: &str) -> usize
     return model.split('_').filter(|word| return !word.is_empty() && texture.split('_').any(|other| return other == *word)).count();
 }
 
+/// Whether a texture is a lookup strip decals take their colours from, not a surface's own
+/// picture: those end in `_pal` and would paint a model in its palette's bright squares.
+fn is_palette(name: &str) -> bool
+{
+    return name.to_ascii_lowercase().ends_with("_pal");
+}
+
 /// A texture anywhere in the archive that shares at least two words with the model's name.
 fn choose_anywhere<'a>(model: &str, names: impl Iterator<Item = &'a str>) -> Option<&'a str>
 {
     let mut best: Option<(&'a str, (usize, u8))> = None;
-    for name in names
+    for name in names.filter(|name| return !is_palette(name))
     {
         let key = (common_words(model, &name.to_ascii_lowercase()), 255_u8.saturating_sub(rank(name)));
         if key.0 >= 2 && best.is_none_or(|(_, held)| return key > held)
@@ -100,7 +107,7 @@ fn choose_anywhere<'a>(model: &str, names: impl Iterator<Item = &'a str>) -> Opt
 fn choose_shared<'a>(model: &str, district: &str, names: impl Iterator<Item = &'a str>) -> Option<(&'a str, usize)>
 {
     let mut best: Option<(&'a str, (usize, u8))> = None;
-    for name in names.filter(|name| return name.to_ascii_lowercase().starts_with(district))
+    for name in names.filter(|name| return !is_palette(name) && name.to_ascii_lowercase().starts_with(district))
     {
         let key = (shared(model, &name.to_ascii_lowercase()), 255_u8.saturating_sub(rank(name)));
         if best.is_none_or(|(_, held)| return key > held)
@@ -226,6 +233,9 @@ mod tests
         assert_eq!(name("hw1_01_superlod"), Some("hw1_01_superlod"), "the exact name first");
         assert_eq!(name("hw1_01_emissive_a"), Some("hw1_01_emissive_shell"), "an emissive model takes the emissive shell");
         assert_eq!(name("hw1_01_decalsa"), Some("hw1_01_ground_lod"), "a decal takes the ground");
+        let with_palette = [texture("hw1_01_decalsa_pal"), texture("hw1_01_ground_lod")];
+        let palette_textures: Vec<&WorldTexture> = with_palette.iter().collect();
+        assert_eq!(best_texture("hw1_01_decalsa", &palette_textures).map(|texture| return texture.name.as_str()), Some("hw1_01_ground_lod"), "a palette strip is never a surface");
         assert_eq!(name("hw1_01_props_combo06_dslod"), Some("hw1_01_superlod"), "another LOD takes the district's sheet");
         assert_eq!(name("hw1_01_wall_001"), Some("hw1_01_wall_lod_001"), "a model with a word of its own takes the texture sharing it");
         assert_eq!(name("zz_forest_01"), Some("cs_forest_01_lod"), "a model of another district takes a texture sharing its words");

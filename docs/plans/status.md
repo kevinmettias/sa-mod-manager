@@ -6484,3 +6484,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   models). The world codec leaves `*_reflproxy` out; the repaint (9 min 9 s, cached) is now a clean, textured full
   map of the northern county and Los Santos with no dark or grey plains. The south-west airport/port area that the
   proxy had covered is missing for now: its real models come from archives not yet in the codec's list.
+
+- GTA V: the codec's archive list grew to eleven archives (x64k and x64l added; a probe found the airport's `ap1_*` models in
+  x64l and the port's `port_xr_*` in x64k). The repaint with them (about 14 min, cached) shows the full map at last: the
+  airport with its runways in the south-west and the docks and terminal on the south-east now stand beside the city and the
+  county. A few patches (red, yellow and green areas) are models wearing a neighbouring texture of their district.
+- GTA V: palette strips (`*_pal`, the lookup strips decals take their colours from) are no longer chosen as a model's
+  surface texture (`model_textures.rs`), so a model sharing a name prefix with a palette no longer takes its bright squares
+  (`hw1_01_decalsa_pal`). More of the Enhanced drawable was looked into: a drawable holds its texture names as plain strings
+  in `0x406b7940` objects, and can carry an embedded texture dictionary (`0x4068c308`); which geometry draws with which
+  shader's texture is still to be worked out.
