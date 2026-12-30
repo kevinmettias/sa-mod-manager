@@ -253,6 +253,8 @@ fn apply_view(
         }
         "dimmed" => ui.map_panel.dimmed = value == "true",
         "satellite" => ui.map_panel.satellite.is_wanted = value == "true",
+        // How the tiles are kept on the graphics card: `lossless`, `bc7` or `bc1`.
+        "tiles" => ui.map_panel.textures = super::MapTextures::with_storage(value).map_err(|why| return AppError::Usage(why))?,
         // The world in three dimensions, turned and leaning by so many degrees.
         "flight" if ui.map_panel.flight.is_wanted != (value == "true") => ui.map_panel.flight.turn(),
         "heading" => ui.map_panel.flight.wanted.heading = view_number(key, value)?.to_radians(),
@@ -278,6 +280,15 @@ fn apply_view(
         "unexplored" => ui.map_panel.unseen_covered = value == "true",
         "options" => ui.map_panel.options_wanted = value == "true",
         "people" => ui.map_panel.people_wanted = value == "true",
+        // The card about the map on a phone; with `on` the page is there, for this PC alone.
+        "phone" =>
+        {
+            ui.phone_map.is_card_open = true;
+            if value == "on" && let Some(address) = ui.phone_map.open_for_this_pc()
+            {
+                println!("{address}");
+            }
+        }
         "card-menu" =>
         {
             ui.map_panel.card_menu_wanted = Some(match value

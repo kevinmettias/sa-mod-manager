@@ -141,6 +141,9 @@ pub(crate) enum MapListing
 #[derive(Clone)]
 pub(crate) struct ShownMap
 {
+    /// Tells this map from another one that was read or made from it, so what was worked out
+    /// from it can be kept while it stays the same.
+    identity: u64,
     pub(crate) save: SaveLabel,
     pub(crate) model: WorldMapModel,
     pub(crate) picture: Option<Arc<MapPicture>>,
@@ -189,6 +192,13 @@ impl CardMenu
     {
         return egui::Id::new(("map_card_menu", self == Self::More));
     }
+}
+
+/// The next number that tells a map from every map before it.
+fn next_identity() -> u64
+{
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    return NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
 impl ShownMap
@@ -310,6 +320,7 @@ impl ShownMap
     {
         let icons = IconSource::of(&model.package.id, &files_root, model.layout.icons.as_ref());
         let mut map = Self {
+            identity: next_identity(),
             save,
             model,
             icons,
@@ -444,6 +455,7 @@ impl ShownMap
         model.beside_save = checklist.beside;
         model.progress = checklist.report;
         let mut map = Self {
+            identity: next_identity(),
             save: checklist.save,
             model,
             picture: self.picture.clone(),
@@ -464,6 +476,12 @@ impl ShownMap
         };
         map.lay_overlays();
         return map;
+    }
+
+    /// Tells this map from another one; the same map keeps it while it is not changed.
+    pub(crate) fn identity(&self) -> u64
+    {
+        return self.identity;
     }
 
     /// Whether markers can be placed on the picture.
@@ -700,6 +718,8 @@ pub(crate) struct MapPanelState
     pub(crate) options_wanted: bool,
     /// Open the menu of those whom the player can go to with the next frame.
     pub(crate) people_wanted: bool,
+    /// The card about the map on a phone was asked for, or is to be closed.
+    pub(crate) phone_wanted: bool,
     /// Open this menu of the card of the selected place.
     pub(crate) card_menu_wanted: Option<CardMenu>,
     pub(crate) calibrating: bool,
@@ -1179,6 +1199,12 @@ impl MapPanelState
             Some(Hiding::Faded) | None => None,
         };
         return Ok(());
+    }
+
+    /// Whether the markers of a category are shown at all.
+    pub(crate) fn shows_category(&self, category: &str) -> bool
+    {
+        return !self.hidden_categories.contains(category);
     }
 
     /// Whether a marker is seen: its category is shown and the filters let it through.

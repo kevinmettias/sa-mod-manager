@@ -105,6 +105,11 @@ impl ManagerWindow
             }
             None => {}
         }
+        if self.is_game_loading()
+        {
+            // A game that is starting has the disk to itself for a moment.
+            return;
+        }
         let game_root = self.game_root();
         self.health_check.load.start_if_behind(context, REVISION, move || {
             let report = collect_doctor_report(&game_root).map_err(|error| return error.to_string())?;

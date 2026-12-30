@@ -118,6 +118,7 @@ pub(crate) enum Icon
     SmallWindow,
     /// A window over another.
     Above,
+    Phone,
     /// The rows of a file seen as bytes.
     Bytes,
     /// A chip with its legs.
@@ -393,6 +394,10 @@ impl Icon
                 Path(&[[8.0, 16.0], [3.5, 16.0], [3.5, 3.5], [16.0, 3.5], [16.0, 8.0]]),
                 Solid(&[[8.5, 8.5], [20.5, 8.5], [20.5, 20.5], [8.5, 20.5]]),
             ],
+            Icon::Phone => &[
+                Loop(&[[8.2, 2.5], [15.8, 2.5], [17.3, 4.0], [17.3, 20.0], [15.8, 21.5], [8.2, 21.5], [6.7, 20.0], [6.7, 4.0]]),
+                Path(&[[10.8, 18.3], [13.2, 18.3]]),
+            ],
             Icon::Bytes => &[
                 Loop(&[[4.0, 5.0], [8.5, 5.0], [8.5, 11.0], [4.0, 11.0]]),
                 Path(&[[13.5, 5.0], [13.5, 11.0]]),
@@ -596,7 +601,8 @@ mod tests
 {
     use super::*;
 
-    const ALL: [Icon; 70] = [
+    const ALL: [Icon; 71] = [
+        Icon::Phone,
         Icon::Pause,
         Icon::Forward,
         Icon::Advice,

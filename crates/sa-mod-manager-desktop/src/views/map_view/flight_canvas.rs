@@ -95,11 +95,16 @@ pub(super) fn flight_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &
 {
     let canvas = ui.available_rect_before_wrap();
     let response = ui.allocate_rect(canvas, egui::Sense::click_and_drag());
-    ui.painter_at(canvas).rect_filled(canvas, 0.0, colors(ui).sunken);
+    let world = panel.flight.world().cloned();
+    if world.is_none()
+    {
+        // The world fills the canvas itself when it is there; the background only shows without it.
+        ui.painter_at(canvas).rect_filled(canvas, 0.0, colors(ui).sunken);
+    }
     let picture = map.picture_size()?;
     let controls = ControlPlates::on(canvas, map);
     let mut action = None;
-    if let Some(flown) = panel.flight.world().cloned()
+    if let Some(flown) = world
     {
         // One can go closer than to the picture of the map.
         let metres = flown.sides().y / picture.y;
@@ -137,7 +142,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     if let Some(place) = panel.flight.begin_visit()
     {
         panel.camera.look_at(place, 0.0);
-        panel.camera.zoom_about(canvas, picture, canvas.center(), high / VISIT_HIGH);
+        panel.camera.zoom_about(canvas, picture, canvas.center(), high / panel.flight.visit_high());
     }
     if ui.style().animation_time <= 0.0
     {
@@ -152,7 +157,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     }
     let shares = DistrictShares::follow(ui.ctx(), panel, map, (placed, canvas));
     let paint = ground_paint(panel, map, flown, &shares);
-    painter.add(flown.picture(ui.ctx(), canvas, camera, paint));
+    painter.add(flown.picture(ui.ctx(), canvas, camera, paint, panel.flight.sky()));
     panel.flight.show_as(camera, canvas.size());
     let sight = Sight { flown, camera, seen: camera.seen(canvas.width() / canvas.height()), canvas };
     fly_by_hand(ui, panel, response, &sight, picture);
@@ -203,11 +208,23 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     };
     let dots: Vec<Pos2> = map.model.players.iter().filter_map(|player| return at_player(live.map_or(player.world, |live| return live.world))).collect();
     let visited = panel.flight.visited();
+    // Where a jump begins and where it ends stand on top of what is there, on the deck of a
+    // bridge too, where it breaks off over the water beside them.
+    let span_places: Vec<Pos2> = map
+        .model
+        .markers
+        .iter()
+        .flat_map(|marker| return [marker.world, marker.end].into_iter().flatten())
+        .filter_map(|world| return map.place_of(world))
+        .collect();
     // The foot and the head of what stands at a place of the map, and how far away that is.
     let standing = |at: Pos2| {
         // What stands over the place that is visited is cut open.
         let is_visited = visited.is_some_and(|visited| return visited.distance(at) < SAME_PLACE);
-        let (base, depth) = sight.on_canvas(flown.foot(at, map.height_at(at), is_visited))?;
+        let height = map.height_at(at);
+        let is_a_span_end = height.is_none() && span_places.iter().any(|place| return place.distance(at) < 1.0e-5);
+        let place = if is_a_span_end { flown.on_top(at) } else { flown.foot(at, height, is_visited) };
+        let (base, depth) = sight.on_canvas(place)?;
         if depth > camera.distance * MARKED
         {
             return None;
@@ -231,7 +248,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     {
         draw_route_on_ground(&painter, map, (route, stops_shown), &sight);
     }
-    let marks = Marks::lay_out(panel, map, placed, shown.zoom).seen_through(canvas, above);
+    let marks = Marks::cached(ui.ctx(), panel, map, placed, shown.zoom).seen_through(canvas, above);
     let on_screen = |at: Pos2| return canvas.lerp_inside(at.to_vec2());
     // From high up those of all that is done would be a forest.
     let are_done_marked = camera.distance < STEMS_OF_DONE;
@@ -320,7 +337,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
 
     let behind = at_opacity(&painter, panel.marks_seen);
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
-    landings.draw(if asked.is_some() { &painter } else { &behind }, map, asked);
+    landings.draw_over_world(if asked.is_some() { &painter } else { &behind }, map, asked, &sight);
     // Below the names, as on the map.
     marks.draw_done(&painter, panel, map, hovered);
     let names = names_in_sight(map, &sight);

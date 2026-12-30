@@ -92,7 +92,7 @@ fn write_png(mut rows: impl PictureRows, file: BufWriter<File>, [width, height]:
     return writer.finish().map_err(|err| return err.to_string());
 }
 
-fn write_jpeg(rows: impl PictureRows, mut file: BufWriter<File>, sides: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
+pub(super) fn write_jpeg(rows: impl PictureRows, mut file: impl Write, sides: [u32; 2], told: &dyn Fn(f32)) -> Result<(), String>
 {
     let picture = RowsInTurn { sides, at_hand: RefCell::new(AtHand { rows, told, strip: Vec::new(), top: 0, failure: None }) };
     JpegEncoder::new_with_quality(&mut file, QUALITY).encode_image(&picture).map_err(|err| return err.to_string())?;

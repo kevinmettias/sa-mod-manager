@@ -4,6 +4,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use super::super::theme::{self, colors};
 use super::super::window::GameIcon;
+use sa_mod_manager_phone_map::content::Sign;
 use super::hint::Hint;
 use super::hints;
 use super::icons::Icon;
@@ -263,6 +264,19 @@ enum MarkCore
     Ring,
 }
 
+/// A circle and a polygon in the middle of a square of 24 units, as SVG writes a path.
+fn round_path(radius: f32) -> String
+{
+    let (left, wide) = (12.0 - radius, 2.0 * radius);
+    return format!("M{left:.2} 12a{radius:.2} {radius:.2} 0 1 0 {wide:.2} 0a{radius:.2} {radius:.2} 0 1 0 -{wide:.2} 0z");
+}
+
+fn corner_path(corners: impl IntoIterator<Item = [f32; 2]>) -> String
+{
+    let points: Vec<String> = corners.into_iter().map(|[x, y]| return format!("{:.2} {:.2}", 12.0 + x, 12.0 + y)).collect();
+    return format!("M{}z", points.join("L"));
+}
+
 /// The sign of one category without a symbol: a shape and what is inside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CategoryMark
@@ -282,6 +296,25 @@ impl CategoryMark
             .into_iter()
             .flat_map(|core| return MarkShape::ALL.map(|shape| return CategoryMark { shape, core }));
         return marks.cycle().nth(index).unwrap_or(CategoryMark { shape: MarkShape::Circle, core: MarkCore::Empty });
+    }
+
+    /// The same on a square of 24 units, as SVG writes a path. What is inside is a hole.
+    fn path(self) -> String
+    {
+        const RADIUS: f32 = 9.0;
+        let reach = RADIUS * CORE_SHARE;
+        let corners = self.shape.corners();
+        let shape = if corners.is_empty() { round_path(RADIUS) } else { corner_path(corners.into_iter().map(|corner| return [corner.x * RADIUS, corner.y * RADIUS])) };
+        let bar = |[x, y]: [f32; 2]| return corner_path([[-x, -y], [x, -y], [x, y], [-x, y]]);
+        let core = match self.core
+        {
+            MarkCore::Empty => String::new(),
+            MarkCore::Dot => round_path(reach),
+            MarkCore::Ring => round_path(reach * 1.3) + &round_path(reach * 0.7),
+            MarkCore::Bar => bar([reach * 1.4, reach * 0.5]),
+            MarkCore::Post => bar([reach * 0.5, reach * 1.4]),
+        };
+        return shape + &core;
     }
 
     fn paint(self, painter: &egui::Painter, center: Pos2, radius: f32, [color, ground]: [Color32; 2])
@@ -366,6 +399,29 @@ impl<'a> CategoryLook<'a>
     pub(super) fn with_icon(self, icon: Option<&'a str>) -> Self
     {
         return Self { icon, ..self };
+    }
+
+    /// The name of the game's own icon.
+    pub(super) fn icon_name(self) -> Option<&'a str>
+    {
+        return self.icon;
+    }
+
+    /// The colour as a style sheet writes it.
+    pub(super) fn color_in_words(self) -> String
+    {
+        let [red, green, blue, _] = self.color.to_array();
+        return format!("#{red:02x}{green:02x}{blue:02x}");
+    }
+
+    /// Its symbol, or its shape as a path.
+    pub(super) fn sign_in_words(self) -> Sign
+    {
+        return match self.symbol
+        {
+            Some(symbol) => Sign { letter: symbol.to_string(), ..Sign::default() },
+            None => Sign { shape: self.mark.path(), ..Sign::default() },
+        };
     }
 
     fn game_icon(self, painter: &egui::Painter) -> Option<GameIcon>

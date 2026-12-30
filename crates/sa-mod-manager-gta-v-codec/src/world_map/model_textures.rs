@@ -1,0 +1,264 @@
+//! Which of a district's textures stands a model on, until the drawable's own binding to its
+//! texture dictionary is read: the texture with the model's name, or the district's texture of
+//! the material the model's name tells (its emissive shell, its ground, its LOD sheet).
+
+use sa_mod_manager_world_scene::{Face, PackedTexture, PixelForm, Shape, Surface};
+
+use super::drawables::Drawable;
+use super::world_textures::{BlockForm, WorldTexture};
+
+/// The texture a model of `model` (without `.#dr` or `.#dd`) is given among `textures`.
+///
+/// # Rules
+///
+/// - A texture with exactly the model's name first, then the same name with `_s` or `_lod`.
+/// - A model whose name says `emissive` takes `<district>_emissive_shell`.
+/// - One that says `ground` or `decal` takes `<district>_ground_lod`, `<district>_ground_lod_s` or
+///   `<district>_ground`.
+/// - Anything else of the district takes `<district>_superlod`, `<district>_lod` or any texture
+///   whose name begins with the district's.
+///
+/// The district is the first two parts of the model's name between underscores (`hw1_01`).
+#[must_use]
+pub fn best_texture<'a>(model: &str, textures: &[&'a WorldTexture]) -> Option<&'a WorldTexture>
+{
+    let lower = model.to_ascii_lowercase();
+    let find = |wanted: &str| return textures.iter().find(|texture| return texture.name.to_ascii_lowercase() == wanted).copied();
+    for candidate in [lower.clone(), format!("{lower}_s"), format!("{lower}_lod"), format!("{lower}_shell")]
+    {
+        if let Some(found) = find(&candidate)
+        {
+            return Some(found);
+        }
+    }
+    let district: String = lower.split('_').take(2).collect::<Vec<&str>>().join("_");
+    if district.is_empty()
+    {
+        return None;
+    }
+    let after = |suffix: &str| return textures.iter().find(|texture| {
+        let lower = texture.name.to_ascii_lowercase();
+        return lower.starts_with(&district) && lower.ends_with(suffix);
+    }).copied();
+    let of_material = if lower.contains("emissive")
+    {
+        vec![format!("{district}_emissive_shell"), format!("{district}_emissive")]
+    }
+    else if lower.contains("ground") || lower.contains("decal")
+    {
+        vec![format!("{district}_ground_lod"), format!("{district}_ground_lod_s"), format!("{district}_ground")]
+    }
+    else
+    {
+        vec![format!("{district}_superlod"), format!("{district}_superlod_s"), format!("{district}_lod"), format!("{district}_ground_lod")]
+    };
+    for wanted in &of_material
+    {
+        if let Some(found) = find(wanted)
+        {
+            return Some(found);
+        }
+    }
+    if lower.contains("emissive") && let Some(found) = after("_emissive_shell")
+    {
+        return Some(found);
+    }
+    return textures
+        .iter()
+        .filter(|texture| return texture.name.to_ascii_lowercase().starts_with(&district))
+        .min_by_key(|texture| return rank(&texture.name))
+        .copied();
+}
+
+/// How well a texture of a district suits a model whose name told nothing more: sheets named for
+/// the far view and the ground first, then the rest.
+fn rank(name: &str) -> u8
+{
+    let lower = name.to_ascii_lowercase();
+    return if lower.contains("_lod") || lower.contains("_slod")
+    {
+        0
+    }
+    else if lower.contains("_ground")
+    {
+        1
+    }
+    else if lower.contains("_shell")
+    {
+        2
+    }
+    else if lower.contains("_detail") || lower.contains("_decal")
+    {
+        3
+    }
+    else
+    {
+        4
+    };
+}
+
+
+/// The name of the texture a model of `model` is given among `names`, by the same rules as
+/// [`best_texture`], before any pixels are read.
+#[must_use]
+pub fn best_texture_name<'a>(model: &str, names: &[&'a str]) -> Option<&'a str>
+{
+    let lower = model.to_ascii_lowercase();
+    let find = |wanted: &str| return names.iter().find(|name| return name.eq_ignore_ascii_case(wanted)).copied();
+    for candidate in [lower.clone(), format!("{lower}_s"), format!("{lower}_lod"), format!("{lower}_shell")]
+    {
+        if let Some(found) = find(&candidate)
+        {
+            return Some(found);
+        }
+    }
+    let district: String = lower.split('_').take(2).collect::<Vec<&str>>().join("_");
+    if district.is_empty()
+    {
+        return None;
+    }
+    let of_material: [String; 4] = if lower.contains("emissive")
+    {
+        [format!("{district}_emissive_shell"), format!("{district}_emissive"), String::new(), String::new()]
+    }
+    else if lower.contains("ground") || lower.contains("decal")
+    {
+        [format!("{district}_ground_lod"), format!("{district}_ground_lod_s"), format!("{district}_ground"), String::new()]
+    }
+    else
+    {
+        [format!("{district}_superlod"), format!("{district}_superlod_s"), format!("{district}_lod"), format!("{district}_ground_lod")]
+    };
+    for wanted in of_material.iter().filter(|wanted| return !wanted.is_empty())
+    {
+        if let Some(found) = find(wanted)
+        {
+            return Some(found);
+        }
+    }
+    if lower.contains("emissive") && let Some(found) = names.iter().find(|name| return name.to_ascii_lowercase().starts_with(&district) && name.to_ascii_lowercase().ends_with("_emissive_shell"))
+    {
+        return Some(found);
+    }
+    return names
+        .iter()
+        .filter(|name| return name.to_ascii_lowercase().starts_with(&district))
+        .min_by_key(|name| return rank(name))
+        .copied();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn texture(name: &str) -> WorldTexture
+    {
+        return WorldTexture { name: name.to_string(), width: 4, height: 4, rgba: vec![0; 64], dictionary: 0, block: 0, packed: vec![0; 8], form: super::super::world_textures::BlockForm::Bc1 };
+    }
+
+    #[test]
+    fn a_model_takes_the_texture_that_names_it_or_its_districts_material()
+    {
+        let owned = [
+            texture("hw1_01_superlod"),
+            texture("hw1_01_ground_lod"),
+            texture("hw1_01_emissive_shell"),
+            texture("hw1_02_ground_lod"),
+            texture("other"),
+        ];
+        let textures: Vec<&WorldTexture> = owned.iter().collect();
+        let name = |model: &str| return best_texture(model, &textures).map(|texture| return texture.name.as_str());
+        assert_eq!(name("hw1_01_superlod"), Some("hw1_01_superlod"), "the exact name first");
+        assert_eq!(name("hw1_01_emissive_a"), Some("hw1_01_emissive_shell"), "an emissive model takes the emissive shell");
+        assert_eq!(name("hw1_01_decalsa"), Some("hw1_01_ground_lod"), "a decal takes the ground");
+        assert_eq!(name("hw1_01_props_combo06_dslod"), Some("hw1_01_superlod"), "another LOD takes the district's sheet");
+        assert_eq!(name("zz9_99_thing"), None, "nothing of another district is taken");
+        let none: [&WorldTexture; 0] = [];
+        assert!(best_texture("hw1_01_emissive_a", &none).is_none());
+    }
+}
+
+/// What the world's view is told of the light on a corner: like the game's own daylight, which is
+/// darker than white so that the textures do not burn out under the sun and the sky together.
+const LIGHT: u8 = 222;
+
+/// The shape of a drawable for the world's view: its meshes' corners and triangles, every
+/// corner with the whole light on it and every triangle on one surface that wears `texture`.
+#[must_use]
+pub fn shape_of(drawable: &Drawable, texture: &str) -> Shape
+{
+    let mut shape = Shape { surfaces: vec![Surface { texture: texture.to_string(), color: [u8::MAX; 4], is_solid: true }], ..Shape::default() };
+    let finite = |corner: &&super::drawables::DrawableCorner| return corner.place.iter().chain(&corner.texture).all(|part| return part.is_finite());
+    for mesh in &drawable.meshes
+    {
+        // A corner that is no number leaves out its triangles: the world view takes only numbers.
+        let first = u32::try_from(shape.places.len()).unwrap_or(u32::MAX);
+        let mut kept: Vec<Option<u32>> = Vec::with_capacity(mesh.corners.len());
+        for corner in &mesh.corners
+        {
+            if finite(&corner)
+            {
+                let number = u32::try_from(shape.places.len()).unwrap_or(u32::MAX);
+                shape.places.push(corner.place);
+                shape.on_texture.push(corner.texture);
+                shape.light.push([LIGHT; 4]);
+                kept.push(Some(number));
+            }
+            else
+            {
+                kept.push(None);
+            }
+        }
+        let _ = first;
+        for triangle in &mesh.triangles
+        {
+            let mapped = triangle.map(|more| return kept.get(usize::from(more)).copied().flatten());
+            if let [Some(one), Some(two), Some(three)] = mapped
+            {
+                shape.faces.push(Face { corners: [one, two, three], surface: 0 });
+            }
+        }
+    }
+    return shape;
+}
+
+/// The texture as the world's view takes it: the blocks of its largest level.
+#[must_use]
+pub fn packed_texture(texture: &WorldTexture) -> PackedTexture
+{
+    let form = match texture.form
+    {
+        BlockForm::Bc1 => PixelForm::Dxt1,
+        BlockForm::Bc3 => PixelForm::Dxt5,
+    };
+    return PackedTexture { name: texture.name.clone(), width: texture.width, height: texture.height, form, is_open: texture.form == BlockForm::Bc3, sizes: vec![texture.packed.clone()] };
+}
+
+#[cfg(test)]
+mod shape_tests
+{
+    use super::*;
+    use super::super::drawables::DrawableCorner;
+
+    #[test]
+    fn a_drawable_becomes_a_shape_and_a_texture_a_packed_texture()
+    {
+        let drawable = Drawable {
+            name: "prop".to_string(),
+            meshes: vec![super::super::drawables::DrawableMesh {
+                corners: vec![DrawableCorner { place: [0.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 1.0] }, DrawableCorner { place: [1.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [1.0, 1.0] }, DrawableCorner { place: [0.0, 1.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 0.0] }],
+                triangles: vec![[0, 1, 2]],
+            }],
+        };
+        let shape = shape_of(&drawable, "prop_tex");
+        assert_eq!(shape.places.len(), 3);
+        assert_eq!(shape.on_texture[1], [1.0, 1.0]);
+        assert_eq!(shape.faces, [Face { corners: [0, 1, 2], surface: 0 }]);
+        assert_eq!(shape.surfaces[0].texture, "prop_tex");
+        let texture = WorldTexture { name: "prop_tex".to_string(), width: 4, height: 4, rgba: vec![0; 64], dictionary: 0, block: 0, packed: vec![1; 8], form: BlockForm::Bc3 };
+        let packed = packed_texture(&texture);
+        assert_eq!((packed.form, packed.is_open, packed.sizes.len()), (PixelForm::Dxt5, true, 1));
+        assert_eq!(packed.sizes[0], [1; 8]);
+    }
+}

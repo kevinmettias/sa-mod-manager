@@ -126,7 +126,7 @@ impl ManagerWindow
 
     /// Let the checklist count its distances from the player while the game runs, as the
     /// map does. That is known by whoever draws the map, so its pages ask here too.
-    fn follow_where_the_player_is(&mut self, context: &egui::Context)
+    pub(super) fn follow_where_the_player_is(&mut self, context: &egui::Context)
     {
         let is_running = self.is_game_running() || self.capture.is_some();
         // A route is told of there too, and goes on with every save.
@@ -251,6 +251,7 @@ impl eframe::App for ManagerWindow
         self.watch_content(context);
         let pause = self.beat.next(Instant::now(), crate::settings::pending_run_watch_interval());
         context.request_repaint_after(pause);
+        self.tick_phone_map(context);
         // A window that is drawn for a picture of it goes on in any case.
         if self.capture.is_none() && is_out_of_sight(context)
         {
@@ -276,6 +277,7 @@ impl eframe::App for ManagerWindow
             self.error_banner(context);
             self.minimized_game_notice(context);
             self.beside_game_page(context);
+            self.phone_card(context);
             self.persist_preferences_if_changed(context);
             self.map_panel.textures.let_go_unused();
             self.tick_capture(context);
@@ -308,6 +310,7 @@ impl eframe::App for ManagerWindow
         {
             egui::CentralPanel::default().frame(page).show(context, |ui| self.detail_panel(ui));
         }
+        self.phone_card(context);
         self.mod_details_window(context);
         self.save_editor_window(context);
         self.finder(context);

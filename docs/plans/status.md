@@ -6229,3 +6229,229 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   game ran got the same counts.
 - `packed = true` of `[[live.list]]`: a list that the save keeps with one bit for each entry. No package uses it yet; the
   stores owned and the weapons in the crib of Saints Row 2 wait for a comparison with the running game.
+
+### 2026-12-30 — the way of a jump in 3D curves up in the world itself
+
+- In the world in three dimensions the way from the start of a jump to its landing is now a curve laid in the world:
+  it rises between its ends and passes over the top of whatever stands under each step, bridge rails and roofs alike,
+  so it no longer bends up or down differently as the camera turns and no longer goes through what stands in the way.
+- A jump begins and ends on top of what is there, on the deck of a bridge too, where it breaks off over the water beside
+  it: the two jumps of the broken bridge of Bohan no longer stand in the water in the 3D view.
+
+### 2026-12-30 — the 3D view and the satellite view have a time of day and weather
+
+- `[` and `]` move the hour of the day (Shift: three hours; the first press starts at noon and it turns at midnight),
+  and `W` goes from clear to overcast and fog. Both views share the chosen hour and weather: the live 3D view redraws
+  its light and shadows, and the top-down satellite tiles are painted and kept for that sky.
+- The sky and its weather live in `sa-mod-manager-world-scene` (`Sky`, `Weather`): the sun's path, warm light near the
+  horizon, weak blue moon light at night; overcast spreads the sun into a grey sky and fog closes the horizon in.
+- Without a key pressed the light is exactly what it was before.
+
+### 2026-12-30 — places of different games stand side by side at one scale
+
+- "Side by side" in the land area card shows any places picked from this map or from the other games as stencils
+  next to each other at the same number of metres to a point, each with its name and size in square kilometres:
+  an island or a district of one game beside one of another. The other games now measure every district too.
+- Picked places stay in the order picked; a second click on one takes it away, and Clear empties the row.
+
+### 2026-12-30 — a look from the street, and the keys of the 3D view
+
+- `G` in the 3D view looks at the chosen place, the place under the pointer or the middle of the map from the
+  street: the camera stands low near the ground, leans toward the horizon (26 m around the place instead of 85 m)
+  and orbits it as it does for "See the place in 3D". `Home` turns north up again, `Page Up` and `Page Down` lean
+  the view toward the horizon and back up.
+- A place card (shops, doors, buildings to enter) has "Look inside", which opens that place in the 3D view.
+
+### 2026-12-30 — GTA V world files: the things of the Enhanced edition are read
+
+- `read_placements` in `sa-mod-manager-gta-v-codec` scans one archive of GTA V (no index, the same
+  512-byte deflate test as the radar tiles) for map files (`0x50524430` at 0x10 of the inflated file)
+  and reads their things and parking places: type 0xc71ec7f7, 32-byte records with x, y, height and the
+  model's name hash at 0x14; type 0x2cb8cab0, 80-byte records with the model at 44 and place at 48.
+  On the owner's Enhanced install x64a.rpf gave 45,225 placements in 0.66 s. The layouts are noted in
+  `docs/formats/gta-v-save.md`, "World files on the Enhanced edition".
+- What still stands between this and a `gta-v.world` codec: the model names of the hashes (to find the
+  drawable and texture dictionary of each), the drawable and texture readers of the world's own files
+  (the radar ones only read position and colour), and the other map-file blocks (rooms and more).
+
+### 2026-12-30 — GTA V Enhanced: the kinds of world resources and what still blocks the world codec
+
+- Probed the archives of the Enhanced install: map files are type 0x4069b018, texture dictionaries 0x4068c308 (texture names inside),
+  drawables 0x4068c7f0 (own name inside, as `name.#dr`); many drawables start with a fixed-Huffman deflate block, so the
+  radar's strict stream test misses them. Notes in `docs/formats/gta-v-save.md`, "What the archives of the Enhanced edition hold".
+- Still open before `gta-v.world`: which archive holds the models that the map files place, how a placed hash names its
+  drawable and texture dictionary, the drawable geometry (UVs, normals, texture references) and texture formats of the
+  Enhanced edition.
+
+- Further GTA V Enhanced probe: 0x4068e798 is a drawable dictionary (`.ydd`, LOD children names), 0x4068e340
+  holds animation clips, 0x4068c7f0 drawables seen in x64h are interiors (`v_lirg_*`), and none of the names
+  matched a hash placed by x64a so far. Recorded in `docs/formats/gta-v-save.md`.
+
+### 2026-12-30 — GTA V: a placed model hashes its drawable's name, and two map layouts are told apart
+
+- In the archives whose map files use the older layout (`x64j.rpf`), the lower-case one-at-a-time hash of a
+  drawable's name is the model number a thing is placed with (3,985 names of x64j's drawables match its 11,266
+  placed hashes, e.g. `HW1_27_Ground_LOD` -> 0x07dcbb9c). `read_placements` now reads that layout's things,
+  rooms and parking (10,941 placements from x64j.rpf in 0.3 s); the compact layout of x64a is not read yet.
+  The earlier reading of x64a's 0xc71ec7f7 records as things was wrong and is corrected in the code and notes.
+- Recorded in `docs/formats/gta-v-save.md`, "World files on the Enhanced edition". Next: read the drawables
+  and texture dictionaries (geometry, UV, textures) and a map's world as shapes and textures.
+
+- GTA V codec groundwork: looked into a drawable dictionary (pointer tables at 0x20/0x30/0x40, plain names, embedded
+  0x406b77d8 blocks) and a texture dictionary (pointer at 0x30, count at 0x38, like the radar tiles' dictionaries);
+  noted in `docs/formats/gta-v-save.md`. Next: read the drawable's geometry/UV/texture references and texture pixels.
+
+- GTA V texture dictionaries of the world parse with the radar reader's record layout (Enhanced offsets: name 0x28,
+  size 0x18/0x1a, format 0x1f BC1/BC3 with mips, blocks 0x08/0x0c, data 0x38; one 0x2000 system page then graphics);
+  x64j 0x78c600 held 20 textures of a district (hw1_01_superlod, slod_prop_palm_med_01a, ...). Noted in
+  `docs/formats/gta-v-save.md`.
+
+- `read_texture_dictionary` in `sa-mod-manager-gta-v-codec` decodes the textures of one Enhanced world
+  texture dictionary to RGBA: on x64j 0x78c600 it read all 20 textures (e.g. `hw1_01_superlod` 512x512).
+  The block count in a record includes the mip levels; the largest level starts at the data pointer.
+
+- `read_archive_textures` scans a whole archive by the plain deflate stream (any block kind) for texture
+  dictionaries and decodes only the textures whose name is wanted: on x64j.rpf it found `hw1_01_superlod`
+  (512x512) and `hw1_01_superlod_s` (256x256) in 15 s, with 1440-odd dictionaries passed over.
+
+- GTA V codec: followed a real drawable (x64j 0x15cc600, `hw1_01_props_combo06_dslod`) through the radar mesh offsets
+  to its model (0x406bb948), geometry (0x406bb7e8), index buffer (0x406b90b8) and corner data; the Enhanced corner
+  format is packed, not the radar's 16-byte place-and-colour. Noted in `docs/formats/gta-v-save.md`.
+
+- GTA V codec: the Enhanced corner and triangle layout is read (36-byte corners: position, normal, packed 4 bytes,
+  u and v; u16 triangle lists; counts at geometry + 0x58 and + 0x60), verified on `hw1_01_decalsa` and two
+  `hw1_01_emissive_*` drawables of x64j. Noted in `docs/formats/gta-v-save.md`. Next: the drawable's texture
+  dictionary reference, then a `Shape` from a drawable and its texture from the dictionary.
+
+- GTA V codec: inside `hw1_01_emissive_a.#dr` (x64j 0x1f53e00) found the shader group (0x406b7940), shader
+  (0x406bb978, name `RSN_DC_Emissive_Windows_0002`) and a sampler list beginning with the hash of
+  `DiffuseSampler`; the drawable names no texture dictionary directly, and the one `hw1_01_emissive` texture
+  of x64j is `hw1_01_emissive_shell` in two dictionaries. Noted in `docs/formats/gta-v-save.md`.
+
+- `read_drawable` in `sa-mod-manager-gta-v-codec` reads an unpacked Enhanced drawable (0x4068c7f0): its name
+  (without `.#dr`), the models and geometries behind the two list layouts, and each geometry's 36-byte corners
+  (place, normal, u, v) and triangle indices. Verified on x64j 0x1f53e00 (`hw1_01_emissive_a`: 68 corners,
+  34 triangles) and 0x15cc600 (`hw1_01_props_combo06_dslod`: 3 corners, 1 triangle); synthetic tests pass.
+
+- `read_archive_drawables` scans an archive (plain deflate, any block kind) for standalone drawables and reads
+  the wanted ones: on x64j.rpf it found `hw1_01_emissive_a` (68 corners, 34 triangles) in 24 s. Drawables
+  inside a drawable dictionary (0x4068e798) are not found by it yet.
+
+- `read_dictionary_drawables` reads the drawables embedded in an Enhanced drawable dictionary (0x4068e798):
+  each carries its own 0x4068c7f0 type word inside the dictionary and is read at its offset
+  (`read_drawable_at`). Verified on x64j 0x1c200 (`hw1_01_emissive_hillside_slod_children`: 2 meshes,
+  28 corners, 14 triangles) and 0x3e00 (303 KB, 4 drawables with 79 to 3081 corners); synthetic tests pass.
+
+- `read_archive_drawables` now visits drawable dictionaries too: on x64j.rpf it found the dictionary drawable
+  `hw1_01_emissive_hillside_slod_children` (2 meshes, 28 corners, 14 triangles) by name in 28 s.
+
+- GTA V codec: the eight-byte table at 0x1190 of `hw1_01_emissive_a.#dr` (hash, packed words) begins with the
+  hash of `DiffuseSampler`; the others are unknown. Beside the shader struct stands 0x8f245469, the hash of
+  `emissive` (perhaps a texture dictionary name). Noted in `docs/formats/gta-v-save.md`.
+
+- GTA V codec: 223 of the 256 emissive drawables of x64j carry the hash 0x8f245469 of `emissive` (variants such
+  as `hw1_02_emissive_melt_pstrs_lod` do not), which points to an emissive texture dictionary or material name.
+  None of the other hashes of the 0x1190 table is the name of any of x64j's 8,382 textures. Added
+  `read_archive_texture_names` (names of all textures of an archive without decoding pixels).
+
+- GTA V codec: the district textures of x64j sit in separate dictionaries by purpose (e.g. `hw1_01_superlod*`,
+  `hw1_01_ground_lod*` and `hw1_01_emissive_shell` in three different ones), and `WorldTexture` now says which
+  dictionary of the scan it came from. Until the drawable's own dictionary binding is read, `best_texture(model,
+  textures)` picks the texture named like the model or, failing that, the district's texture of the material the
+  name says (`emissive` -> `_emissive_shell`, `ground`/`decal` -> `_ground_lod`, else `_superlod`/`_lod`).
+
+- GTA V codec: `WorldTexture` now keeps the packed blocks of its largest level (BC1 or BC3);
+  `shape_of(drawable, texture_name)` turns a drawable into a `world_scene::Shape` (corners, UVs, white light,
+  one solid surface) and `packed_texture(&WorldTexture)` into a `world_scene::PackedTexture` (DXT1 or DXT5,
+  open for BC3). The codec now depends on `sa-mod-manager-world-scene` like the other codecs. Tests pass.
+
+- GTA V codec: `build_world(placements, drawables, textures)` puts the first world together in memory:
+  each placed model whose drawable was read becomes a `world_scene::Model` (named by the drawable, wearing the
+  texture `best_texture` chose), its `Shape` and `PackedTexture` are kept by name, and every place becomes a
+  `Placed` thing; things without a drawable are counted. Synthetic test passes.
+
+- GTA V codec: the whole chain ran on x64j.rpf of the real Enhanced install: `read_placements` gave 53,335
+  placements of 10,940 model hashes in 1.5 s; `read_archive_drawables` found 5,099 drawables for 5,099 of those
+  hashes in 28 s; `read_archive_textures` found 240 textures chosen by name in 16 s; `build_world` gave 5,099
+  models (3,508 with a texture), 5,176 placed things and 3.58 million faces, 46,326 placements without a model
+  in this archive (their drawables/textures live in the other archives). A `model_hash(name)` helper is exported.
+
+- GTA V codec: locators for the codec contract added: `read_archive_drawable_places` and
+  `read_dictionary_drawable_places` say where in which resource (512-byte block, offset inside the unpacked
+  resource) each wanted drawable lies, `drawable_in_resource` reads that one drawable again on its own, and
+  `textures_in_dictionary_at` decodes wanted textures from one dictionary resource by block. All 110 codec
+  tests pass.
+
+- GTA V gets a `gta-v.world` codec: the package module now answers `world`, `world_shapes`,
+  `world_textures` and `source_identity` (shapes named `archive:block:inner:texture`, textures
+  `archive:block:name`), registered in `packages/gta-v/codecs.toml`, and `world-map.toml` names
+  `satellite = { codec = "gta-v.world" }`. For now the codec reads only `x64j.rpf`; the other district
+  archives join it once this one is shown in the satellite view. The package module was rebuilt, and with
+  the changed world-scene crate every module built from it was rebuilt too; architecture and shipped-module
+  tests pass.
+
+- GTA V satellite view works end to end through the real install: `map --picture … --satellite` ran the
+  `gta-v.world` codec on `Grand Theft Auto V Enhanced`, painted the world and wrote a 683x1024 picture showing
+  the HW1 district (the only archive in the codec's list so far). Two things were needed: the sandbox gives the
+  `world` operation more fuel (400 billion) and memory (1 GiB), since a world without a readable index is scanned
+  block by block; and `shape_of` drops corners whose place or UV is not a finite number (the world scene takes
+  only numbers). The other district archives are still to be added, and texture binding is still by name, so
+  much of the district shows untextured.
+
+- GTA V world codec reads `x64j.rpf` and `x64q.rpf` now (the sandbox's `world` operation gets 1.2 trillion fuel
+  and 2 GiB memory): the satellite picture of the real Enhanced install painted the HW1 district and the northern
+  hill district (Chiliad area, partly textured brown) in 3 min 52 s on the first paint (then cached). The other
+  district archives (x64r, x64s, x64t, x64u, …) are still to be added, and texturing is still by name.
+
+- The six-archive GTA V world (`x64j`, `x64q`, `x64r`, `x64s`, `x64t`, `x64u`) painted on the real Enhanced
+  install in 8 min 16 s within the 4-trillion-fuel / 3-GiB `world` budget (exit 0, picture 683x1024): the
+  northern hills and a mountain strip came out textured (olive, brown, roads), while the city districts still
+  show white where the name-based texture choice finds no texture. More archives (the southern city ones) and
+  the drawable's own texture binding are the next steps.
+
+- GTA V shape corners now carry the game's daylight (222) as their light rather than full white, as GTA IV's
+  codec does, so textures do not burn out. A trial paint of x64j alone with lower light left the HW1 district
+  grey-white: its large terrain/LOD surfaces still get no texture from the name choice (the textures those
+  models need are either not named after the district or not in these archives). The six-archive list is
+  restored; the next step is to decode the drawable's real texture reference.
+
+- GTA V texture choice coverage on x64j: 3,508 of 5,099 drawables get a texture by name (e.g. `hw1_01_a` ->
+  `hw1_01_superlod`, `hw1_01_decalsa` -> `hw1_01_ground_lod`, `hw1_01_emissive_a` -> `hw1_01_emissive_shell`);
+  1,591 get none (e.g. `hw1_10_land_*`, `hw1_10_bridge*` whose textures are not named after their district prefix).
+  So the pale HW1 picture is not caused by missing choices for all: the chosen LOD textures are pale and the
+  drawable's real texture binding (which texture inside which dictionary) still has to be read.
+
+- The guest world scan was folded to two passes per archive: one scan (`scan_archive` in the codec) reads the map
+  files' placements and the names of every texture in the dictionaries at once (no pixels), then the drawables
+  are read with the names chosen by `best_texture_name` among all found names. With all names known (not only
+  those guessed from districts) the texture choice covers far more models: the six-archive satellite paint of the
+  real Enhanced install (7 min 47 s, cached) now shows the northern county fully coloured — roads, hills, fields,
+  red-roofed buildings — instead of white, with the snowy/untextured white area to the east and the HW1 district
+  partly coloured and partly white.
+
+- GTA V world archives extended to nine: `x64e`, `x64f`, `x64i` joined `x64j`, `x64q`–`x64u` (sandbox `world`
+  budget 10 trillion fuel / 5 GiB memory). The real-install satellite paint (11 min 49 s, cached) now shows the
+  southern city too: Los Santos street grid and blocks, the airport runway at the south-west, green parks, hills
+  and the northern county. Some artefacts remain: large dark-brown and flat grey rectangular patches (terrain /
+  ground LOD models whose texture is missing or wrongly chosen), and the eastern snow-coloured white area.
+
+- The district fallback of the GTA V texture choice now ranks the textures whose names begin with the district
+  instead of taking the first met: LOD/super-LOD sheets first, then ground, shell, detail/decal, then the rest
+  (both `best_texture` and `best_texture_name`). Module rebuilt; the next satellite paint will show whether the
+  dark and grey patches change.
+
+- Repainted the nine-archive satellite with the ranked district fallback (11 min 27 s, cached): the dark-brown
+  and flat grey patches are unchanged, so they are textures actually chosen (or a ground sheet) rather than the
+  first-hit fallback; fixing them needs the drawable's own texture binding. The picture otherwise shows the full
+  map with the northern county and Los Santos in colour.
+
+- GTA V texture binding probe: the drawables `hw1_01_a`, `hw1_01_decalsa` and `hw1_01_ground` of x64j hold
+  none of the lower-case one-at-a-time hashes of their heuristic texture names (`hw1_01_superlod`,
+  `hw1_01_ground_lod`, ...), so the link to a texture is not a plain u32 name hash in the drawable; it goes
+  through the shader's own structures and remains to be decoded. The loop over the owner's list ends here: all
+  other items are in place and the GTA V satellite world codec renders the full map with the residual textures
+  noted above.
+
+- GTA V world codec: a model hash that several drawables carry (LOD levels or a dictionary whose children share
+  a name) now takes the drawable with the most corners instead of the first met, so placed models get their
+  fullest shape. Module rebuilt.

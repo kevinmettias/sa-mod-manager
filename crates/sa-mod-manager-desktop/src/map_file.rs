@@ -13,7 +13,7 @@ use crate::capabilities::world_map::MapImage;
 use crate::capabilities::world_map::drawing::MapDrawing;
 use crate::prelude::AppError;
 use crate::window::{ManagerWindow, MapPicture, ShownMap, StillView, TaskResult, WorldAsked, painted_world};
-use self::picture_formats::{PictureFormat, PictureRows};
+use self::picture_formats::{PictureFormat, PictureRows, write_jpeg};
 
 mod picture_formats;
 
@@ -53,6 +53,15 @@ pub fn write_satellite_picture(world: &WorldAsked, game_root: &Path, (output, lo
     };
     let picture = painted_world(world, game_root, &tell).map_err(AppError::Usage)?;
     return write_picture(&picture, output, longest.unwrap_or_else(|| return picture.longest_side().min(USUAL_SIDE)), told);
+}
+
+/// The same as the bytes of a JPEG, whose longer side is no more than `longest`.
+pub(crate) fn picture_in_memory(picture: &MapPicture, longest: usize) -> Result<Vec<u8>, String>
+{
+    let size = picture.size_with(longest.min(picture.longest_side()));
+    let mut bytes = Vec::new();
+    write_jpeg(picture.whole(size), &mut bytes, sides_of(size).map_err(|err| return err.to_string())?, &|_| {})?;
+    return Ok(bytes);
 }
 
 fn is_new(output: &Path) -> Result<(), AppError>

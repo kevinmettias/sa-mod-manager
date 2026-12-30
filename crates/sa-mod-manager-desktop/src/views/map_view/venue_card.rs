@@ -101,6 +101,10 @@ fn card_rows(ui: &mut egui::Ui, map: &ShownMap, chain: VenueKind<'_>, index: usi
         {
             action = Some(MapAction::PlanRoute(Some(world)));
         }
+        if map.has_world() && labeled_button(ui, Icon::Block, hints::VENUE_LOOK_INSIDE.name, Weight::Plain).explained(&hints::VENUE_LOOK_INSIDE).clicked()
+        {
+            action = Some(MapAction::SeeSpot(world));
+        }
     });
     return action;
 }

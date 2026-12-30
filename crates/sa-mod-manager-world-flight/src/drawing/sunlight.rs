@@ -1,11 +1,9 @@
 //! The world as the sun sees it, which says where its light does not reach.
 
-use sa_mod_manager_world_scene::World;
+use sa_mod_manager_world_scene::{Sky, World};
 
 use crate::camera::{Camera, across, along, columns, straight};
 
-/// Where the sun stands, as in the satellite view: to the upper left of a map.
-pub(super) const TOWARD_SUN: [f32; 3] = [-0.342, 0.326, 0.881];
 /// So many points a side has a shadow.
 pub(super) const POINTS: u32 = 4096;
 /// How far the two shadows reach around the place that is looked at, for each metre of the
@@ -20,6 +18,8 @@ const COARSE: f32 = 2.0;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SunView
 {
+    /// Where the sun stands, so that a shadow for another sun is not taken for this one.
+    toward: [f32; 3],
     aside: [f32; 3],
     ahead: [f32; 3],
     /// Its middle along the two directions and toward the sun.
@@ -29,10 +29,9 @@ pub(super) struct SunView
 
 impl SunView
 {
-    /// The close and the wide one for a camera.
-    pub(super) fn both(camera: &Camera) -> [Self; 2]
+    /// The close and the wide one for a camera, with the sun toward `toward`.
+    pub(super) fn both(camera: &Camera, toward: [f32; 3]) -> [Self; 2]
     {
-        let toward = TOWARD_SUN;
         let aside = straight(across([0.0, 1.0, 0.0], toward)).unwrap_or([1.0, 0.0, 0.0]);
         let ahead = across(toward, aside);
         // A camera that leans sees more in front of the place than behind it.
@@ -41,7 +40,7 @@ impl SunView
             let reach = (camera.distance * times).max(least);
             let before = reach * 0.45 * camera.tilt.sin();
             let focus = [camera.target[0] + side * before, camera.target[1] + front * before, camera.target[2]];
-            return Self { aside, ahead, middle: [along(aside, focus), along(ahead, focus), along(toward, focus)], reach }.with_room(1.0);
+            return Self { toward, aside, ahead, middle: [along(aside, focus), along(ahead, focus), along(toward, focus)], reach }.with_room(1.0);
         });
     }
 
@@ -59,6 +58,12 @@ impl SunView
     /// Whether this one can stand in for another: it holds all of it, and is not much coarser.
     pub(super) fn is_enough_for(&self, least: &Self) -> bool
     {
+        // Another sun throws shadows that are not these.
+        let turned = (0..3).map(|way| return (self.toward[way] - least.toward[way]).abs()).fold(0.0_f32, f32::max);
+        if turned > 1.0e-3
+        {
+            return false;
+        }
         let [aside, ahead, toward] = [0, 1, 2].map(|way: usize| {
             let middle = |view: &Self| return view.middle.get(way).copied().unwrap_or_default();
             return (middle(self) - middle(least)).abs();
@@ -81,7 +86,7 @@ impl SunView
             return [x, y, z, -middle / size];
         };
         let [aside, ahead, toward] = self.middle;
-        let [x, y, z, back] = row(TOWARD_SUN, toward, -2.0 * HIGH);
+        let [x, y, z, back] = row(self.toward, toward, -2.0 * HIGH);
         return columns([row(self.aside, aside, self.reach), row(self.ahead, ahead, self.reach), [x, y, z, back + 0.5], [0.0, 0.0, 0.0, 1.0]]);
     }
 
@@ -128,12 +133,13 @@ mod tests
     fn the_place_that_is_looked_at_is_in_the_middle_and_what_is_higher_comes_first()
     {
         let camera = Camera { target: [500.0, -200.0, 20.0], distance: 400.0, heading: 1.0, tilt: 0.0, open_to: None };
-        for view in SunView::both(&camera)
+        let sun = Sky::day().toward_sun;
+        for view in SunView::both(&camera, sun)
         {
             let [x, y, depth] = put_through(view.matrix(), camera.target);
             assert!(x.abs() < 0.01 && y.abs() < 0.01 && (depth - 0.5).abs() < 0.01, "{x} {y} {depth}");
             // Along a ray of the sun everything falls onto the same point.
-            let above = [camera.target[0] + TOWARD_SUN[0] * 50.0, camera.target[1] + TOWARD_SUN[1] * 50.0, camera.target[2] + TOWARD_SUN[2] * 50.0];
+            let above = [camera.target[0] + sun[0] * 50.0, camera.target[1] + sun[1] * 50.0, camera.target[2] + sun[2] * 50.0];
             let [also_x, also_y, nearer] = put_through(view.matrix(), above);
             assert!((also_x - x).abs() < 0.001 && (also_y - y).abs() < 0.001 && nearer < depth);
             assert!(view.size_of(camera.target, 20.0).is_some() && view.size_of([9000.0, 0.0, 0.0], 20.0).is_none());

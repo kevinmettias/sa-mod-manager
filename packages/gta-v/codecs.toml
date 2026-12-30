@@ -29,3 +29,10 @@ id = "gta-v.map-icons"
 module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "map_icons"]
+
+# What stands where in the world, with its shapes and textures, for the satellite view.
+[[codec]]
+id = "gta-v.world"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "world", "world_shapes", "world_textures"]

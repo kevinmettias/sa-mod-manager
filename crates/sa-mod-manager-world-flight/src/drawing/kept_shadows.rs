@@ -65,9 +65,9 @@ impl KeptShadows
 
     /// The shadows for what this camera sees. `is_calm` says that nothing new came lately, so
     /// that it is worth it to draw what is outdated.
-    pub(super) fn of(&mut self, camera: &Camera, is_calm: bool) -> [Wanted; 2]
+    pub(super) fn of(&mut self, camera: &Camera, toward_sun: [f32; 3], is_calm: bool) -> [Wanted; 2]
     {
-        let [close, wide] = SunView::both(camera);
+        let [close, wide] = SunView::both(camera, toward_sun);
         let [kept_close, kept_wide] = &mut self.kept;
         let close = wanted(kept_close, close, (self.room[0], is_calm));
         // One of them for each picture, unless there is no other way.
@@ -100,9 +100,14 @@ mod tests
         return Camera { target: [x, 0.0, 0.0], distance, heading: 0.0, tilt: 0.6, open_to: None };
     }
 
+    fn sun() -> [f32; 3]
+    {
+        return sa_mod_manager_world_scene::Sky::day().toward_sun;
+    }
+
     fn new(shadows: &mut KeptShadows, x: f32, distance: f32) -> [bool; 2]
     {
-        return shadows.of(&camera(x, distance), true).map(|wanted| return wanted.is_new);
+        return shadows.of(&camera(x, distance), sun(), true).map(|wanted| return wanted.is_new);
     }
 
     #[test]
@@ -117,12 +122,24 @@ mod tests
     }
 
     #[test]
+    fn another_time_of_day_draws_its_shadows_anew()
+    {
+        let mut shadows = KeptShadows::for_moving();
+        assert_eq!(new(&mut shadows, 0.0, 500.0), [true, true]);
+        let evening = sa_mod_manager_world_scene::Sky::at_hour(17.0).toward_sun;
+        let again = shadows.of(&camera(0.0, 500.0), evening, true).map(|wanted| return wanted.is_new);
+        assert_eq!(again, [true, true], "shadows of another sun are drawn anew");
+        let kept = shadows.of(&camera(0.0, 500.0), evening, true).map(|wanted| return wanted.is_new);
+        assert_eq!(kept, [false, false], "and then both stand for that sun");
+    }
+
+    #[test]
     fn what_is_new_throws_a_shadow_soon_and_not_both_in_one_picture()
     {
         let mut shadows = KeptShadows::for_moving();
         new(&mut shadows, 0.0, 500.0);
         shadows.outdate();
-        let hasty = shadows.of(&camera(0.0, 500.0), false).map(|wanted| return wanted.is_new);
+        let hasty = shadows.of(&camera(0.0, 500.0), sun(), false).map(|wanted| return wanted.is_new);
         assert_eq!(hasty, [false, false], "more comes every moment");
         assert!(shadows.is_outdated());
         assert_eq!(new(&mut shadows, 0.0, 500.0), [true, false]);
@@ -134,10 +151,10 @@ mod tests
     fn the_parts_of_one_picture_share_the_finest_shadows()
     {
         let mut shadows = KeptShadows::for_one_picture();
-        let [first, _] = shadows.of(&camera(0.0, 500.0), true);
-        let [again, _] = shadows.of(&camera(0.0, 500.0), true);
+        let [first, _] = shadows.of(&camera(0.0, 500.0), sun(), true);
+        let [again, _] = shadows.of(&camera(0.0, 500.0), sun(), true);
         assert!(first.is_new && !again.is_new);
-        let [least, _] = SunView::both(&camera(0.0, 500.0));
+        let [least, _] = SunView::both(&camera(0.0, 500.0), sun());
         assert!((first.view.point() - least.point()).abs() < 1e-6);
     }
 }

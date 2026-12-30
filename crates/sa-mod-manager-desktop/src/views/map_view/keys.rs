@@ -85,6 +85,34 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     {
         panel.flight.turn();
     }
+    // G looks at the chosen place, the place under the pointer or the middle of the map from the
+    // street: low near the ground and toward the horizon, as somebody standing there would see it.
+    if pressed(Key::G)
+        && let Some(map) = panel.map.clone().filter(|map| return map.has_world())
+    {
+        let chosen = panel.selected.as_ref().or(panel.pointed.as_ref());
+        let place = chosen.and_then(|key| map.marker(key)).and_then(|marker| return map.place(marker)).unwrap_or(panel.camera.center);
+        panel.flight.street(place, map.height_at(place));
+    }
+    // The hour of the day: [ goes back, ] goes on, and with Shift by three hours at once. It
+    // changes the light of the satellite view and of the world in three dimensions alike.
+    let hour_keys = context.input(|input| return (input.key_pressed(Key::OpenBracket), input.key_pressed(Key::CloseBracket), input.modifiers.shift));
+    if hour_keys.0 || hour_keys.1
+    {
+        let step = if hour_keys.2 { 3.0_f32 } else { 1.0_f32 };
+        panel.flight.turn_the_hour(if hour_keys.1 { step } else { -step });
+        let sky = panel.flight.sky();
+        panel.satellite.set_sky(sky);
+        context.request_repaint();
+    }
+    // The weather: W goes on to the next one, and the light of the sky changes with it.
+    if pressed(Key::W)
+    {
+        panel.flight.turn_the_weather();
+        let sky = panel.flight.sky();
+        panel.satellite.set_sky(sky);
+        context.request_repaint();
+    }
     if pressed(Key::O)
     {
         panel.small_map_hidden = !panel.small_map_hidden;
@@ -117,6 +145,23 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
         if panel.session.is_some() && pressed(key)
         {
             panel.step_session(is_after);
+        }
+    }
+    // The keys of the world in three dimensions: Home turns north up again as the needle does,
+    // and Page Up leans the view toward the horizon while Page Down lifts it back up.
+    if panel.flight.is_wanted && pressed(Key::Home)
+    {
+        panel.flight.turn_compass(panel.live.is_followed);
+    }
+    if panel.flight.is_wanted && panel.session.is_none()
+    {
+        if pressed(Key::PageUp)
+        {
+            panel.flight.lean(0.0, 0.12);
+        }
+        if pressed(Key::PageDown)
+        {
+            panel.flight.lean(0.0, -0.12);
         }
     }
     if panel.start_asked && pressed(Key::Escape)

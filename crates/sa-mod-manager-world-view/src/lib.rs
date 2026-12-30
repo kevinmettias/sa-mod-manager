@@ -16,4 +16,4 @@ mod view;
 pub use self::area::Area;
 pub use self::skin::Skin;
 pub use self::solid::{Look, Solid};
-pub use self::view::{Solids, paint};
+pub use self::view::{Solids, paint, paint_in};

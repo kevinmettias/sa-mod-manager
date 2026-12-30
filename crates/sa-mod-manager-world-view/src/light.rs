@@ -2,6 +2,8 @@
 
 use std::sync::LazyLock;
 
+use sa_mod_manager_world_scene::Sky;
+
 use crate::area::Area;
 use crate::samples::{NOWHERE, Standing, channel, draw_height};
 use crate::solid::{Look, along};
@@ -12,14 +14,6 @@ const LIFT: f32 = 0.84;
 const GAIN: f32 = 1.05;
 /// How many steps each of the 256 brightnesses is looked up in.
 const FINER: usize = 4;
-
-/// Where the sun stands: to the upper left, as whoever draws a map has it, so that hills
-/// look like hills and not like hollows.
-const SUN: [f32; 3] = [-0.342, 0.326, 0.881];
-
-/// What a surface that looks straight up gets, together a little more than its own colour.
-const SUNLIGHT: [f32; 3] = [0.92, 0.84, 0.70];
-const SKYLIGHT: [f32; 3] = [0.58, 0.64, 0.73];
 
 /// The light the game's makers painted onto the corners is this much of the whole; it is
 /// far darker than daylight, because the game adds its own to it.
@@ -36,23 +30,23 @@ const OWN_SHADOW: f32 = 0.10;
 const WHITE: f32 = 255.0;
 
 /// How much of the sun's light falls on a surface that looks this way.
-pub(crate) fn toward_sun(upright: [f32; 3]) -> f32
+pub(crate) fn toward_sun(upright: [f32; 3], sky: &Sky) -> f32
 {
-    return along(upright, SUN).max(0.0);
+    return along(upright, sky.toward_sun).max(0.0);
 }
 
 /// Where the shadow of a place falls at height zero. Everything on one ray of the sun
 /// falls onto the same place.
-pub(crate) fn shadow_place([x, y, z]: [f32; 3]) -> [f32; 2]
+pub(crate) fn shadow_place([x, y, z]: [f32; 3], toward: [f32; 3]) -> [f32; 2]
 {
-    let [aside, ahead] = leaning();
+    let [aside, ahead] = leaning(toward);
     return [x - z * aside, y - z * ahead];
 }
 
 /// How far a shadow falls for each metre of height, along both sides of the map.
-pub(crate) fn leaning() -> [f32; 2]
+pub(crate) fn leaning([x, y, z]: [f32; 3]) -> [f32; 2]
 {
-    let [x, y, z] = SUN;
+    let z = z.max(0.05);
     return [x / z, y / z];
 }
 
@@ -61,15 +55,17 @@ pub(crate) struct Shade
 {
     pub(crate) area: Area,
     heights: Vec<f32>,
+    /// Where the sun stands for these shadows.
+    toward: [f32; 3],
 }
 
 impl Shade
 {
     /// The shade over everything of `area` between the two heights.
-    pub(crate) fn over(area: &Area, [least, most]: [f32; 2], step: f32) -> Self
+    pub(crate) fn over(area: &Area, [least, most]: [f32; 2], step: f32, toward: [f32; 3]) -> Self
     {
         let [[left, near], [right, far]] = area.bounds();
-        let corners = [[left, near, least], [right, far, least], [left, near, most], [right, far, most]].map(shadow_place);
+        let corners = [[left, near, least], [right, far, least], [left, near, most], [right, far, most]].map(|corner| return shadow_place(corner, toward));
         let [mut least, mut most] = [[f32::MAX; 2], [f32::MIN; 2]];
         for [x, y] in corners
         {
@@ -80,18 +76,19 @@ impl Shade
         // cast: allow a part of the world is some thousand points wide
         let points = |length: f32| return (length / step).ceil() as usize;
         let area = Area { left, far, step: [step; 2], width: points(most[0] - left).saturating_add(3), height: points(far - least[1]).saturating_add(3) };
-        return Self { area, heights: vec![NOWHERE; area.points()] };
+        return Self { area, heights: vec![NOWHERE; area.points()], toward };
     }
 
     pub(crate) fn draw(&mut self, standing: &Standing, look: &Look, is_open: bool)
     {
-        draw_height(&mut self.heights, &self.area, standing, look, is_open, shadow_place);
+        let toward = self.toward;
+        draw_height(&mut self.heights, &self.area, standing, look, is_open, |place| return shadow_place(place, toward));
     }
 
     /// How much of the sun reaches a place, from none to all of it.
     pub(crate) fn sun_at(&self, place: [f32; 3]) -> f32
     {
-        let [x, y] = self.area.point(shadow_place(place));
+        let [x, y] = self.area.point(shadow_place(place, self.toward));
         let (column, row) = ((x - 0.5).floor(), (y - 0.5).floor());
         let (right, below) = (x - 0.5 - column, y - 0.5 - row);
         let reach = place[2] + OWN_SHADOW + 1.5 * self.area.step[0];
@@ -112,11 +109,11 @@ impl Shade
 
 /// The colour of a surface in the light that falls on it. `sun` is how much of the sun's
 /// light its slant lets it have, and `reaches` how much of that no shadow takes away.
-pub(crate) fn lit([red, green, blue]: [f32; 3], sun: f32, reaches: f32) -> [f32; 3]
+pub(crate) fn lit([red, green, blue]: [f32; 3], sun: f32, reaches: f32, sky: &Sky) -> [f32; 3]
 {
     let direct = sun * reaches;
-    let [sun_red, sun_green, sun_blue] = SUNLIGHT;
-    let [sky_red, sky_green, sky_blue] = SKYLIGHT;
+    let [sun_red, sun_green, sun_blue] = sky.sunlight;
+    let [sky_red, sky_green, sky_blue] = sky.skylight;
     return [red * (sky_red + sun_red * direct), green * (sky_green + sun_green * direct), blue * (sky_blue + sun_blue * direct)];
 }
 

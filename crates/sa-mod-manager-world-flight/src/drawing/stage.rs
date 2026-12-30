@@ -11,7 +11,8 @@ use super::orders::{Drawn, KindOfPart, ORDER_BYTES, Orders};
 use super::pipelines::Pipelines;
 use super::stock::{Card, Stock};
 use super::kept_shadows::Wanted;
-use super::sunlight::{SunView, TOWARD_SUN, corners_of};
+use super::sunlight::{SunView, corners_of};
+use sa_mod_manager_world_scene::Sky;
 use crate::camera::{Camera, Seen};
 use crate::choice::{Chosen, ChosenBody, missed_within};
 use crate::ground_paint::GroundPaint;
@@ -25,9 +26,7 @@ use crate::water::Water;
 /// What a graphics card needs to read what it has to draw out of a list.
 pub(super) const LISTS: wgpu::Features = wgpu::Features::MULTI_DRAW_INDIRECT.union(wgpu::Features::INDIRECT_FIRST_INSTANCE);
 
-/// The air at the horizon.
-const AIR: [f32; 3] = [0.62, 0.74, 0.86];
-/// How far one sees in it when standing on the ground, and more from higher up.
+/// How far one sees in clear air when standing on the ground, and more from higher up.
 const CLEAR_AIR: (f32, f32) = (5200.0, 5.0);
 
 pub(super) struct Stage
@@ -91,22 +90,24 @@ fn kept_depth(view: &wgpu::TextureView, cleared: f32) -> wgpu::RenderPassDepthSt
 }
 
 /// What the shader is told about the view, in the order it has it.
-fn view_bytes((camera, seen): (&Camera, &Seen), suns: &[SunView; 2], paint: Option<&GroundPaint>) -> Vec<u8>
+fn view_bytes((camera, seen): (&Camera, &Seen), suns: &[SunView; 2], paint: Option<&GroundPaint>, sky: &Sky) -> Vec<u8>
 {
     let with = |[x, y, z]: [f32; 3], last: f32| return [x, y, z, last];
     let [close, wide] = suns;
-    let clear = CLEAR_AIR.0 + seen.eye[2].max(0.0) * CLEAR_AIR.1;
+    let clear = CLEAR_AIR.0 * sky.air_reach + seen.eye[2].max(0.0) * CLEAR_AIR.1;
     let vectors = [
         with(seen.eye, 1.0),
         with(seen.right, seen.reach[0]),
         with(seen.up, seen.reach[1]),
         with(seen.to_middle(), seen.nearest),
-        with(TOWARD_SUN, 0.0),
-        with(AIR, clear),
+        with(sky.toward_sun, 0.0),
+        with(sky.air, clear),
         [close.point(), wide.point(), 0.0, 0.0],
         // Without paint the place is far beyond the world.
         paint.map_or([1e9, 1e9, 1.0, 1.0], |paint| return [paint.corner[0], paint.corner[1], paint.sides[0], paint.sides[1]]),
         camera.open_to.map_or([0.0; 4], |(place, around)| return with(place, around)),
+        with(sky.sunlight, 0.0),
+        with(sky.skylight, 0.0),
     ];
     let matrices = [seen.matrix(), close.matrix(), wide.matrix()];
     return bytes_of(matrices.into_iter().flatten().chain(vectors).flatten());
@@ -157,16 +158,16 @@ impl Stage
 
     /// Draw what a camera sees into the picture of a look. `is_calm` says that nothing new came
     /// into the world lately.
-    pub(super) fn draw(&self, encoder: &mut wgpu::CommandEncoder, look: &mut Look, (camera, seen): (&Camera, &Seen), is_calm: bool)
+    pub(super) fn draw(&self, encoder: &mut wgpu::CommandEncoder, look: &mut Look, (camera, seen): (&Camera, &Seen), is_calm: bool, sky: &Sky)
     {
-        let suns = look.suns.of(camera, is_calm);
+        let suns = look.suns.of(camera, sky.toward_sun, is_calm);
         let Some(canvas) = &look.canvas else
         {
             return;
         };
         // cast: allow a picture has some thousand points a side
         let height = canvas.size[1] as f32;
-        self.queue.write_buffer(&look.view, 0, &view_bytes((camera, seen), &suns.map(|sun| return sun.view), look.painted.as_deref()));
+        self.queue.write_buffer(&look.view, 0, &view_bytes((camera, seen), &suns.map(|sun| return sun.view), look.painted.as_deref(), sky));
         let is_there = |body: u32| return self.stock.body(body).is_some();
         let [of_picture, of_close, of_wide] = &mut look.lists;
         let taken = self.taken(of_picture, &self.plan.seen(seen, height, is_there), |version| return &version.parts);

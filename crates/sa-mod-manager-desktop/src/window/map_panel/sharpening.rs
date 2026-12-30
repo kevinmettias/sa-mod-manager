@@ -115,6 +115,7 @@ impl Sharpening
             let map = Arc::make_mut(map);
             // The coast is another one on the sharp picture, so the land is counted again.
             (map.picture, map.land_search) = (Some(Arc::clone(sharper)), Arc::default());
+            map.identity = super::next_identity();
         }
     }
 }
@@ -131,6 +132,7 @@ impl ShownMap
         if let Some((drawing, picture)) = drawing.zip(self.picture.as_ref())
         {
             self.picture = Some(Arc::new(picture.with_drawing(drawing)));
+            self.identity = super::next_identity();
         }
         return self;
     }

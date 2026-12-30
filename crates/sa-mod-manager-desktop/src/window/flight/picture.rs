@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Rect};
 use eframe::egui_wgpu::{Callback, CallbackResources, CallbackTrait, ScreenDescriptor};
 use eframe::wgpu;
-use sa_mod_manager_world_flight::{Camera, Drawing, GroundPaint, can_draw};
+use sa_mod_manager_world_flight::{Camera, Drawing, GroundPaint, Sky, can_draw};
 
 use super::{Flown, locked};
 use crate::graphics::ShownAs;
@@ -16,6 +16,8 @@ struct FlightPicture
     /// Without one the world only comes, and nothing is drawn.
     camera: Option<Camera>,
     paint: Option<Arc<GroundPaint>>,
+    /// The light of the sky over the world.
+    sky: Sky,
     /// The sides of the part of the window in points.
     sides: egui::Vec2,
     context: egui::Context,
@@ -24,15 +26,15 @@ struct FlightPicture
 impl Flown
 {
     /// What draws the world into this part of the window, with these colours on its ground.
-    pub(crate) fn picture(self: &Arc<Self>, context: &egui::Context, area: Rect, camera: Camera, paint: Option<Arc<GroundPaint>>) -> egui::PaintCallback
+    pub(crate) fn picture(self: &Arc<Self>, context: &egui::Context, area: Rect, camera: Camera, paint: Option<Arc<GroundPaint>>, sky: Sky) -> egui::PaintCallback
     {
-        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera: Some(camera), paint, sides: area.size(), context: context.clone() });
+        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera: Some(camera), paint, sky, sides: area.size(), context: context.clone() });
     }
 
     /// What takes what was read of the world, behind something else that is shown there.
     pub(super) fn taking(self: &Arc<Self>, context: &egui::Context, area: Rect) -> egui::PaintCallback
     {
-        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera: None, paint: None, sides: area.size(), context: context.clone() });
+        return Callback::new_paint_callback(area, FlightPicture { flown: Arc::clone(self), camera: None, paint: None, sky: Sky::day(), sides: area.size(), context: context.clone() });
     }
 }
 
@@ -54,6 +56,7 @@ impl CallbackTrait for FlightPicture
         };
         let mut drawing = locked(&self.flown.drawing);
         let drawing = drawing.get_or_insert_with(|| return Drawing::new(device, queue, &self.flown.scene, form));
+        drawing.set_sky(self.sky);
         let loading = locked(&self.flown.loading);
         if drawing.take(&loading)
         {

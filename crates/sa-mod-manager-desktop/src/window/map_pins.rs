@@ -53,6 +53,8 @@ pub(crate) struct PinBoard
     problem: Option<String>,
     /// Grows when a number can stand for another pin than before.
     edition: u32,
+    /// Grows whenever the pins or notes change, for what was worked out from them before.
+    revision: u64,
     /// The pin whose card is open.
     pub(crate) selected: Option<u32>,
 }
@@ -71,7 +73,8 @@ impl PinBoard
             log_warn!("{reason}");
         }
         let edition = self.edition.saturating_add(1);
-        *self = Self { home: Some(game_root.to_path_buf()), edition, ..Self::default() };
+        let revision = self.revision.saturating_add(1);
+        *self = Self { home: Some(game_root.to_path_buf()), edition, revision, ..Self::default() };
         self.read_again();
     }
 
@@ -82,6 +85,7 @@ impl PinBoard
         {
             return;
         };
+        self.revision = self.revision.saturating_add(1);
         match OwnPins::load(game_root)
         {
             Ok(mut own) =>
@@ -92,6 +96,12 @@ impl PinBoard
             }
             Err(err) => self.problem = Some(err.to_string()),
         }
+    }
+
+    /// Grows whenever the pins or notes change, so what was worked out from them can be kept.
+    pub(crate) fn revision(&self) -> u64
+    {
+        return self.revision;
     }
 
     pub(crate) fn pins(&self) -> &[MapPin]
@@ -169,6 +179,7 @@ impl PinBoard
     {
         self.follow(game_root);
         self.own.set_hiding(category, item, Some(hiding));
+        self.revision = self.revision.saturating_add(1);
     }
 
     pub(crate) fn remove(&mut self, id: u32) -> Result<(), String>
@@ -185,11 +196,13 @@ impl PinBoard
         self.own.change(pin.clone());
         self.typed.pins.insert(pin.id, pin);
         self.typed.since = Some(Instant::now());
+        self.revision = self.revision.saturating_add(1);
     }
 
     pub(crate) fn set_note(&mut self, category: &str, item: &str, note: &str)
     {
         self.own.set_note(category, item, note);
+        self.revision = self.revision.saturating_add(1);
         self.typed.notes.insert((category.to_string(), item.to_string()), note.to_string());
         self.typed.since = Some(Instant::now());
     }

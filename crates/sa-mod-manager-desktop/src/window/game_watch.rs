@@ -19,6 +19,10 @@ const LOOK_AGAIN: Duration = Duration::from_secs(4);
 /// files of many mods are copied before.
 const PREPARED_WITHIN: u64 = 15 * 60;
 
+/// How long after a game starts it is still loading, and the disk and the processor are
+/// its own: what reads many files, such as the doctor or the content scan, waits until then.
+const STARTUP_SECONDS: u64 = 20;
+
 /// The game that runs, and what is known of how it was started.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct GameNow
@@ -135,6 +139,22 @@ impl ManagerWindow
         // The launcher of Steam is busy from Play on until the game's saves are kept.
         let is_launcher_busy = self.steam_launcher().is_some_and(super::SteamHandoff::is_launcher_busy);
         return self.game_child.is_some() || self.game_watch.now().is_some() || is_launcher_busy;
+    }
+
+    /// Whether a game runs but has only just started, or its launcher is starting it: then
+    /// the work that reads many files lets the game load first.
+    pub(crate) fn is_game_loading(&self) -> bool
+    {
+        if !self.is_game_running()
+        {
+            return false;
+        }
+        let Some(now) = self.game_watch.now() else
+        {
+            // The launcher is busy and the game's program is not seen yet: it is starting.
+            return true;
+        };
+        return now.started_unix.is_some_and(|started| return unix_now().saturating_sub(started) < STARTUP_SECONDS);
     }
 
     /// Give the screen back to the running game.

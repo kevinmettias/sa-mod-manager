@@ -114,6 +114,11 @@ hints! {
         why: "There you can mark things, and search among all of them.",
         when: "When you want to see the whole list and not only what is to be had here.",
     }
+    VENUE_LOOK_INSIDE = "Look inside" {
+        what: "Shows the place in three dimensions from close by, with what stands in the room behind the door around it. A shop or a building to enter opens from its door into the model of the game itself.",
+        why: "You see what the room holds and where it lies before you go there.",
+        when: "At a building to enter or a shop, when the 3D view of the game's world is available.",
+    }
     VENUE_ROUTE = "Start a route here" {
         what: "Plans a way that begins at this place and leads through what is still missing and shown on the map.",
         why: "You go on from here without driving back.",

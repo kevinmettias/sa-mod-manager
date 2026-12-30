@@ -248,6 +248,7 @@ impl ManagerWindow
             window_size: preferences.window_size(),
             is_maximized: preferences.maximized,
             coming_forward: super::coming_forward::ComingForward::default(),
+            phone_map: super::phone_map::PhoneMapState::default(),
             beside_game: super::beside_game::BesideGame::with(preferences.beside_game),
             kept_preferences: UiPreferences::default(),
             views: super::remembered_views::RememberedViews::new(preferences.views),

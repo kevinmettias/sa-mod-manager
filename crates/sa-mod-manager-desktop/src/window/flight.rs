@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Pos2, Vec2, pos2};
-use sa_mod_manager_world_flight::{Camera, Drawing, GroundPaint, Heights, LEAST_TILT, Loading, MOST_TILT, PackedTexture, Progress, Scene, Shape, WorldParts};
+use sa_mod_manager_world_flight::{Camera, Drawing, GroundPaint, Heights, LEAST_TILT, Loading, MOST_TILT, PackedTexture, Progress, Scene, Shape, Sky, Weather, WorldParts};
 
 use super::map_panel::ShownMap;
 use super::map_satellite::WorldAsked;
@@ -51,6 +51,10 @@ const ROUND: f32 = 0.16;
 const BEFORE_A_HOUSE: f32 = 0.12;
 /// A place that somebody wants to see is shown with so many metres around it.
 pub(crate) const VISIT_HIGH: f32 = 85.0;
+/// From the street a place is seen from so many metres around it, the camera near the ground
+/// and leaning toward the horizon, as somebody standing there would see it.
+pub(crate) const STREET_HIGH: f32 = 26.0;
+const TILT_OF_STREET: f32 = 1.40;
 /// The camera comes to where it was sent this much of the way in a second, over and over.
 const HASTE: f32 = 7.0;
 /// The ground below the camera is the lowest one within so many metres: a street, and not
@@ -95,6 +99,11 @@ pub(crate) struct Flight
     told_height: Option<f32>,
     is_behind: bool,
     visit: Option<Visit>,
+    /// The hour of the day the world is shown at, from 0 to 24; none is the light the map has
+    /// always had.
+    hour: Option<f32>,
+    /// The weather over the world.
+    weather: Weather,
 }
 
 /// A place that is seen from close by, because somebody wants to know what it looks like there.
@@ -112,6 +121,8 @@ struct Visit
     side: f32,
     /// Somebody looks around there, and the camera goes nowhere by itself any more.
     is_held: bool,
+    /// Seen from the street: low near the ground and leaning toward the horizon.
+    is_street: bool,
 }
 
 #[derive(Default)]
@@ -217,11 +228,30 @@ impl Flight
     /// Go close to this place of the map as soon as the world is there, and around it.
     pub(crate) fn visit(&mut self, place: Pos2, height: Option<f32>)
     {
+        self.go_close(place, height, false);
+    }
+
+    /// The same from the street: the camera stands low near the ground and looks toward the
+    /// horizon, as somebody there would see the place.
+    pub(crate) fn street(&mut self, place: Pos2, height: Option<f32>)
+    {
+        self.go_close(place, height, true);
+    }
+
+    fn go_close(&mut self, place: Pos2, height: Option<f32>, is_street: bool)
+    {
         if !self.is_wanted
         {
             self.turn();
         }
-        self.visit = Some(Visit { place, height, is_new: true, left: std::f32::consts::TAU, side: 1.0, is_held: false });
+        self.visit = Some(Visit { place, height, is_new: true, left: std::f32::consts::TAU, side: 1.0, is_held: false, is_street });
+    }
+
+    /// So many metres around the place that is visited are shown: more from above, fewer from
+    /// the street.
+    pub(crate) fn visit_high(&self) -> f32
+    {
+        return if self.visit.is_some_and(|visit| return visit.is_street) { STREET_HIGH } else { VISIT_HIGH };
     }
 
     /// The place to go to now, told once.
@@ -229,7 +259,7 @@ impl Flight
     {
         let visit = self.visit.as_mut().filter(|visit| return visit.is_new)?;
         visit.is_new = false;
-        self.wanted.tilt = TILT_OF_VISIT;
+        self.wanted.tilt = if visit.is_street { TILT_OF_STREET } else { TILT_OF_VISIT };
         return Some(visit.place);
     }
 
@@ -406,6 +436,38 @@ impl Flight
     pub(crate) fn show_as(&mut self, camera: Camera, sides: Vec2)
     {
         self.still = self.world().map(|flown| return StillView { flown: Arc::clone(flown), camera, sides });
+    }
+
+    /// The light of the sky over the world at the hour chosen, or the map's own light.
+    pub(crate) fn sky(&self) -> Sky
+    {
+        return self.hour.map_or_else(Sky::day, Sky::at_hour).in_weather(self.weather);
+    }
+
+    /// The weather over the world.
+    pub(crate) fn weather(&self) -> Weather
+    {
+        return self.weather;
+    }
+
+    /// Go on to the next weather: clear, overcast, fog, and clear again.
+    pub(crate) fn turn_the_weather(&mut self)
+    {
+        self.weather = self.weather.next();
+    }
+
+    /// The hour of the day, when somebody chose one.
+    pub(crate) fn hour(&self) -> Option<f32>
+    {
+        return self.hour;
+    }
+
+    /// Move the time of day by so many hours. The first move starts at noon, and the day turns
+    /// round at midnight.
+    pub(crate) fn turn_the_hour(&mut self, by: f32)
+    {
+        let hour = self.hour.unwrap_or(12.0) + by;
+        self.hour = Some(hour.rem_euclid(24.0));
     }
 
     /// Why there is none, when it was asked for.
@@ -725,6 +787,26 @@ mod tests
     }
 
     #[test]
+    fn the_hour_of_the_day_moves_round_and_the_map_light_is_there_until_then()
+    {
+        let mut flight = Flight::default();
+        assert_eq!((flight.hour(), flight.sky()), (None, Sky::day()));
+        flight.turn_the_hour(1.0);
+        assert_eq!((flight.hour(), flight.sky()), (Some(13.0), Sky::at_hour(13.0)), "the first move begins at noon");
+        flight.turn_the_hour(-14.0);
+        assert_eq!(flight.hour(), Some(23.0));
+        flight.turn_the_hour(2.0);
+        assert_eq!(flight.hour(), Some(1.0), "midnight turns the day");
+        assert_eq!((flight.weather(), flight.sky()), (Weather::Clear, Sky::at_hour(1.0)));
+        flight.turn_the_weather();
+        assert_eq!((flight.weather(), flight.sky()), (Weather::Overcast, Sky::at_hour(1.0).in_weather(Weather::Overcast)));
+        flight.turn_the_weather();
+        assert_eq!(flight.weather(), Weather::Fog);
+        flight.turn_the_weather();
+        assert_eq!(flight.weather(), Weather::Clear);
+    }
+
+    #[test]
     fn the_ground_is_told_by_the_places_of_the_map()
     {
         let flight = Flight::over_a_plain(1000.0);
@@ -826,7 +908,14 @@ mod tests
         }
         assert!((flight.wanted.heading - std::f32::consts::TAU).abs() < 1e-3 && !flight.step(1.0), "once, and then it rests");
         flight.visit(pos2(0.5, 0.5), Some(40.0));
+        assert_eq!(flight.visit_high(), VISIT_HIGH);
         flight.begin_visit();
+        // From the street the same place is seen from much closer and near the horizon.
+        flight.street(pos2(0.5, 0.5), Some(40.0));
+        assert_eq!(flight.visit_high(), STREET_HIGH);
+        flight.step(1.0);
+        assert_eq!(flight.begin_visit(), Some(pos2(0.5, 0.5)));
+        assert!((flight.wanted.tilt - TILT_OF_STREET).abs() < 1e-6 && STREET_HIGH < VISIT_HIGH);
         let (above, _) = flight.camera(pos2(0.5, 0.5), 200.0, 60.0).expect("a camera");
         assert!(above.open_to.is_some_and(|([_, _, height], _)| return (height - 40.0 - CHEST).abs() < 0.1), "it is looked at where it is");
         flight.lean(0.1, 0.0);

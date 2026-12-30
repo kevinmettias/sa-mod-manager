@@ -16,5 +16,6 @@ sa-mod-manager-archive-plan = { path = "../../sa-mod-manager-archive-plan" }
 sa-mod-manager-file-system = { path = "../../sa-mod-manager-file-system" }
 sa-mod-manager-game-doctors = { path = "../../sa-mod-manager-game-doctors" }
 sa-mod-manager-gta-v-codec = { path = "../../sa-mod-manager-gta-v-codec" }
+sa-mod-manager-world-scene = { path = "../../sa-mod-manager-world-scene" }
 sa-mod-manager-rage-package = { path = "../../sa-mod-manager-rage-package" }
 serde_json = "1"

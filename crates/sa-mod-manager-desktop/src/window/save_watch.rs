@@ -3,14 +3,21 @@
 //! profile settings that choose between them. The Saves, Completion and Map
 //! panels are refreshed once a write settles.
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use eframe::egui;
-use super::{Duration, PathBuf, ManagerWindow};
+use super::{Duration, Instant, PathBuf, ManagerWindow};
 use super::lookout::Lookout;
 use super::save_source::SavePlace;
 use crate::capabilities::world_map::watcher::SaveWatcher;
+use crate::prelude::{fs, safe_name, state_directory};
 
 /// The pause between two looks. A write takes a second to settle in any case.
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
+
+/// How often where the saves come from is worked out again even when none of the files it
+/// is read from moved: the packages a save policy comes from may have been edited elsewhere.
+const ORIGINS_AGAIN: Duration = Duration::from_secs(30);
 
 /// What the window reads saves for. Whoever changes it has the panels read
 /// again, so the watcher only follows.
@@ -53,6 +60,10 @@ struct SaveLook
     origins: SaveOrigins,
     /// None when a folder could not be listed.
     watcher: Option<SaveWatcher>,
+    /// The files that where the saves come from is read from, as they were last time.
+    stamp: u64,
+    /// When they were worked out last.
+    checked: Instant,
 }
 
 impl SaveLook
@@ -60,25 +71,58 @@ impl SaveLook
     /// The files there now count as seen.
     fn new(shown: Shown) -> Self
     {
+        let stamp = origins_stamp(&shown);
         let origins = save_origins(&shown);
         let watcher = SaveWatcher::new(origins.roots.clone()).ok();
-        return Self { shown, origins, watcher };
+        return Self { shown, origins, watcher, stamp, checked: Instant::now() };
     }
 
     fn look(&mut self) -> Option<SaveNews>
     {
-        let origins = save_origins(&self.shown);
-        if let Some(watcher) = self.watcher.as_mut().filter(|_| return origins == self.origins)
+        // Where the saves come from is read from the profile, the active profile and the
+        // settings: until one of them changes, or a while has passed, the folders are the same.
+        let stamp = origins_stamp(&self.shown);
+        if stamp != self.stamp || self.checked.elapsed() >= ORIGINS_AGAIN || self.watcher.is_none()
         {
-            let change = watcher.poll().ok().flatten();
-            return change.map(|_| return SaveNews { has_other_roots: false });
+            self.stamp = stamp;
+            self.checked = Instant::now();
+            let origins = save_origins(&self.shown);
+            if origins != self.origins || self.watcher.is_none()
+            {
+                let has_other_roots = origins.roots != self.origins.roots;
+                // A folder that cannot be listed now is tried again at the next look.
+                let watcher = SaveWatcher::new(origins.roots.clone()).ok();
+                (self.origins, self.watcher) = (origins, watcher);
+                return Some(SaveNews { has_other_roots });
+            }
         }
-        // A folder that cannot be listed now is tried again at the next look.
-        let watcher = SaveWatcher::new(origins.roots.clone()).ok()?;
-        let has_other_roots = origins.roots != self.origins.roots;
-        (self.origins, self.watcher) = (origins, Some(watcher));
-        return Some(SaveNews { has_other_roots });
+        let watcher = self.watcher.as_mut()?;
+        let change = watcher.poll().ok().flatten();
+        return change.map(|_| return SaveNews { has_other_roots: false });
     }
+}
+
+/// A fingerprint of the files that say where the saves come from: the profile, the active
+/// profile and the settings. Their sizes and bytes are small enough to read each half second.
+fn origins_stamp(shown: &Shown) -> u64
+{
+    let state = state_directory(&shown.game_root);
+    let files = [state.join("profiles").join(format!("{}.json", safe_name(&shown.profile))), state.join("active-profile"), crate::settings::config_file_path().unwrap_or_default()];
+    let mut hasher = DefaultHasher::new();
+    for file in files
+    {
+        match fs::read(&file)
+        {
+            Ok(bytes) =>
+            {
+                true.hash(&mut hasher);
+                bytes.len().hash(&mut hasher);
+                bytes.hash(&mut hasher);
+            }
+            Err(_) => false.hash(&mut hasher),
+        }
+    }
+    return hasher.finish();
 }
 
 impl ManagerWindow

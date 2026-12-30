@@ -40,8 +40,8 @@ pub(crate) struct PlaceSize
 pub(crate) struct LandShape
 {
     /// How many cells it is wide and high.
-    pub(super) cells: [usize; 2],
-    pub(super) is_land: Vec<bool>,
+    pub(crate) cells: [usize; 2],
+    pub(crate) is_land: Vec<bool>,
     /// The same in metres.
     pub(crate) metres: [f64; 2],
 }
@@ -197,6 +197,35 @@ impl LandArea
         return Some((whole, places.collect()));
     }
 
+    /// The ground of a place of this map on its picture: of what is compared, or of any
+    /// district that has ground there.
+    fn ground_of_place(&self, map: &ShownMap, name: &str) -> Option<Vec<[Pos2; 4]>>
+    {
+        return match self.compared.iter().find(|place| return place.name == name)
+        {
+            Some(place) => Some(place.pieces.clone()),
+            None => map.ground_on_picture(name),
+        };
+    }
+
+    /// The land of a place of this map as a stencil, by its name, such as an island or a
+    /// district of a city.
+    pub(crate) fn shape_of(&self, map: &ShownMap, name: &str) -> Option<LandShape>
+    {
+        let sides = map.sides_in_metres()?;
+        let pieces = self.ground_of_place(map, name)?;
+        return self.grid.stencil(&self.grid.land_cells(pieces.iter()), sides);
+    }
+
+    /// How large the land of a place of this map is in square kilometres, where the map says.
+    pub(crate) fn size_of(&self, map: &ShownMap, name: &str) -> Option<f64>
+    {
+        let whole = self.whole?;
+        let pieces = self.ground_of_place(map, name)?;
+        let dry = self.grid.is_dry.iter().filter(|dry| return **dry).count();
+        return Some(whole * part(self.grid.land_in_any(pieces.iter()), dry));
+    }
+
     /// The land of these places together as a share of all land.
     pub(crate) fn together(&self, picked: &[OutlinedArea]) -> f64
     {
@@ -256,6 +285,12 @@ impl ShownMap
             return Some([one?, two?, three?, four?]);
         };
         return ground.pieces.iter().map(piece).collect();
+    }
+
+    /// The names of the districts of this map, as the game shows them.
+    pub(crate) fn district_names(&self) -> Vec<String>
+    {
+        return self.districts.iter().map(|district| return district.name.clone()).collect();
     }
 
     /// How many metres of the world the picture is wide and high; none for a game of which

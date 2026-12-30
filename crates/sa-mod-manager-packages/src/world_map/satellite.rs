@@ -17,7 +17,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
-use sa_mod_manager_world_view::{Area, paint};
+use sa_mod_manager_world_scene::Sky;
+use sa_mod_manager_world_view::{Area, paint_in};
 
 pub use self::pyramid::{Pyramid, TilePlace};
 
@@ -94,6 +95,8 @@ pub struct Satellite
     worlds: OnceLock<Result<Worlds, String>>,
     shelf: Mutex<Shelf>,
     readers: Readers,
+    /// The light of the sky the tiles are painted in.
+    sky: Sky,
 }
 
 impl Satellite
@@ -106,19 +109,32 @@ impl Satellite
     /// not lie straight over the world.
     pub fn open(package_id: &str, source: &SatelliteSource, game_root: &Path, install_root: &Path, size: [u32; 2]) -> Result<Self, AppError>
     {
+        return Self::open_in(package_id, source, game_root, install_root, size, Sky::day());
+    }
+
+    /// The same in the given light of the sky, such as another time of day. Tiles for another
+    /// light are painted and kept apart from the map's own.
+    pub fn open_in(package_id: &str, source: &SatelliteSource, game_root: &Path, install_root: &Path, size: [u32; 2], sky: Sky) -> Result<Self, AppError>
+    {
         let files = PackageWorld::new(super::model::codecs_of_package(package_id)?, &source.codec, install_root);
         let identity = files.identity()?;
-        return Self::over(Box::new(files), &identity, source, game_root, size);
+        return Self::over_in(Box::new(files), &identity, source, game_root, size, sky);
     }
 
     /// `identity` is another text when the files of the world are others.
     fn over(files: Box<dyn WorldFiles>, identity: &str, source: &SatelliteSource, game_root: &Path, size: [u32; 2]) -> Result<Self, AppError>
     {
+        return Self::over_in(files, identity, source, game_root, size, Sky::day());
+    }
+
+    fn over_in(files: Box<dyn WorldFiles>, identity: &str, source: &SatelliteSource, game_root: &Path, size: [u32; 2], sky: Sky) -> Result<Self, AppError>
+    {
         let transform = MapTransform::fit(&source.transform, f64::from(size[0]), f64::from(size[1]))?;
         let (corner, sides) = straight_over(&transform, size).ok_or_else(|| return AppError::Usage("the map's picture is turned or stretched, so the world cannot lie under it".to_string()))?;
         let pyramid = Pyramid::of(size, sides[0], CLOSEST_STEP);
-        let tiles = KeptTiles::of(&source.codec, game_root, &format!("{identity} {size:?} {corner:?} {sides:?}"));
-        return Ok(Self { files, pyramid, corner, sides, tiles, worlds: OnceLock::new(), shelf: Mutex::default(), readers: Readers::default() });
+        let light = if sky == Sky::day() { String::new() } else { format!(" sky {:?} {:?} {:?}", sky.toward_sun, sky.sunlight, sky.skylight) };
+        let tiles = KeptTiles::of(&source.codec, game_root, &format!("{identity} {size:?} {corner:?} {sides:?}{light}"));
+        return Ok(Self { files, pyramid, corner, sides, tiles, worlds: OnceLock::new(), shelf: Mutex::default(), readers: Readers::default(), sky });
     }
 
     #[must_use]
@@ -327,7 +343,7 @@ impl Satellite
         let area = self.area(level, corner, size);
         let world = afar.as_ref().filter(|_| return area.step[0].min(area.step[1]) >= AFAR_STEP).unwrap_or(near);
         let hands = shelf::Hands::new((world, wanted), (&self.shelf, &self.readers), self.files.as_ref());
-        let points = paint(&world.world, &hands, area, FINER);
+        let points = paint_in(&world.world, &hands, area, FINER, &self.sky);
         return hands.failure().map_or(Ok(Piece { width: area.width, height: area.height, points }), Err);
     }
 

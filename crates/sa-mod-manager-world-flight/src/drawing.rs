@@ -25,6 +25,7 @@ use crate::camera::Camera;
 use crate::ground_paint::GroundPaint;
 use crate::loading::Loading;
 use crate::scene::Scene;
+use sa_mod_manager_world_scene::Sky;
 
 /// So many bytes are handed over with each picture, so that the window goes on smoothly, and
 /// for so long: while the world is shown somebody may move it, and before that nobody waits
@@ -55,6 +56,8 @@ pub struct Drawing
 {
     stage: Stage,
     look: Look,
+    /// The light of the sky over the world.
+    sky: Sky,
     /// What the picture shows now.
     drawn: Option<Camera>,
     /// Nothing new came for this picture.
@@ -69,7 +72,25 @@ impl Drawing
     {
         let stage = Stage::of(device, queue, scene, shown_as);
         let look = Look::at(&stage, KeptShadows::for_moving());
-        return Self { stage, look, drawn: None, is_calm: false };
+        return Self { stage, look, sky: Sky::day(), drawn: None, is_calm: false };
+    }
+
+    /// Give the world another light of the sky, such as another time of day. The picture and its
+    /// shadows are drawn again with it.
+    pub fn set_sky(&mut self, sky: Sky)
+    {
+        if self.sky != sky
+        {
+            self.sky = sky;
+            self.drawn = None;
+        }
+    }
+
+    /// The light the world has now.
+    #[must_use]
+    pub fn sky(&self) -> Sky
+    {
+        return self.sky;
     }
 
     /// Lay this over the ground from now on, or nothing.
@@ -122,7 +143,7 @@ impl Drawing
         let [width, height] = size.map(|side| return side as f32);
         let seen = camera.seen(width / height);
         loading.look_at([camera.target[0], camera.target[1]], self.stage.worth_reading(&seen, height));
-        self.stage.draw(encoder, &mut self.look, (camera, &seen), self.is_calm);
+        self.stage.draw(encoder, &mut self.look, (camera, &seen), self.is_calm, &self.sky);
     }
 
     /// Put the finished picture into a pass, over all of its part of the screen.
@@ -136,6 +157,6 @@ impl Drawing
     #[must_use]
     pub fn still_picture(&self, camera: Camera, size: [u32; 2]) -> StillPicture
     {
-        return StillPicture::of(&self.stage, camera, size);
+        return StillPicture::of(&self.stage, camera, size, self.sky);
     }
 }

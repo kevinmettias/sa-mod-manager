@@ -26,4 +26,4 @@ pub use self::heights::Heights;
 pub use self::loading::{Loading, Progress, WorldParts};
 pub use self::scene::Scene;
 /// What a world is made of, for whoever hands one over.
-pub use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
+pub use sa_mod_manager_world_scene::{PackedTexture, Shape, Sky, Weather, World};

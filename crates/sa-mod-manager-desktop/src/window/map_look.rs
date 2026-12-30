@@ -17,24 +17,29 @@ pub(crate) enum MapLook
     CalmLight,
 }
 
-/// One grading. Every colour keeps its hue: it is pulled towards the grey that
-/// is as bright, then its range is narrowed and laid on a tone of the window.
-struct Grading
-{
-    /// How much of the colourfulness stays.
-    color: f32,
-    /// How much of the difference between black and white stays.
-    contrast: f32,
-    /// What black becomes.
-    tone: [f32; 3],
-}
-
-const DARK: Grading = Grading { color: 0.72, contrast: 0.43, tone: [18.0, 23.0, 31.0] };
-const LIGHT: Grading = Grading { color: 0.60, contrast: 0.42, tone: [142.0, 147.0, 154.0] };
-
 /// How bright each channel looks, as the standard of high-definition video
 /// weighs them.
 const BRIGHTNESS: [f32; 3] = [0.2126, 0.7152, 0.0722];
+
+/// One grading. Every colour keeps its hue: it is pulled towards the grey that
+/// is as bright, then its range is narrowed and laid on a tone of the window.
+/// The fragment shader applies the same formula to the tiles, on the gamma-encoded
+/// channels of their texture, so a picture keeps its pixels on the card.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Grading
+{
+    /// Whether a grading is applied at all: the picture stays as the game's files have it.
+    pub(crate) is_graded: bool,
+    /// How much of the colourfulness stays.
+    pub(crate) color: f32,
+    /// How much of the difference between black and white stays.
+    pub(crate) contrast: f32,
+    /// What black becomes.
+    pub(crate) tone: [f32; 3],
+}
+
+const DARK: Grading = Grading { is_graded: true, color: 0.72, contrast: 0.43, tone: [18.0, 23.0, 31.0] };
+const LIGHT: Grading = Grading { is_graded: true, color: 0.60, contrast: 0.42, tone: [142.0, 147.0, 154.0] };
 
 impl MapLook
 {
@@ -45,6 +50,17 @@ impl MapLook
             (false, _) => Self::Original,
             (true, true) => Self::CalmDark,
             (true, false) => Self::CalmLight,
+        };
+    }
+
+    /// The grading of this look for the shader that draws the tiles.
+    pub(crate) fn grading(self) -> Grading
+    {
+        return match self
+        {
+            Self::Original => Grading { is_graded: false, color: 1.0, contrast: 1.0, tone: [0.0; 3] },
+            Self::CalmDark => DARK,
+            Self::CalmLight => LIGHT,
         };
     }
 
@@ -97,6 +113,18 @@ mod tests
         }
         assert!(MapLook::CalmDark.graded(Color32::WHITE).g() < 170);
         assert!(MapLook::CalmLight.graded(Color32::BLACK).g() > 130);
+    }
+
+    #[test]
+    fn a_grading_for_the_shader_names_the_same_constants_as_the_one_on_the_cpu()
+    {
+        assert!(!MapLook::Original.grading().is_graded);
+        for (look, constants) in [(MapLook::CalmDark, DARK), (MapLook::CalmLight, LIGHT)]
+        {
+            let grading = look.grading();
+            assert!(grading.is_graded);
+            assert_eq!((grading.color, grading.contrast, grading.tone), (constants.color, constants.contrast, constants.tone));
+        }
     }
 
     #[test]

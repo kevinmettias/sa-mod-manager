@@ -42,7 +42,7 @@ use super::view_controls::{ControlPlates, OVERLAY_MARGIN, ZOOM_STEP, corner_butt
 use super::super::hint::{Explained, Hint, Said};
 use super::super::hints;
 use super::super::super::theme::colors;
-use super::super::super::window::{SatelliteView, MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE};
+use super::super::super::window::{SatelliteView, MapCamera, MapLook, MapPanelState, MapPicture, MapTextures, MarkerKey, ShownMap, TILE_SIDE, TileBatch, TileInstance};
 use std::sync::Arc;
 
 mod place_note;
@@ -108,7 +108,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     follow_search(ui.ctx(), panel, map, (canvas, placed));
     draw_open_sea(&painter, &ground, look, placed, colors(ui).sunken);
     draw_tiles(&painter, panel, &ground, look, placed);
-    let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
+    let marks = Marks::cached(ui.ctx(), panel, map, placed, shown.zoom).moving(ui.ctx(), map);
     let shares = DistrictShares::follow(ui.ctx(), panel, map, (placed, canvas));
     panel.marks_seen = opacity_behind(ui.ctx(), panel.is_about_session() || panel.land_shown).min(shares.marks_seen());
     // One colour on the ground at a time, or none of them can be read.
@@ -667,7 +667,8 @@ pub(super) fn begin_tiles(context: &egui::Context, textures: &mut MapTextures, p
 }
 
 /// Paint what of the picture the painter reaches. A second, small picture in the same
-/// frame needs only this.
+/// frame needs only this. Every tile in sight goes into one pass of the graphics card:
+/// where they lie on the screen is the camera's, which the shader applies.
 pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, picture: &Arc<MapPicture>, placed: Rect)
 {
     let context = painter.ctx();
@@ -676,12 +677,12 @@ pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, p
     // cast: allow picture and tile sides are far below what an f32 holds exactly
     let level = picture.level_for(placed.width() * sharpness / full_width as f32);
     let [width, height] = picture.level_size(level);
-    // Neighbouring tiles meet on whole screen pixels, so no gap shows between them.
-    let snapped = |column: usize, row: usize| -> Pos2 {
-        let corner = placed.lerp_inside(vec2(column as f32 / width as f32, row as f32 / height as f32));
-        return pos2((corner.x * sharpness).round() / sharpness, (corner.y * sharpness).round() / sharpness);
-    };
-    let mut in_sight: Vec<(Rect, [usize; 2])> = Vec::new();
+    let area = placed.intersect(painter.clip_rect());
+    if area.width() <= 0.0 || area.height() <= 0.0
+    {
+        return;
+    }
+    let mut in_sight: Vec<(Pos2, [usize; 2])> = Vec::new();
     for row in 0..height.div_ceil(TILE_SIDE)
     {
         for column in 0..width.div_ceil(TILE_SIDE)
@@ -690,31 +691,53 @@ pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, p
             let top = row.saturating_mul(TILE_SIDE);
             let right = left.saturating_add(TILE_SIDE).min(width);
             let bottom = top.saturating_add(TILE_SIDE).min(height);
-            let area = Rect::from_min_max(snapped(left, top), snapped(right, bottom));
-            if area.intersects(painter.clip_rect())
+            let corner = |x: usize, y: usize| -> Pos2 {
+                // cast: allow picture and tile sides are far below what an f32 holds exactly
+                return placed.lerp_inside(vec2(x as f32 / width as f32, y as f32 / height as f32));
+            };
+            let tile_area = Rect::from_min_max(corner(left, top), corner(right, bottom));
+            if tile_area.intersects(area)
             {
-                in_sight.push((area, [column, row]));
+                in_sight.push((tile_area.center(), [column, row]));
             }
         }
     }
     // A frame has only so much time for new tiles: the middle gets sharp first.
-    let middle = painter.clip_rect().center();
-    in_sight.sort_by(|(one, _), (other, _)| return one.center().distance_sq(middle).total_cmp(&other.center().distance_sq(middle)));
-    for (area, [column, row]) in in_sight
+    let middle = area.center();
+    in_sight.sort_by(|(one, _), (other, _)| return one.distance_sq(middle).total_cmp(&other.distance_sq(middle)));
+    let mut instances: Vec<TileInstance> = Vec::new();
+    for (_, [column, row]) in in_sight
     {
         let key = (level, column, row);
+        let left = column.saturating_mul(TILE_SIDE);
+        let top = row.saturating_mul(TILE_SIDE);
+        let right = left.saturating_add(TILE_SIDE).min(width);
+        let bottom = top.saturating_add(TILE_SIDE).min(height);
+        // cast: allow a tile is 512 pixels a side
+        let rect = [left as f32, top as f32, right as f32, bottom as f32];
         let part = textures.part(context, picture, key);
-        let mut tint = Color32::WHITE;
-        if let Some(((texture, part), share)) = textures.part_before(picture.coarsest(), key)
+        if let Some((before, share)) = textures.part_before(picture.coarsest(), key)
         {
-            painter.image(texture, area, part, Color32::WHITE);
-            tint = Color32::WHITE.gamma_multiply(share);
+            instances.push(TileInstance::of(rect, before, 1.0));
+            if let Some(new) = part
+            {
+                instances.push(TileInstance::of(rect, new, share));
+            }
         }
-        if let Some((texture, part)) = part
+        else if let Some(new) = part
         {
-            painter.image(texture, area, part, tint);
+            instances.push(TileInstance::of(rect, new, 1.0));
         }
     }
+    textures.paint(painter, TileBatch {
+        area,
+        placed,
+        level_size: [width, height],
+        look: textures.look().grading(),
+        opacity: painter.opacity(),
+        run: context.cumulative_pass_nr(),
+        instances,
+    });
     if textures.is_waiting()
     {
         context.request_repaint();

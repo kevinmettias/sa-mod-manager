@@ -35,6 +35,7 @@ mod ground_switch;
 mod hidden_list;
 mod laid_land;
 mod land_card;
+mod side_by_side;
 mod hover_card;
 mod item_ring;
 mod keys;
@@ -59,6 +60,7 @@ mod own_map;
 mod own_pins;
 mod painted_sign;
 mod person_names;
+pub(super) mod phone_places;
 pub(super) mod pickup_note;
 mod pointed;
 mod place;
@@ -119,6 +121,8 @@ enum MapAction
     GoTo(usize),
     /// Show in three dimensions what it looks like where this marker is.
     SeePlace(MarkerKey),
+    /// Show in three dimensions what is at this place of the world, such as a room behind a door.
+    SeeSpot([f64; 2]),
     /// Select it where it is.
     Select(usize),
     /// The pointer is on it in the card of another one.
@@ -458,6 +462,15 @@ impl ManagerWindow
                 if let Some(marker) = map.marker(&key)
                 {
                     self.map_panel.visit(map, marker);
+                }
+            }
+            MapAction::SeeSpot(world) =>
+            {
+                self.map_panel.look_at_place(map, world);
+                if let Some(point) = map.place_of(world).filter(|_| return map.has_world())
+                {
+                    self.map_panel.live.is_followed = false;
+                    self.map_panel.flight.visit(point, map.height_at(point));
                 }
             }
             MapAction::Select(index) =>

@@ -21,6 +21,7 @@ enum Instead
 {
     Game,
     SmallWindow,
+    Phone,
 }
 
 impl ManagerWindow
@@ -60,6 +61,10 @@ impl ManagerWindow
                         {
                             instead = Some(Instead::SmallWindow);
                         }
+                        if !self.phone_map.is_on() && labeled_button(ui, Icon::Phone, "On your phone", Weight::Plain).explained(&hints::map::ON_A_PHONE).clicked()
+                        {
+                            instead = Some(Instead::Phone);
+                        }
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
                             let title = format!("{} is minimized", facts.name);
@@ -86,6 +91,7 @@ impl ManagerWindow
         {
             Some(Instead::Game) => self.go_back_to_game(),
             Some(Instead::SmallWindow) => self.go_beside_game(context),
+            Some(Instead::Phone) => self.phone_map.is_card_open = true,
             None => {}
         }
     }

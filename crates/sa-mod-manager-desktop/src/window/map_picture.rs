@@ -91,6 +91,9 @@ pub(crate) struct MapPicture
     ground: Option<PackedPicture>,
     /// The world itself in the place of all of this, seen from above.
     photo: Option<Photo>,
+    /// Every pixel is solid: what lies under the picture never shows through it, so the sea
+    /// need not be painted beneath the tiles.
+    is_opaque: bool,
 }
 
 impl MapPicture
@@ -142,6 +145,7 @@ impl MapPicture
             drawn::paint_over(&mut first, drawing);
             return ground;
         });
+        let is_opaque = first.pixels.iter().all(|pixel| return pixel.a() == u8::MAX);
         let mut levels = vec![PackedPicture::of(&first)];
         let mut smallest = first;
         while smallest.width().max(smallest.height()) > SMALLEST_SIDE
@@ -151,7 +155,7 @@ impl MapPicture
         }
         let edge = edge_color(&smallest);
         let rim = edge.and_then(|edge| return rim_of(&smallest, edge));
-        return Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground, photo: None };
+        return Self { levels, edge, coast: OnceLock::new(), rim, is_drawing, drawing, ground, photo: None, is_opaque };
     }
 
     /// The world of a game seen from above, once it is painted. It is as large as the map's
@@ -161,7 +165,7 @@ impl MapPicture
         let photo = Photo::of(satellite)?;
         let edge = edge_color(photo.whole());
         let rim = edge.and_then(|edge| return rim_of(photo.whole(), edge));
-        return Ok(Self { levels: Vec::new(), edge, coast: OnceLock::new(), rim, is_drawing: false, drawing: None, ground: None, photo: Some(photo) });
+        return Ok(Self { levels: Vec::new(), edge, coast: OnceLock::new(), rim, is_drawing: false, drawing: None, ground: None, photo: Some(photo), is_opaque: true });
     }
 
     /// Give back the memory that is only needed while somebody looks at it closely.
@@ -177,6 +181,12 @@ impl MapPicture
     pub(crate) fn edge(&self) -> Option<Color32>
     {
         return self.edge;
+    }
+
+    /// Whether every pixel of it is solid: the sea behind its tiles never shows.
+    pub(crate) fn is_opaque(&self) -> bool
+    {
+        return self.is_opaque;
     }
 
     /// Where the land ends on this picture. The first time it takes a moment.
@@ -537,6 +547,19 @@ mod tests
         assert_eq!(smallest.pixels.first().copied(), Some(Color32::BLACK));
         assert_eq!(smallest.pixels.get(255).copied(), Some(Color32::WHITE));
         assert_eq!(smallest.pixels.len(), 256 * 128);
+    }
+
+    #[test]
+    fn a_picture_is_solid_only_when_no_pixel_shows_through()
+    {
+        let picture = MapPicture::build(&two_halves(64, 32)).expect("a picture");
+        assert!(picture.is_opaque());
+        let mut see_through = two_halves(64, 32);
+        if let Some(alpha) = see_through.rgba.get_mut(3)
+        {
+            *alpha = 0;
+        }
+        assert!(!MapPicture::build(&see_through).expect("a picture").is_opaque());
     }
 
     #[test]

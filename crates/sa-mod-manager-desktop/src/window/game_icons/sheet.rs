@@ -58,7 +58,7 @@ impl IconSheet
 }
 
 /// Redraw the icons on a few threads, and keep their order.
-fn drawn_at_once(icons: &BTreeMap<String, MapImage>) -> Vec<(String, FittedIcon)>
+pub(super) fn drawn_at_once(icons: &BTreeMap<String, MapImage>) -> Vec<(String, FittedIcon)>
 {
     let named: Vec<(&String, &MapImage)> = icons.iter().collect();
     let draw = |part: &[(&String, &MapImage)]| {

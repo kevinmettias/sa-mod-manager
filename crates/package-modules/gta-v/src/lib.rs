@@ -6,6 +6,7 @@ mod map_icons;
 mod map_tiles;
 mod roads;
 mod saves;
+mod world;
 
 use sa_mod_manager_game_doctors::games;
 use sa_mod_manager_wasm_codec_guest::export_plugin;
@@ -16,6 +17,7 @@ const MAP_CODEC: &str = "gta-v.map-tiles";
 const DRAWING_CODEC: &str = "gta-v.map-shapes";
 const ICON_CODEC: &str = "gta-v.map-icons";
 const ROADS_CODEC: &str = "gta-v.roads";
+const WORLD_CODEC: &str = "gta-v.world";
 
 export_plugin!(answer);
 
@@ -33,6 +35,10 @@ fn answer(request: &Value) -> Value
         "map_drawing" if codec_id == DRAWING_CODEC => map_drawing::map_drawing(),
         "map_icons" if codec_id == ICON_CODEC => map_icons::map_icons(request),
         "roads" if codec_id == ROADS_CODEC => roads::roads(),
+        "source_identity" if codec_id == WORLD_CODEC => world::source_identity(),
+        "world" if codec_id == WORLD_CODEC => world::world(),
+        "world_shapes" if codec_id == WORLD_CODEC => world::shapes(request),
+        "world_textures" if codec_id == WORLD_CODEC => world::textures(request),
         "source_identity" if codec_id == MAP_CODEC || codec_id == ICON_CODEC => map_tiles::source_identity(),
         _ => refuse_operation(request),
     };

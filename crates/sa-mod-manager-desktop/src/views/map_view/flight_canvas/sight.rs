@@ -29,8 +29,14 @@ pub(in super::super) struct Sight<'a>
     pub(super) canvas: Rect,
 }
 
-impl Sight<'_>
+impl<'a> Sight<'a>
 {
+    /// The look of a camera that fills the canvas.
+    pub(in super::super) fn over(flown: &'a Flown, camera: Camera, canvas: Rect) -> Self
+    {
+        return Self { flown, camera, seen: camera.seen(canvas.width() / canvas.height()), canvas };
+    }
+
     /// Where a place of the world is on the canvas, 0 to 1 on both axes, and how far away.
     pub(super) fn on_canvas(&self, place: [f32; 3]) -> Option<(Pos2, f32)>
     {

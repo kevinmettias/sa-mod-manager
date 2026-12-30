@@ -54,8 +54,9 @@ const LAYERS: [Layer; 6] = [
     },
     Layer {
         manifest: "crates/sa-mod-manager-desktop/Cargo.toml",
-        // The last one draws any world on the graphics card and knows no game.
-        may_use: &["sa-mod-manager-engine", "sa-mod-manager-logo", "sa-mod-manager-world-flight"],
+        // The last one draws any world on the graphics card and knows no game. The one before
+        // it shows any map on a phone.
+        may_use: &["sa-mod-manager-engine", "sa-mod-manager-logo", "sa-mod-manager-phone-map", "sa-mod-manager-world-flight"],
     },
     Layer {
         manifest: "Cargo.toml",
@@ -70,8 +71,9 @@ const LAYERS: [Layer; 6] = [
 ];
 
 /// Libraries one crate alone may use, because its job is what they do.
-const ONE_CRATES_LIBRARIES: [(&str, &str); 4] = [
+const ONE_CRATES_LIBRARIES: [(&str, &str); 5] = [
     ("eframe", "sa-mod-manager-desktop"),
+    ("qrcodegen", "sa-mod-manager-phone-map"),
     ("rfd", "sa-mod-manager-desktop"),
     ("ureq", "sa-mod-manager-engine"),
     ("wasmtime", "sa-mod-manager-plugin-host"),

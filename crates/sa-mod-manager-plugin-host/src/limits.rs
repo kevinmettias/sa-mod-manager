@@ -61,9 +61,15 @@ impl OperationLimits
                 memory_bytes: MAX_ICONS_MEMORY_BYTES,
                 fuel: IMAGE_FUEL,
             },
-            "map_drawing" | "world" | "world_shapes" | "world_textures" => Self {
+            "map_drawing" | "world_shapes" | "world_textures" => Self {
                 memory_bytes: MAX_DRAWING_MEMORY_BYTES,
                 fuel: IMAGE_FUEL,
+            },
+            // A world whose archives have no readable index (GTA V) is scanned block by block,
+            // which takes many times the instructions of a world read from lists.
+            "world" => Self {
+                memory_bytes: 40 * MAX_DRAWING_MEMORY_BYTES,
+                fuel: 10_000_000_000_000,
             },
             "source_identity" => Self {
                 memory_bytes: MAX_MEMORY_BYTES,

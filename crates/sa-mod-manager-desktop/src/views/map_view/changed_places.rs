@@ -47,6 +47,8 @@ pub(super) struct ChangedPlaces
     points: Vec<(Pos2, ChangedPlace)>,
     /// What changed anywhere, which starts the beat when it is another.
     news: Vec<(usize, Option<usize>)>,
+    /// The running game did it, and no save has it yet.
+    is_unsaved: bool,
 }
 
 /// Every place where something changed, with its point on the picture. What the
@@ -90,14 +92,19 @@ fn changed_in_words(panel: &MapPanelState, map: &ShownMap, marker: &MapMarker) -
         return None;
     }
     let is_here = |index: usize| return map.model.markers.get(index).is_some_and(|other| return other.world == Some(place));
-    let here: Vec<News> = panel.changes.as_ref()?.all().iter().filter(|change| return is_here(change.marker)).map(|change| return change.news).collect();
+    let changes = panel.changes.as_ref()?;
+    let here: Vec<News> = changes.all().iter().filter(|change| return is_here(change.marker)).map(|change| return change.news).collect();
     // On the map a tick lies over a ring too.
     let shown = here.iter().find(|news| return **news == News::Done).or(here.first())?;
-    return Some(match shown
+    let is_unsaved = changes.is_unsaved;
+    return Some(match (shown, is_unsaved)
     {
-        News::Done => "The green tick: something was done here since the save before.",
-        News::Further { .. } => "The blue ring: this is further along than in the save before, and the ring is filled as far.",
-        News::Opened => "The blue ring: something opened up here since the save before.",
+        (News::Done, true) => "The green tick: something was done here while you play, and is not saved yet.",
+        (News::Done, false) => "The green tick: something was done here since the save before.",
+        (News::Further { .. }, true) => "The blue ring: this is further along while you play, and not saved yet; the ring is filled as far.",
+        (News::Further { .. }, false) => "The blue ring: this is further along than in the save before, and the ring is filled as far.",
+        (News::Opened, true) => "The blue ring: something opened up here while you play, and is not saved yet.",
+        (News::Opened, false) => "The blue ring: something opened up here since the save before.",
     });
 }
 
@@ -129,7 +136,8 @@ impl ChangedPlaces
         let mut points: Vec<(Pos2, ChangedPlace)> = points.filter(|(point, _)| return in_sight.contains(*point)).collect();
         // What was done lies above what is left.
         points.sort_by_key(|(_, place)| return place.done > 0);
-        return Self { radius: radius.clamp(SMALLEST, LARGEST), points, news };
+        let is_unsaved = panel.changes.as_ref().is_some_and(|changes| return changes.is_unsaved);
+        return Self { radius: radius.clamp(SMALLEST, LARGEST), points, news, is_unsaved };
     }
 
     /// The room their marks take, where no name should stand.
@@ -146,6 +154,7 @@ impl ChangedPlaces
         let (point, place) = self.points.iter().rev().find(|(point, _)| return point.distance(pointer) <= reach)?;
         let name = match (place.done, place.left)
         {
+            (1.., _) if self.is_unsaved => "Done while you play, not saved yet",
             (1.., _) => "Something was done here",
             (_, Some((_, share))) if share < 1.0 => "Further along here",
             _ => "Something opened up here",
@@ -223,8 +232,16 @@ mod tests
         panel.changes = Some(MapChanges::sample(&map, &[0, 1, 3]));
         let places: Vec<ChangedPlace> = changed_places(&panel, &map).into_iter().map(|(_, place)| return place).collect();
         assert_eq!(places, [ChangedPlace { done: 2, left: None }], "and one without a place is only in the list");
-        let told = |index: usize| return map.model.markers.get(index).and_then(|marker| return changed_in_words(&panel, &map, marker));
-        assert!(told(0).is_some_and(|words| return words.contains("green tick")) && told(2).is_none(), "{:?} {:?}", told(0), told(2));
+        let told = |panel: &MapPanelState, index: usize| return map.model.markers.get(index).and_then(|marker| return changed_in_words(panel, &map, marker));
+        assert!(told(&panel, 0).is_some_and(|words| return words.contains("green tick")) && told(&panel, 2).is_none(), "{:?} {:?}", told(&panel, 0), told(&panel, 2));
+        // What the running game did and no save has yet says so, on the mark and on its card.
+        let mut unsaved = MapChanges::sample(&map, &[0, 1, 3]);
+        unsaved.is_unsaved = true;
+        panel.changes = Some(unsaved);
+        assert!(told(&panel, 0).is_some_and(|words| return words.contains("not saved yet")), "{:?}", told(&panel, 0));
+        let marked = ChangedPlaces::lay_out(Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 400.0)), &panel, &map, Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 400.0)), 8.0);
+        let sign = marked.points.first().and_then(|(point, _)| return marked.sign_at(*point));
+        assert!(sign.is_some() && marked.is_unsaved, "the mark says that it is not saved yet");
         panel.select(map.model.markers.first().expect("the sample has markers"));
         let places: Vec<ChangedPlace> = changed_places(&panel, &map).into_iter().map(|(_, place)| return place).collect();
         assert_eq!(places, [ChangedPlace { done: 1, left: None }]);

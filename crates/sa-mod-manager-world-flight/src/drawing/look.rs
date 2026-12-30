@@ -11,7 +11,7 @@ use super::sunlight::POINTS;
 use crate::ground_paint::GroundPaint;
 
 /// How many numbers the shader gets about the view.
-const VIEW_NUMBERS: usize = 16 * 3 + 4 * 9;
+const VIEW_NUMBERS: usize = 16 * 3 + 4 * 11;
 
 /// The picture and what it is drawn with, for one size.
 pub(super) struct Canvas

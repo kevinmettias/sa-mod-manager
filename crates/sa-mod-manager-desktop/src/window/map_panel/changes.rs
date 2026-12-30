@@ -29,6 +29,15 @@ pub(crate) struct Change
     pub(crate) news: News,
 }
 
+impl MapChanges
+{
+    /// The markers that changed, in the order they are kept.
+    pub(crate) fn shown_markers(&self) -> impl Iterator<Item = usize> + '_
+    {
+        return self.shown.iter().map(|change| return change.marker);
+    }
+}
+
 /// Something that was done or is further along, with its name and that of its kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NamedItem

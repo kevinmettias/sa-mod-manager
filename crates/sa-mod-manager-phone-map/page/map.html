@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Map</title>
+<link rel="stylesheet" href="map.css">
+</head>
+<body>
+<canvas id="map" aria-label="The map of the city"></canvas>
+
+<header>
+  <button id="next" class="card" type="button" hidden>
+    <canvas id="arrow" width="88" height="88" aria-hidden="true"></canvas>
+    <span class="words"><b id="next-name"></b><span id="next-kind"></span></span>
+    <span id="next-way"></span>
+  </button>
+  <p id="notice" class="card" role="status" hidden></p>
+</header>
+
+<nav>
+  <button id="turn" class="round" type="button" aria-pressed="false" aria-label="Turn the map with me">
+    <svg viewBox="0 0 24 24"><path d="M12 3l5 14-5-3.5L7 17z"/><path d="M4 21h16"/></svg>
+  </button>
+  <button id="follow" class="round" type="button" aria-pressed="true" aria-label="Go along with me">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+  </button>
+  <button id="kinds" class="round" type="button" aria-expanded="false" aria-label="Choose what is shown">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+</nav>
+
+<footer>
+  <p id="unsaved" class="chip" hidden></p>
+  <section id="card" class="card" hidden>
+    <div class="line"><b id="card-name"></b><span id="card-way"></span></div>
+    <p id="card-kind"></p>
+    <p id="card-hint" hidden></p>
+  </section>
+</footer>
+
+<section id="sheet" class="card" hidden>
+  <div class="line"><b id="title"></b><button id="close" type="button">Close</button></div>
+  <label class="row"><input id="done" type="checkbox"><span class="grow">What is done too</span></label>
+  <label class="row"><input id="later" type="checkbox"><span class="grow">What comes later</span></label>
+  <div class="line"><button id="all" type="button">Everything</button><button id="none" type="button">Nothing</button></div>
+  <div id="list"></div>
+  <p class="small">Does the screen go dark? Let it stay on for longer in the settings of this phone.</p>
+</section>
+<script src="map.js"></script>
+</body>
+</html>

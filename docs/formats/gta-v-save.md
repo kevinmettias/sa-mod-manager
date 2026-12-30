@@ -1238,3 +1238,130 @@ show on a map file of the user's own and in the lists.
 - Whether the game loads an edited save. Every check above was made without starting it.
 - Whether the game sets its clock from `GameClockHour` and `GameClockMinute`, and whether a
   changed count of golds makes it give the achievement.
+
+### World files on the Enhanced edition, observed 2026-12-30
+
+The Enhanced install holds map files of two layouts. The archives of the city's outer districts and hills
+(`x64j` and its neighbours) hold the layout noted above for the older edition; `x64a` and some others hold a
+compact one with other block type numbers.
+
+**The layout of the older edition, met in Enhanced's `x64j.rpf`.** The list of data blocks is at the pointer at
+0x30 (system segment 5) and its count is the u16 at 0x4C; a row is 16 bytes: type hash (u32), bytes (u32) and
+pointer (u64, segment 5). The blocks that are read are the ones noted above: things (type 0xce501483, 3461354627;
+128 bytes, the hash of the model's name at 8, place at 32), rooms (0x09cc28be, 160 bytes, the same two places) and
+parking places (0x6ee83bdf, 80 bytes, place at 16, model at 44, 0 for any car). *Verified on `x64j.rpf`: 586 map
+files, 11,266 placed model hashes between them; the drawable dictionaries (type 0x4068e798) and drawables (type
+0x4068c7f0) of the same archive name their models, and the lower-case one-at-a-time hash of 3,985 of those names
+is a placed hash: `HW1_27_Ground_LOD` is 0x07dcbb9c, `hw1_01_ground` is 0xfa6080d3. No suffix such as `.#dd`
+belongs to the hash; the name inside the resource has its ending cut off.* `read_placements` in
+`sa-mod-manager-gta-v-codec` reads these three kinds: on x64j.rpf it gave 10,941 placements in 0.3 s.
+
+**The compact layout, met in Enhanced's `x64a.rpf`.** Unpacked, its map files (349 in x64a, each 48 to 96 KB) have
+the same header, but other block types: 0x33ef3515, 0xfb2879a8, 0xf48f9112 (twice), 0x58fcea50, 0xfda46598,
+0x2cb8cab0, 0x4a, 0x13, 0xc71ec7f7, 0xc4b2f638, and their blocks are smaller:
+
+| Type | Bytes | Content |
+| --- | --- | --- |
+| 0xc71ec7f7 | 32-byte records, 473 in the first file | x, y, height at 0, 4, 8; a u32 at 0x14; 0x101 at 0x18 |
+| 0x2cb8cab0 | 80-byte records | x, y, height at 48, 52, 56; a heading and 5.0 at 64 |
+| 0xf48f9112 | 64-byte records (62,848 and 896 bytes) | x, y, height at 48, 52, 56; a heading at 60 |
+| 0xfb2879a8 | 80-byte records | x, y, height, x at 0..12; a heading at 16; small counts |
+| 0xfda46598, 0x13 | pairs of indices | not read |
+| 0x4a | u32 hashes | a list of hashes (111 u32 in the first file) |
+
+- In x64a the u32 at 0x14 of the 0xc71ec7f7 records takes 120 different values over 45,225 records, and every one
+  of a file's values is in its 0x4a list. None of them is the hash of any drawable name seen so far, so which
+  number names the model there is not yet known; these records are not read by `read_placements`.
+- `x64a` holds almost no drawables; the models whose names hash to its placed numbers are found by scanning the
+  archives of the districts or by naming them from the same map files' own blocks.
+
+### What the archives of the Enhanced edition hold
+
+Unpacking the first decompressible stream of every 512-byte block (any deflate block kind, not only a dynamic one with a complete first code) names the resources by the first number of what it unpacks to:
+
+| First u32 | What it holds | Seen in |
+| --- | --- | --- |
+| 0x4069b018 | map file (`.ymap`), magic 0x50524430 at 0x10 | x64a, x64c, x64e, x64f, x64g, x64h, x64i, x64j |
+| 0x4068c308 | texture dictionary (`.ytd`): texture names inside, e.g. `im_wall_overlay03`, `boats_tilesheet02` | x64b, x64f, x64i, x64l, x64v, x64w, x64j |
+| 0x4068c7f0 | drawable (`.ydr`): carries its own name, as `cs_remote_01.#dr`, `p_amanda_note_01_s.#dr` | x64f, x64g, x64h, x64i, x64j, x64m |
+| 0x4068e798 | drawable dictionary (`.ydd`): names of its drawables inside, as `hw1_hillside_emm_a_LOD` and `cs1_01_emis_slod_dummy_children.#dd` | x64j, x64q, x64r, x64t, x64u |
+| 0x4068e340 | animation clips (`.clip`), names as `p_cargo_chute_s_deploy.clip` | x64c |
+| 0x4068e108 | small resources of 8 KB with no names (x64d holds thousands) | x64d |
+| 0x406b1940, 0x406d2a40 | not yet named (the last is the road network) | x64k, x64l, x64n, x64o, x64p |
+
+- A whole archive scanned (x64j.rpf, 1.6 GB, 6.4 s in a release build): 586 map files, 733 texture dictionaries,
+  5,230 drawables and 691 drawable dictionaries, with 420,000 printable runs of four or more letters among them.
+- The deflate header of a resource may be any kind: the radar tiles and most map files start with a dynamic block
+  whose first code is complete, but many drawables start with a fixed one. A reader of the world's resources
+  must try the plain deflate stream itself, not only the radar's test.
+
+**Drawable dictionaries and textures of the Enhanced edition, looked into 2026-12-30** (not read by a codec yet):
+- A drawable dictionary (`0x4068e798`, e.g. x64j 0x1c200, 8 KB unpacked) has pointers at 0x20 and 0x30 (segment 5)
+  with counts 8 bytes after them (0x28, 0x38: u16 pairs like 0x00010001); an array of pointers at 0x40; the names
+  of its drawables as plain strings, often written together (`hw1_hillside_emm_LODhw1_hillside_emm_a_LOD`), and
+  repeated small blocks of type 0x406b77d8 inside (likely shader or texture groups). The drawable objects
+  themselves are not laid out yet.
+- A texture dictionary (`0x4068c308`, e.g. x64j 0x78c600, 860 KB unpacked) parses with the same layout as the radar
+  tiles' dictionaries: pointer at 0x30 and count at 0x38 (20 texture records there), and `resource.rs`'s Enhanced
+  record offsets hold: name pointer at 0x28, width and height at 0x18/0x1a, format at 0x1f (0x47 BC1, 0x4d BC3, with
+  mip count 3 to 9), block count/bytes at 0x08/0x0c and the data pointer at 0x38 into the graphics segment
+  (`0x60000000` onwards). Names are the models' own, e.g. `hw1_01_superlod`, `slod_prop_palm_med_01a`,
+  `prop_lod`, sometimes two written together (`prop_telegraph_01prop_lodpole`). The system segment is one 0x2000 page
+  (byte 1 at the pages pointer + 8), the graphics segment is the rest; the radar reader only needs to be widened
+  from one texture to a list. The count of blocks covers the smaller mip levels too (a 512x512 BC1
+  texture says 21,845 blocks of 8 bytes, of which the largest level is 16,384), and the data pointer
+  is the start of the largest level. *Verified:* `read_texture_dictionary` decoded all 20 textures of
+  that dictionary, e.g. `hw1_01_superlod` 512x512 RGBA.
+
+
+**A drawable of the Enhanced edition (`0x4068c7f0`), looked into 2026-12-30** (x64j 0x15cc600, `hw1_01_props_combo06_dslod`, 8 KB unpacked; not read by a codec yet):
+- Its header follows the offsets the radar meshes use (`vector_tiles.rs`): the name pointer at 0xa8 leads to
+  `hw1_01_props_combo06_dslod.#dr`; the pointer at 0x50 leads to the list at 0xa50 whose first entry points to the
+  model at 0x970 (type 0x406bb948); the model's pointer at 0x978 leads to 0xa80 whose first entry points to a
+  geometry at 0x6a0 (type 0x406bb7e8); the geometry's pointers at 0x38 and 0x78 lead to the index buffer at 0x930
+  (type 0x406b90b8, data pointer 0xa9c) and to the corner data at 0x7b0; u32 at 0x58 is 3 indices, u16 at 0x60 and
+  0x70 are 3 and 0x24 (36).
+- The corner data of that geometry (about 0x70 bytes for its 3 corners) is not the plain 16-byte place-and-colour
+  of the radar meshes: it looks packed, with 0x3f800000 / 0xbf800000 values and repeated 0xffff1dff markers.
+  The vertex layout and the texture-group references have to be found out before geometries can be built.
+
+
+**A corner and a triangle of the Enhanced edition** (x64j drawables `hw1_01_decalsa`, `hw1_01_emissive_a`,
+`hw1_01_emissive_hw1b_01`, observed 2026-12-30):
+- The geometry's pointer at 0x78 leads to corners of 36 bytes (the u16 at geometry + 0x70 is 0x24), one after the
+  other: x, y and height as f32 at 0, 4 and 8 (local metres, quantised, e.g. -39.284, -10.590, -16.212); the
+  normal as f32 at 12, 16 and 20 (e.g. 0.117, -0.992, 0.0); 4 bytes at 24 that are not a float (0xffff1dff in many,
+  a packed colour or auxiliary value); and the texture coordinates as f32 at 28 and 32 (`u`, `v`; a quad had
+  (0.336, 0.320), (0.673, 0.320), (0.673, 0.011), (0.336, 0.011)).
+- The index buffer at geometry + 0x38 (type 0x406b90b8) points through +0x18 (or +0x10) at u16 indices, three for
+  a triangle with the front as the counter-clockwise order: 0, 1, 2, 2, 3, 0, 4, 5, 6. The u32 at geometry + 0x58
+  is how many indices there are (1,218 for `hw1_01_decalsa`), the u16 at + 0x60 how many corners (556).
+- The texture dictionary a drawable takes its pictures from, and which corner colour bits are which, are not yet
+  found.
+
+
+**Shader and texture references of an Enhanced drawable** (x64j 0x1f53e00, `hw1_01_emissive_a.#dr`, 8 KB unpacked,
+observed 2026-12-30; not yet read by a codec):
+- The drawable has no texture dictionary name string. It holds a shader group at 0x1210 (type 0x406b7940), a shader
+  at 0x1260 (type 0x406bb978) whose name pointer at 0x1238 leads to `RSN_DC_Emissive_Windows_0002`, and a list at
+  0x11c0 of sampler entries. The first starts with 0xf1fe2b71, which is the one-at-a-time hash of the lower-case
+  `DiffuseSampler`; beside it stand other u32 values (0x79045347, 0x24c5ab07, 0xd79bfc1e, 0xba54c190, 0x5eebed48,
+  0x4620a35d, 0xe9437406, 0x0c772bc9) and small words with high bits and an index (0xc00003, 0xc01003, 0x400007,
+  0x400407, 0x400807, 0x1001007). Which of them are texture names and which are texture dictionaries is not yet
+  known.
+- The one texture of x64j whose name contains `hw1_01_emissive` is `hw1_01_emissive_shell` (128x128, in two
+  dictionaries); the lower-case one-at-a-time hashes of `hw1_01_emissive_a`, `hw1_01_emissive` and
+  `hw1_01_emissive_shell` do not appear in the drawable as plain u32, so the link is through something else
+  (a 64-bit hash, a dictionary number or the shader's parameters).
+
+
+**The table beside a drawable's shader** (x64j 0x1f53e00, `hw1_01_emissive_a.#dr`, observed 2026-12-30): at
+0x1190 stands a table that begins with 0x04000202 and 0x0c00000c and holds eight-byte entries
+`(hash, packed)`: (0xf1fe2b71, 0x6), (0x79045347, 0xa), (0x24c5ab07, 0xe), (0xd79bfc1e, 0x00c00003),
+(0xba54c190, 0x00c01003), (0x5eebed48, 0x00400007), (0x4620a35d, 0x00400407), (0xe9437406, 0x00400807),
+(0x0c772bc9, 0x01001007). Only 0xf1fe2b71 is known: the lower-case hash of `DiffuseSampler`. None of
+position, normal, tangent, texcoord0, blendweight, emissive, diffuse or specular hash to the others. At 0x12a0,
+beside the shader struct, stands 0x8f245469 (the hash of `emissive`) and the four bytes `atem`; whether that is a
+texture dictionary name hash, and whether the table is a vertex declaration (the packed words look like type,
+count and offset fields: low bits 3 or 7 and offsets 0xc00000 / 0x400000 / 0x1000000) or a list of shader
+parameters, is not settled yet.

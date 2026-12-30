@@ -57,6 +57,12 @@ impl IconSource
         return self.spec.icons_for(category, item, person).first().copied();
     }
 
+    /// Every icon by its name, redrawn, in a square with an edge that sets it off from any ground.
+    pub(crate) fn pictures(&self) -> Result<Vec<(String, egui::ColorImage)>, String>
+    {
+        return Ok(sheet::drawn_at_once(&self.read()?).into_iter().map(|(name, icon)| return (name, icon.bright)).collect());
+    }
+
     fn read(&self) -> Result<NamedIcons, String>
     {
         let packages = platform_packages().ok_or("the package folders cannot be read")?;

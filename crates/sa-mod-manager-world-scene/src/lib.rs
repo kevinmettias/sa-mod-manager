@@ -7,11 +7,13 @@
 
 mod bytes;
 mod shape;
+mod sky;
 #[cfg(test)]
 mod tests;
 mod texture;
 mod world;
 
 pub use self::shape::{Face, Shape, Surface};
+pub use self::sky::{Sky, Weather};
 pub use self::texture::{PackedTexture, PixelForm};
 pub use self::world::{Model, Placed, WaterFace, World};

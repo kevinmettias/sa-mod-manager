@@ -17,6 +17,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sa-mod-manager-engine = { path = "../sa-mod-manager-engine" }
 sa-mod-manager-logo = { path = "../sa-mod-manager-logo" }
+sa-mod-manager-phone-map = { path = "../sa-mod-manager-phone-map" }
 sa-mod-manager-world-flight = { path = "../sa-mod-manager-world-flight" }
 
 [dev-dependencies]

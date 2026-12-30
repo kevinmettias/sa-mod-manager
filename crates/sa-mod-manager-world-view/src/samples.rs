@@ -1,7 +1,7 @@
 //! What is seen from above at every sample: how high it lies, its colour, and how it is
 //! turned to the sun. The higher triangle hides the lower one.
 
-use sa_mod_manager_world_scene::Placed;
+use sa_mod_manager_world_scene::{Placed, Sky};
 
 use crate::area::Area;
 use crate::light::toward_sun;
@@ -104,7 +104,7 @@ impl Samples
     }
 
     /// Paint one triangle. One that is open is laid over what is there by how solid it is.
-    pub(crate) fn draw(&mut self, standing: &Standing, look: &Look, is_open: bool)
+    pub(crate) fn draw(&mut self, standing: &Standing, look: &Look, is_open: bool, sky: &Sky)
     {
         let flat = standing.corners.map(|corner| return self.area.point([corner.place[0], corner.place[1]]));
         let Some(triangle) = Triangle::new(flat) else
@@ -117,7 +117,7 @@ impl Samples
         let height = slope(&|corner| return corner.place[2]);
         let texture = [0, 1].map(|axis: usize| return slope(&move |corner| return corner.on_texture.get(axis).copied().unwrap_or(0.0)));
         let light = [0, 1, 2, 3].map(|channel: usize| return slope(&move |corner| return corner.light.get(channel).copied().map_or(WHITE, f32::from)));
-        let sun = slope(&|corner| return toward_sun(corner.upright) * WHITE);
+        let sun = slope(&|corner| return toward_sun(corner.upright, sky) * WHITE);
         let (heights, colors) = (&mut self.heights, &mut self.colors);
         let width = self.area.width;
         triangle.rows([width, self.area.height], |row, covered| {

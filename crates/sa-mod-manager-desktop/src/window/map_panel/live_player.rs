@@ -79,6 +79,8 @@ pub(crate) struct LiveState
     began_at: Option<MapCamera>,
     /// A picture of the window shows this place, whatever runs.
     pub(super) posed: Option<LivePlayer>,
+    /// Somebody looks at the map elsewhere, also when nothing of the window can be seen.
+    pub(crate) is_looked_at_elsewhere: bool,
 }
 
 fn way([from_x, from_y]: [f64; 2], [to_x, to_y]: [f64; 2]) -> f64
@@ -232,7 +234,7 @@ impl LiveState
         {
             watched.lock().unwrap_or_else(PoisonError::into_inner).until = Instant::now();
         }
-        *self = Self::default();
+        *self = Self { is_looked_at_elsewhere: self.is_looked_at_elsewhere, ..Self::default() };
     }
 
     /// The player who was only made up is gone.
@@ -338,6 +340,7 @@ impl ShownMap
             }
             None => map.model.players = saved,
         }
+        map.identity = super::next_identity();
         return map;
     }
 
@@ -352,14 +355,15 @@ impl MapPanelState
 {
     /// Go along with the player of the running game. `root` is the folder of a game that
     /// runs, and nothing when none does.
-    pub(super) fn follow_player(&mut self, context: &egui::Context, root: Option<&Path>)
+    pub(in crate::window) fn follow_player(&mut self, context: &egui::Context, root: Option<&Path>)
     {
         let Some(map) = self.map.clone() else
         {
             return;
         };
         let is_minimized = context.input(|input| return input.viewport().minimized == Some(true));
-        let root = root.filter(|_| return !self.live_hidden && !is_minimized);
+        let is_looked_at = self.live.is_looked_at_elsewhere || (!self.live_hidden && !is_minimized);
+        let root = root.filter(|_| return is_looked_at);
         self.go_on_riding(context, &map);
         let before = self.live.mark().and_then(|mark| return map.place_of(mark.world));
         self.live.follow(context, root, &map.model.layout.live);

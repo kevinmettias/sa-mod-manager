@@ -13,7 +13,8 @@ use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::paint_bar;
 use super::super::scroll_fade::show_faded_in_card;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{Laid, LandArea, MapPanelState, Measured, OtherLands, ShownMap};
+use super::side_by_side::{self, Compared};
+use super::super::super::window::{Laid, LandArea, MapPanelState, Measured, OtherLands, ShownMap, SidePick};
 use crate::capabilities::world_map::measures::surface_in_words;
 
 const ROW_HEIGHT: f32 = 34.0;
@@ -150,14 +151,29 @@ fn comparison(ui: &mut egui::Ui, rows: f32, panel: &mut MapPanelState, map: &Sho
     let names: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     sum(ui, land, &names, picked);
     ui.add_space(8.0);
-    if let Some(whole) = land.whole.filter(|_| return !panel.other_lands.games.is_empty())
+    if let Some(whole) = land.whole.filter(|_| return !panel.other_lands.games.is_empty() || panel.other_lands.is_comparing || panel.other_lands.is_open)
     {
         let count = panel.other_lands.games.len();
+        let mut mode = if panel.other_lands.is_comparing { 2 } else if panel.other_lands.is_open { 1 } else { 0 };
         ui.horizontal(|ui| {
-            choice(ui, &mut panel.other_lands.is_open, false, "This map", None).explained(&hints::map::LAND_PLACES);
-            choice(ui, &mut panel.other_lands.is_open, true, "Other games", Some(count)).explained(&hints::map::LAND_OTHER_GAMES);
+            choice(ui, &mut mode, 0, "This map", None).explained(&hints::map::LAND_PLACES);
+            if count > 0
+            {
+                choice(ui, &mut mode, 1, "Other games", Some(count)).explained(&hints::map::LAND_OTHER_GAMES);
+            }
+            else if mode == 1
+            {
+                mode = 0;
+            }
+            choice(ui, &mut mode, 2, "Side by side", None).explained(&hints::map::LAND_SIDE_BY_SIDE);
         });
+        panel.other_lands.is_open = mode == 1;
+        panel.other_lands.is_comparing = mode == 2;
         ui.add_space(6.0);
+        if panel.other_lands.is_comparing
+        {
+            return side_by_side_list(ui, rows, panel, map, land);
+        }
         if panel.other_lands.is_open
         {
             let beside = whole * if names.is_empty() { 1.0 } else { picked };
@@ -211,6 +227,101 @@ fn comparison(ui: &mut egui::Ui, rows: f32, panel: &mut MapPanelState, map: &Sho
         ui.add(egui::Label::new(theme::muted(ui, "This map does not show what is water, so water counts too.")).wrap());
     }
     return chosen;
+}
+
+/// Places of this map or of another game, picked to stand side by side at one scale.
+fn side_by_side_list(ui: &mut egui::Ui, rows: f32, panel: &mut MapPanelState, map: &ShownMap, land: &LandArea) -> Option<MapAction>
+{
+    let entries: Vec<Compared> = panel
+        .other_lands
+        .picked
+        .iter()
+        .map(|pick| return Compared { name: pick.name.clone(), shape: pick.shape.clone(), size_km2: pick.size })
+        .collect();
+    if entries.is_empty()
+    {
+        ui.add(egui::Label::new(theme::muted(ui, "Pick places below, of this map or of another game, to see them side by side at the same scale.")).wrap());
+        ui.add_space(4.0);
+    }
+    else
+    {
+        let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 150.0), Sense::hover());
+        side_by_side::draw_side_by_side(ui, strip, &entries);
+        ui.add_space(2.0);
+        if labeled_button(ui, Icon::Close, "Clear", Weight::Plain).clicked()
+        {
+            panel.other_lands.picked.clear();
+        }
+        ui.add_space(4.0);
+    }
+    let mut toggled: Option<SidePick> = None;
+    let mut toggled_open: Option<Option<usize>> = None;
+    let lands = &panel.other_lands;
+    let area = egui::ScrollArea::vertical().id_salt("side_by_side_places").max_height(rows);
+    show_faded_in_card(ui, area, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add(egui::Label::new(theme::muted(ui, "This map")).wrap());
+        let mut names: Vec<String> = land.compared.iter().map(|place| return place.name.clone()).collect();
+        for name in map.district_names()
+        {
+            if !names.contains(&name)
+            {
+                names.push(name);
+            }
+        }
+        for name in names
+        {
+            let Some(shape) = land.shape_of(map, &name) else
+            {
+                continue;
+            };
+            if ui.selectable_label(lands.is_picked(None, &name), &name).clicked()
+            {
+                toggled = Some(SidePick { source: None, name: name.clone(), shape, size: land.size_of(map, &name) });
+            }
+        }
+        ui.add_space(6.0);
+        for (number, game) in lands.games.iter().enumerate()
+        {
+            let Measured::Known(other) = &game.land else
+            {
+                ui.add(egui::Label::new(theme::muted(ui, format!("{}: measuring\u{2026}", game.name))).wrap());
+                continue;
+            };
+            let is_open = lands.open_game == Some(number);
+            let mark = if is_open { "\u{25be}" } else { "\u{25b8}" };
+            if ui.selectable_label(is_open, format!("{mark} {} \u{b7} {}", game.name, surface_in_words(other.whole.size))).clicked()
+            {
+                toggled_open = Some((!is_open).then_some(number));
+            }
+            if !is_open
+            {
+                continue;
+            }
+            let named: Vec<&str> = other.places.iter().map(|place| return place.name.as_str()).collect();
+            let every = other
+                .places
+                .iter()
+                .chain(other.districts.iter().filter(|place| return !named.contains(&place.name.as_str())));
+            for place in every
+            {
+                let name = format!("  {} \u{b7} {}", place.name, surface_in_words(place.size));
+                if ui.selectable_label(lands.is_picked(Some(number), &place.name), name).clicked()
+                {
+                    toggled = Some(SidePick { source: Some(number), name: place.name.clone(), shape: place.shape.clone(), size: Some(place.size) });
+                }
+            }
+        }
+    });
+    if let Some(open) = toggled_open
+    {
+        panel.other_lands.open_game = open;
+    }
+    if let Some(pick) = toggled
+    {
+        panel.other_lands.pick(pick);
+    }
+    return None;
 }
 
 /// The size of what is picked beside that of the rest, or of all land.

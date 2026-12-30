@@ -45,6 +45,7 @@ enum HeadClick
 {
     TurnAbove,
     WholeWindow,
+    Phone,
 }
 
 impl ManagerWindow
@@ -94,6 +95,7 @@ impl ManagerWindow
             {
                 Some(HeadClick::TurnAbove) => self.beside_game.turn_above(context),
                 Some(HeadClick::WholeWindow) => self.leave_beside_game(context, None),
+                Some(HeadClick::Phone) => self.phone_map.is_card_open = !self.phone_map.is_card_open,
                 None => {}
             }
             if self.completion.checklist.is_none() && self.why_no_checklist(ui)
@@ -138,6 +140,12 @@ impl ManagerWindow
                     if icon_toggle(ui, Icon::Above, hints::map::STAY_ABOVE.now(now), is_above).clicked()
                     {
                         clicked = Some(HeadClick::TurnAbove);
+                    }
+                    let is_on = self.phone_map.is_on();
+                    let now = if is_on { "It is switched on." } else { "It is switched off." };
+                    if icon_toggle(ui, Icon::Phone, hints::map::ON_A_PHONE.now(now), is_on).clicked()
+                    {
+                        clicked = Some(HeadClick::Phone);
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;

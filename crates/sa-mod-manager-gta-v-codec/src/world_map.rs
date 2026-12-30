@@ -6,17 +6,27 @@
 //! streams and picks the tiles by the name each dictionary carries. No key is
 //! needed. The format and its measurements are in `docs/formats/gta-v-save.md`.
 
+mod drawables;
 mod map_icons;
+mod model_textures;
 mod pixels;
+mod placements;
 mod resource;
 mod roads;
 mod vector_tiles;
+mod world_build;
+mod world_textures;
 
 use std::ops::ControlFlow;
 
+pub use self::drawables::{Drawable, DrawableCorner, DrawableMesh, DrawablePlace, drawable_in_resource, read_archive_drawable_places, read_archive_drawables, read_dictionary_drawable_places, read_dictionary_drawables, read_drawable, read_drawable_at};
 pub use self::map_icons::{MapIcon, read_map_icons};
+pub use self::model_textures::{best_texture, best_texture_name, packed_texture, shape_of};
+pub use self::placements::{Placement, read_placements};
 pub use self::roads::read_roads;
 pub use self::vector_tiles::{DRAWING_ARCHIVE, read_map_drawing};
+pub use self::world_build::{BuiltWorld, build_world};
+pub use self::world_textures::{ArchiveScan, BlockForm, TextureAt, WorldTexture, scan_archive, read_archive_texture_names, read_archive_textures, read_texture_dictionary, textures_in_dictionary_at};
 use self::pixels::{RGBA_BYTES, decode_blocks};
 use self::resource::{BLOCK_BYTES, TextureData, read_texture, starts_deflate_stream};
 use crate::CodecError;

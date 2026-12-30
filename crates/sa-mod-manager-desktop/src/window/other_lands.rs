@@ -33,6 +33,20 @@ pub(crate) struct WorldLand
 {
     pub(crate) whole: SizedLand,
     pub(crate) places: Vec<SizedLand>,
+    /// Every district of the game that has ground on its map, to compare any one of them.
+    pub(crate) districts: Vec<SizedLand>,
+}
+
+/// A place picked to be shown side by side with others, of this map or of another game.
+#[derive(Clone, Debug)]
+pub(crate) struct SidePick
+{
+    /// The other game, or none for this map.
+    pub(crate) source: Option<usize>,
+    pub(crate) name: String,
+    pub(crate) shape: LandShape,
+    /// Its land in square kilometres, where known.
+    pub(crate) size: Option<f64>,
 }
 
 /// What is known of a game; nothing while its map is read.
@@ -79,6 +93,12 @@ pub(crate) struct OtherLands
     pub(crate) wanted: Option<String>,
     /// The stencil that is laid, on the graphics card.
     texture: Option<(Laid, TextureHandle)>,
+    /// Whether the places are compared side by side instead of the lists.
+    pub(crate) is_comparing: bool,
+    /// The places picked to compare, in the order picked.
+    pub(crate) picked: Vec<SidePick>,
+    /// The other game whose places are unfolded in the side-by-side list.
+    pub(crate) open_game: Option<usize>,
 }
 
 impl OtherLands
@@ -91,13 +111,14 @@ impl OtherLands
         if self.beside != open || !self.games.iter().map(|game| return &game.root).eq(others().map(|(_, root)| return root))
         {
             self.beside = open.to_path_buf();
-            (self.laid, self.coming) = (None, None);
+            (self.laid, self.coming, self.open_game) = (None, None, None);
+            self.picked.clear();
             self.games = others().map(|(name, root)| {
                 return OtherGame { name: name.clone(), root: root.clone(), land: self.kept.get(root).cloned().unwrap_or(Measured::NotYet) };
             })
             .collect();
         }
-        if self.is_open && self.coming.is_none()
+        if (self.is_open || self.is_comparing) && self.coming.is_none()
         {
             let left: Vec<PathBuf> = self.games.iter().filter(|game| return matches!(game.land, Measured::NotYet)).map(|game| return game.root.clone()).collect();
             self.coming = (!left.is_empty()).then(|| return measure(context, left));
@@ -163,6 +184,25 @@ impl OtherLands
         return self.coming.is_some();
     }
 
+    /// Whether this place is among those picked to compare.
+    pub(crate) fn is_picked(&self, source: Option<usize>, name: &str) -> bool
+    {
+        return self.picked.iter().any(|pick| return pick.source == source && pick.name == name);
+    }
+
+    /// Pick a place to compare, or let go of it when it is picked already.
+    pub(crate) fn pick(&mut self, pick: SidePick)
+    {
+        if self.is_picked(pick.source, &pick.name)
+        {
+            self.picked.retain(|other| return !(other.source == pick.source && other.name == pick.name));
+        }
+        else
+        {
+            self.picked.push(pick);
+        }
+    }
+
     /// Lay this land over the map, or take it away again when it lies there.
     pub(crate) fn turn(&mut self, laid: Laid)
     {
@@ -203,8 +243,17 @@ impl WorldLand
         let square_kilometres = area.whole?;
         let (whole, places) = area.shapes(map.sides_in_metres()?)?;
         let share = |name: &str| return area.compared.iter().find(|place| return place.name == name).map_or(0.0, |place| return place.share);
-        let places = places.into_iter().map(|(name, shape)| return SizedLand { size: square_kilometres * share(&name), name, shape }).collect();
-        return Some(Self { whole: SizedLand { name: String::new(), size: square_kilometres, shape: whole }, places });
+        let places: Vec<SizedLand> = places.into_iter().map(|(name, shape)| return SizedLand { size: square_kilometres * share(&name), name, shape }).collect();
+        let districts = map
+            .district_names()
+            .into_iter()
+            .filter_map(|name| {
+                let shape = area.shape_of(map, &name)?;
+                let size = area.size_of(map, &name).unwrap_or(0.0);
+                return Some(SizedLand { name, size, shape });
+            })
+            .collect();
+        return Some(Self { whole: SizedLand { name: String::new(), size: square_kilometres, shape: whole }, places, districts });
     }
 
     /// All of it, or one of its places.
@@ -292,7 +341,7 @@ mod tests
     fn world(size: f64) -> WorldLand
     {
         let land = |name: &str, size: f64| return SizedLand { name: name.to_string(), size, shape: shape(&[true; 9], [3, 3]) };
-        return WorldLand { whole: land("", size), places: vec![land("Town", size / 2.0)] };
+        return WorldLand { whole: land("", size), places: vec![land("Town", size / 2.0)], districts: Vec::new() };
     }
 
     /// Lands whose maps come through the returned sender.

@@ -57,6 +57,11 @@ hints! {
         why: "You see how large a world is beside one that you know well.",
         when: "Whenever you wonder which of your cities is the largest.",
     }
+    LAND_SIDE_BY_SIDE = "Side by side" {
+        what: "Places of this map or of another game stand next to each other at the same scale, each with its name and its size. Pick any island, district or city from the lists to add it, and click it again to take it away.",
+        why: "A number in square kilometres says little about a shape. Side by side, an island of one game beside a district of another shows at once how far each reaches.",
+        when: "When you want to compare one place of a game with a place of another.",
+    }
     LAND_LAY = "Lay it over this map" {
         what: "Draws the outline of this land over the open map, both at the same scale. Behind its size stands how large it is beside what is named at the top: 24% of it, or 1.7 times as large. A click on the same line takes it away.",
         why: "A size in square kilometres says little. Beside streets that you know it says a lot.",
@@ -68,7 +73,7 @@ hints! {
         when: "Drag the map to compare it with one city after the other. Another click on its line in the list takes it away.",
     }
     FLIGHT = "3D view" {
-        what: "The buildings, bridges and hills of the game itself in the place of the map, with your markers in it. Drag to go somewhere, hold the right button or Shift and drag to turn and lean, and use the wheel to come closer. T turns it on and off.",
+        what: "The buildings, bridges and hills of the game itself in the place of the map, with your markers in it. Drag to go somewhere, hold the right button or Shift and drag to turn and lean, and use the wheel to come closer. T turns it on and off. The keys [ and ] move the time of day by an hour, and with Shift by three hours at once; W goes from clear to overcast and fog. Home turns north up again, and Page Up and Page Down lean the view toward the horizon and back up. G looks at the chosen place or the middle of the map from the street, low near the ground and toward the horizon.",
         why: "You see how high something lies, what stands around it, and how to get up there.",
         when: "When a marker is on a roof or below a bridge, or just to look at the city.",
     }
@@ -610,6 +615,36 @@ hints! {
         what: "Puts this note away for this game until the manager is opened anew. The game and its settings stay as they are.",
         why: "The page has its whole height again.",
         when: "When you have read it, or do not mind that the game goes to the taskbar.",
+    }
+    ON_A_PHONE = "Map on your phone" {
+        what: "Opens the card that shows this map on a phone or tablet in your home network, with your place in the running game, what is left and the way to it. Nothing can be changed from there.",
+        why: "You see where to go next without leaving a game that fills the only screen.",
+        when: "While you play in full screen and collect things.",
+    }
+    PHONE_SWITCH = "Show the map on a phone" {
+        what: "Opens a page of this PC in your home network, or closes it. Whoever is in the same network and has its address can see the map. It has a new address each time, and it closes with the manager.",
+        why: "The phone needs no app for it: its browser opens the page.",
+        when: "Before you start to play. Windows may ask once whether the manager can be reached in private networks.",
+    }
+    PHONE_ADDRESS = "The address for your phone" {
+        what: "The address of the page in your home network. The phone has to be in the same network, as a rule in the same Wi-Fi. A click copies it.",
+        why: "It works where the camera cannot read the code.",
+        when: "When you type it into the browser of the phone, or send it there.",
+    }
+    PHONE_CODE = "The address as a code" {
+        what: "Holds the same address for the camera of your phone. Point the camera at it and tap on the link that it shows.",
+        why: "You need not type anything.",
+        when: "Each time you switch the map on, as the address is a new one.",
+    }
+    PHONE_LOOKS = "Whether a phone looks" {
+        what: "Says whether a phone has asked for the map in the last seconds.",
+        why: "You see whether the phone reached this PC.",
+        when: "When nothing appears on the phone.",
+    }
+    CLOSE_PHONE = "Close this card" {
+        what: "Closes the card. The map stays on the phone for as long as the switch is on.",
+        why: "The map of this window is free again.",
+        when: "When the phone shows the map.",
     }
     WHOLE_WINDOW = "Back to the whole window" {
         what: "Makes the manager as large as it was before, with all pages and the menu at the side. The page that you had open is there again.",

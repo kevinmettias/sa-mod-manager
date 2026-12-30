@@ -45,8 +45,9 @@ impl ManagerWindow
         }
         let root = self.game_root();
         let is_running = self.is_game_running();
+        let is_loading = self.is_game_loading();
         let watch = &mut self.cut_off_watch;
-        if !watch.load.is_running() && watch.has_reason(&root, is_running)
+        if !is_loading && !watch.load.is_running() && watch.has_reason(&root, is_running)
         {
             (watch.look, watch.again) = (watch.look.wrapping_add(1), None);
             watch.root.clone_from(&root);
@@ -54,7 +55,7 @@ impl ManagerWindow
         watch.was_running = is_running;
         let looked_at = watch.root == root;
         let found = watch.load.take_finished();
-        if watch.look > 0
+        if watch.look > 0 && !is_loading
         {
             watch.load.start_if_behind(context, watch.look, move || return finish_cut_off_play(&root).map_err(|err| return err.to_string()));
         }

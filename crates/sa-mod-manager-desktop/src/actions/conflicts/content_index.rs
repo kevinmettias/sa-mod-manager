@@ -229,7 +229,7 @@ impl ManagerWindow
         {
             self.take_content_scan(result);
         }
-        if self.is_busy() || !self.content.scan.is_behind(REVISION)
+        if self.is_busy() || self.is_game_loading() || !self.content.scan.is_behind(REVISION)
         {
             return;
         }

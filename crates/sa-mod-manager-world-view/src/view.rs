@@ -35,24 +35,31 @@ struct Seen<'a>
 #[must_use]
 pub fn paint(world: &World, solids: &dyn Solids, area: Area, finer: usize) -> Vec<[u8; 3]>
 {
+    return paint_in(world, solids, area, finer, &sa_mod_manager_world_scene::Sky::day());
+}
+
+/// The same in another light of the sky, such as another time of day.
+#[must_use]
+pub fn paint_in(world: &World, solids: &dyn Solids, area: Area, finer: usize, sky: &sa_mod_manager_world_scene::Sky) -> Vec<[u8; 3]>
+{
     let finer = finer.max(1);
     let mut samples = Samples::new(area.finer(finer));
     let least_reach = area.step[0].min(area.step[1]) * LEAST_REACH;
     let is_near = |middle: [f32; 3], reach: f32| return reach >= least_reach && area.is_touched([middle[0], middle[1]], reach);
-    draw_things(&mut samples, &standing_in(world, &world.placed, (solids, least_reach), is_near));
+    draw_things(&mut samples, &standing_in(world, &world.placed, (solids, least_reach), is_near), sky);
     if samples.heights.contains(&NOWHERE)
     {
         let mut behind = Samples::new(samples.area);
-        draw_things(&mut behind, &standing_in(world, &world.far, (solids, least_reach), is_near));
+        draw_things(&mut behind, &standing_in(world, &world.far, (solids, least_reach), is_near), sky);
         samples.fill_from(&behind);
     }
     let waters = waters(world, &samples.area);
     let water_range = waters.iter().copied().filter(|water| return *water > NOWHERE).fold([f32::MAX, f32::MIN], |[least, most], water| return [least.min(water), most.max(water)]);
     let shade = samples.height_range().map(|[least, most]| {
         let range = [least.max(water_range[0].min(least.max(-20.0))), most.max(water_range[1])];
-        return shade_over(world, solids, &samples.area, (range, least_reach));
+        return shade_over(world, solids, &samples.area, (range, least_reach), sky);
     });
-    let colors: Vec<[f32; 3]> = samples_in_light(&samples, &waters, shade.as_ref());
+    let colors: Vec<[f32; 3]> = samples_in_light(&samples, &waters, shade.as_ref(), sky);
     return mixed(&colors, area, finer);
 }
 
@@ -76,7 +83,7 @@ fn standing_in<'a>(world: &World, things: &'a [Placed], (solids, least): (&dyn S
 }
 
 /// First everything solid, then what can be seen through, the lowest first.
-fn draw_things(samples: &mut Samples, seen: &[Seen<'_>])
+fn draw_things(samples: &mut Samples, seen: &[Seen<'_>], sky: &sa_mod_manager_world_scene::Sky)
 {
     let mut open = Vec::new();
     for (number, thing) in seen.iter().enumerate()
@@ -92,7 +99,7 @@ fn draw_things(samples: &mut Samples, seen: &[Seen<'_>])
                 open.push((standing.height(), number, side));
                 continue;
             }
-            samples.draw(&standing, look, false);
+            samples.draw(&standing, look, false, sky);
         }
     }
     open.sort_by(|(one, ..), (other, ..)| return one.total_cmp(other));
@@ -104,19 +111,19 @@ fn draw_things(samples: &mut Samples, seen: &[Seen<'_>])
         };
         if let Some((standing, look)) = Standing::new(thing.placed, &thing.solid, side).zip(thing.solid.look_of(side))
         {
-            samples.draw(&standing, look, true);
+            samples.draw(&standing, look, true, sky);
         }
     }
 }
 
 /// The shadows of everything between the sun and what is seen.
-fn shade_over(world: &World, solids: &dyn Solids, area: &Area, ([least, most], least_reach): ([f32; 2], f32)) -> Shade
+fn shade_over(world: &World, solids: &dyn Solids, area: &Area, ([least, most], least_reach): ([f32; 2], f32), sky: &sa_mod_manager_world_scene::Sky) -> Shade
 {
-    let mut shade = Shade::over(area, [least, most], area.step[0].min(area.step[1]));
+    let mut shade = Shade::over(area, [least, most], area.step[0].min(area.step[1]), sky.toward_sun);
     let shaded = shade.area;
-    let longer = leaning().iter().fold(1.0, |sum, side| return sum + side.abs());
+    let longer = leaning(sky.toward_sun).iter().fold(1.0, |sum, side| return sum + side.abs());
     let between = standing_in(world, &world.placed, (solids, least_reach), |middle, reach| {
-        return reach >= least_reach && middle[2] + reach > least && shaded.is_touched(shadow_place(middle), reach * longer);
+        return reach >= least_reach && middle[2] + reach > least && shaded.is_touched(shadow_place(middle, sky.toward_sun), reach * longer);
     });
     for thing in &between
     {
@@ -156,7 +163,7 @@ fn waters(world: &World, area: &Area) -> Vec<f32>
     return waters;
 }
 
-fn samples_in_light(samples: &Samples, waters: &[f32], shade: Option<&Shade>) -> Vec<[f32; 3]>
+fn samples_in_light(samples: &Samples, waters: &[f32], shade: Option<&Shade>, sky: &sa_mod_manager_world_scene::Sky) -> Vec<[f32; 3]>
 {
     let area = &samples.area;
     let width = area.width.max(1);
@@ -171,7 +178,7 @@ fn samples_in_light(samples: &Samples, waters: &[f32], shade: Option<&Shade>) ->
             let [x, y] = area.place(number.checked_rem(width).unwrap_or(0), number.checked_div(width).unwrap_or(0));
             let reaches = shade.map_or(1.0, |shade| return shade.sun_at([x, y, height.max(*water)]));
             let [red, green, blue, sun] = color.map(f32::from);
-            let ground = lit([red, green, blue], sun / 255.0, reaches);
+            let ground = lit([red, green, blue], sun / 255.0, reaches, sky);
             return if is_under { through_water(ground, *water - *height, reaches) } else { ground };
         })
         .collect();

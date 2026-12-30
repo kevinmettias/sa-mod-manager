@@ -21,6 +21,9 @@ struct View {
     // A place that has to be seen, and how far around it what hides it is cut open; nought for
     // none.
     opened: vec4<f32>,
+    // The colour of the sun's direct light and of the light of the whole sky.
+    sunlight: vec4<f32>,
+    skylight: vec4<f32>,
 };
 
 // The rows of a matrix without its last one.
@@ -41,8 +44,6 @@ struct Thing {
 @group(2) @binding(4) var depths: texture_depth_multisampled_2d;
 
 const BEHIND: u32 = 0x80000000u;
-const SUNLIGHT = vec3<f32>(0.92, 0.84, 0.70);
-const SKYLIGHT = vec3<f32>(0.58, 0.64, 0.73);
 const DEEP = vec3<f32>(0.067, 0.180, 0.259);
 const ZENITH = vec3<f32>(0.25, 0.45, 0.72);
 // Under a house that is cut open.
@@ -168,7 +169,7 @@ fn lit(color: vec3<f32>, place: vec3<f32>, slope: vec3<f32>) -> vec3<f32> {
         reaches = sun_at(place, upright);
     }
     let sky = mix(0.66, 1.0, upright.z * 0.5 + 0.5);
-    return painted(shown(color * (SKYLIGHT * sky + SUNLIGHT * sun * reaches)), place, upright);
+    return painted(shown(color * (view.skylight.rgb * sky + view.sunlight.rgb * sun * reaches)), place, upright);
 }
 
 @fragment

@@ -190,3 +190,14 @@ fn pieces_beside_each_other_make_the_same_picture_as_the_whole()
     // Only the soft rim of the shadow may differ by the grid of the sun's own picture.
     assert!(different <= 8, "{different} points differ");
 }
+
+#[test]
+fn the_same_world_is_darker_at_night_than_by_day()
+{
+    let solids = Made(vec![plate(30.0, GREEN, None)]);
+    let world = world(&[(0, [0.0; 3])], 40.0);
+    let day = paint(&world, &solids, AREA, 1);
+    let night = crate::paint_in(&world, &solids, AREA, 1, &sa_mod_manager_world_scene::Sky::at_hour(1.0));
+    let sum = |points: &[[u8; 3]]| return points.iter().map(|point| return u32::from(brightness(*point))).sum::<u32>();
+    assert!(sum(&night) * 2 < sum(&day), "{} and {}", sum(&night), sum(&day));
+}

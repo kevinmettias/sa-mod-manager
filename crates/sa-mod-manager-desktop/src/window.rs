@@ -54,6 +54,8 @@ mod map_satellite;
 mod flight;
 mod remembered_views;
 mod map_textures;
+mod map_tiles;
+mod phone_map;
 mod packed_picture;
 mod window_capture;
 mod windowless;
@@ -141,7 +143,7 @@ pub(super) use self::map_panel::{
 pub(super) use self::map_panel::{sample_doors, sample_sessions, sample_venues, tests::sample_map};
 pub(super) use self::map_camera::{Glide, MapCamera};
 pub(super) use self::map_look::MapLook;
-pub(super) use self::land_area::LandArea;
+pub(super) use self::land_area::{LandArea, LandShape};
 pub(super) use self::map_satellite::{SatelliteView, painted_world};
 pub(super) use self::flight::{Flown, GroundColors, HowHigh, SAME_PLACE, StillRows, StillView, VISIT_HIGH};
 #[cfg(test)]
@@ -149,6 +151,7 @@ pub(super) use self::flight::{Flight, Pose};
 pub use self::map_satellite::WorldAsked;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE, WholeRows};
 pub(super) use self::map_textures::MapTextures;
+pub(super) use self::map_tiles::{TileBatch, TileInstance};
 pub(super) use self::map_pins::PinBoard;
 pub(super) use self::map_route::{MapRoute, NextTurn, RouteStop, StopOnWay, StopStanding, next_turn};
 pub(super) use self::remembered_views::GameView;
@@ -172,7 +175,7 @@ use self::opening::{GameRead, OpeningWindow};
 pub(crate) use self::program_icon::with_program_icon;
 pub(crate) use self::game_art::{ArtShelf, GameArt, fade_shape, paint_fade};
 pub(crate) use self::game_shelf::{GameProgress, GameShelf, ShelfGame};
-pub(crate) use self::other_lands::{Laid, Measured, OtherLands};
+pub(crate) use self::other_lands::{Laid, Measured, OtherLands, SidePick};
 pub(crate) use self::panel_load::PanelLoad;
 
 /// A window size is a width and a height.
@@ -327,6 +330,7 @@ pub(super) struct ManagerWindow
 {
     /// The small window beside a running game, which this one can be.
     pub(super) beside_game: self::beside_game::BesideGame,
+    pub(super) phone_map: self::phone_map::PhoneMapState,
     pub(super) inputs: UiInputs,
     pub(super) selected_profile: String,
     /// The game folder `selected_profile` was chosen for. Another game opens

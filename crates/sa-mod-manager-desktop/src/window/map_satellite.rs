@@ -11,6 +11,7 @@ use eframe::egui;
 
 use super::map_panel::ShownMap;
 use super::map_picture::MapPicture;
+use sa_mod_manager_world_flight::Sky;
 use crate::capabilities::world_map::satellite::{Satellite, SatelliteSource};
 
 /// The world that is shown: of which package, out of which files, under how large a picture.
@@ -30,6 +31,10 @@ pub(crate) struct SatelliteView
     pub(crate) is_wanted: bool,
     of: Option<WorldAsked>,
     state: State,
+    /// The light of the sky that is asked for, such as a time of day.
+    sky: Sky,
+    /// The light that the picture there now was painted in.
+    painted_sky: Sky,
 }
 
 #[derive(Default)]
@@ -71,10 +76,11 @@ impl SatelliteView
     pub(super) fn follow(&mut self, context: &egui::Context, map: Option<&ShownMap>, game_root: &Path)
     {
         let asked = map.filter(|_| return self.is_wanted).and_then(ShownMap::world_asked);
-        if let Some(asked) = asked && self.of.as_ref() != Some(&asked)
+        if let Some(asked) = asked && (self.of.as_ref() != Some(&asked) || self.painted_sky != self.sky)
         {
-            self.state = State::Coming(Coming::begin(context, asked.clone(), game_root.to_path_buf()));
+            self.state = State::Coming(Coming::begin(context, asked.clone(), game_root.to_path_buf(), self.sky));
             self.of = Some(asked);
+            self.painted_sky = self.sky;
         }
         if !self.is_wanted && matches!(self.state, State::Coming(_))
         {
@@ -153,19 +159,26 @@ impl SatelliteView
     /// Paint it again, when the files of the game are read again or it failed.
     pub(crate) fn forget(&mut self)
     {
-        *self = Self { is_wanted: self.is_wanted, ..Self::default() };
+        *self = Self { is_wanted: self.is_wanted, sky: self.sky, painted_sky: self.sky, ..Self::default() };
+    }
+
+    /// Show the world in another light of the sky, such as another time of day. It is painted
+    /// anew in it.
+    pub(crate) fn set_sky(&mut self, sky: Sky)
+    {
+        self.sky = sky;
     }
 }
 
 impl Coming
 {
-    fn begin(context: &egui::Context, asked: WorldAsked, game_root: PathBuf) -> Self
+    fn begin(context: &egui::Context, asked: WorldAsked, game_root: PathBuf, sky: Sky) -> Self
     {
         let (sender, receiver) = channel();
         let told = Arc::new(Told::default());
         let (context, tell) = (context.clone(), Arc::clone(&told));
         std::thread::spawn(move || {
-            let made = made(&asked, &game_root, &context, &tell);
+            let made = made(&asked, &game_root, &context, &tell, sky);
             // error: allow nobody waits for it any more
             let _ = sender.send(made);
             context.request_repaint();
@@ -174,7 +187,7 @@ impl Coming
     }
 }
 
-fn made(asked: &WorldAsked, game_root: &Path, context: &egui::Context, told: &Told) -> Result<MapPicture, String>
+fn made(asked: &WorldAsked, game_root: &Path, context: &egui::Context, told: &Told, sky: Sky) -> Result<MapPicture, String>
 {
     let tell = |share: f32| {
         // cast: allow a share is between 0 and 1
@@ -182,14 +195,20 @@ fn made(asked: &WorldAsked, game_root: &Path, context: &egui::Context, told: &To
         context.request_repaint();
         return !told.is_dropped.load(Ordering::Relaxed);
     };
-    return painted_world(asked, game_root, &tell);
+    return painted_world_in(asked, game_root, &tell, sky);
 }
 
 /// The world as a picture, painted first when nobody has looked at it before. `told` hears
 /// how much of that is done, and says whether to go on.
 pub(crate) fn painted_world(asked: &WorldAsked, game_root: &Path, told: &(dyn Fn(f32) -> bool + Sync)) -> Result<MapPicture, String>
 {
-    let satellite = Satellite::open(&asked.package, &asked.source, game_root, &asked.files_root, asked.size).map_err(|reason| return reason.to_string())?;
+    return painted_world_in(asked, game_root, told, Sky::day());
+}
+
+/// The same in the given light of the sky.
+pub(crate) fn painted_world_in(asked: &WorldAsked, game_root: &Path, told: &(dyn Fn(f32) -> bool + Sync), sky: Sky) -> Result<MapPicture, String>
+{
+    let satellite = Satellite::open_in(&asked.package, &asked.source, game_root, &asked.files_root, asked.size, sky).map_err(|reason| return reason.to_string())?;
     if !satellite.is_made()
     {
         satellite.make(told).map_err(|reason| return reason.to_string())?;
@@ -204,7 +223,7 @@ mod tests
 
     fn coming(receiver: Receiver<Result<MapPicture, String>>) -> SatelliteView
     {
-        return SatelliteView { is_wanted: true, of: None, state: State::Coming(Coming { told: Arc::default(), receiver }) };
+        return SatelliteView { is_wanted: true, of: None, state: State::Coming(Coming { told: Arc::default(), receiver }), ..SatelliteView::default() };
     }
 
     fn follow(view: &mut SatelliteView)

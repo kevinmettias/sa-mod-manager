@@ -244,6 +244,7 @@ pub(super) fn shares_of(map: &ShownMap, bubble: &Bubble) -> Vec<CategoryShare>
 }
 
 /// Everything the filters let through, laid out for one frame.
+#[derive(Clone)]
 pub(super) struct Marks
 {
     pub(super) spots: Vec<Spot>,
@@ -300,8 +301,80 @@ fn size_in_the_distance(away: f32, rests: bool) -> f32
     return if rests && away > 1.0 { (size * SIZE_WHEN_RESTING).max(*SIZES.start()) } else { size };
 }
 
+/// A fingerprint of everything [`Marks::lay_out`] reads beside the map and the view: what
+/// the filters, the user's choices and the pins let through.
+fn key_of(panel: &MapPanelState, map: &ShownMap, placed: Rect, zoom: f32) -> u64
+{
+    let mut hasher = DefaultHasher::new();
+    map.identity().hash(&mut hasher);
+    for value in [placed.min.x, placed.min.y, placed.max.x, placed.max.y, zoom]
+    {
+        value.to_bits().hash(&mut hasher);
+    }
+    for flag in [panel.only_missing, panel.only_now, panel.ungrouped, panel.calibrating, panel.route.is_some()]
+    {
+        flag.hash(&mut hasher);
+    }
+    panel.hidden_categories.len().hash(&mut hasher);
+    for category in &panel.hidden_categories
+    {
+        category.hash(&mut hasher);
+    }
+    for text in [panel.person.as_deref(), panel.character.as_deref(), panel.region.as_deref(), Some(panel.search.as_str())]
+    {
+        text.hash(&mut hasher);
+    }
+    panel.pins.revision().hash(&mut hasher);
+    match &panel.changes
+    {
+        Some(changes) =>
+        {
+            true.hash(&mut hasher);
+            for marker in changes.shown_markers()
+            {
+                marker.hash(&mut hasher);
+            }
+        }
+        None => false.hash(&mut hasher),
+    }
+    match &panel.selected
+    {
+        Some(selected) =>
+        {
+            true.hash(&mut hasher);
+            selected.category.hash(&mut hasher);
+            selected.item.hash(&mut hasher);
+        }
+        None => false.hash(&mut hasher),
+    }
+    panel.goals.len().hash(&mut hasher);
+    for goal in &panel.goals
+    {
+        goal.hash(&mut hasher);
+    }
+    return hasher.finish();
+}
+
 impl Marks
 {
+    /// The layout of this frame, or the one worked out before when every thing it is made
+    /// from is the same: the map, where the picture lies, the zoom, and what the filters and
+    /// the user's choices let through. A frame that only moves the player's own mark or the
+    /// pointer reads the same layout again.
+    pub(super) fn cached(context: &egui::Context, panel: &MapPanelState, map: &ShownMap, placed: Rect, zoom: f32) -> Self
+    {
+        let layout_key = key_of(panel, map, placed, zoom);
+        let id = egui::Id::new("map_marks_layout");
+        if let Some((kept, marks)) = context.data(|data| return data.get_temp::<(u64, Marks)>(id))
+            && kept == layout_key
+        {
+            return marks;
+        }
+        let marks = Self::lay_out(panel, map, placed, zoom);
+        context.data_mut(|data| data.insert_temp(id, (layout_key, marks.clone())));
+        return marks;
+    }
+
     /// `placed` is where the picture lies on the screen at `zoom`.
     pub(super) fn lay_out(panel: &MapPanelState, map: &ShownMap, placed: Rect, zoom: f32) -> Self
     {
@@ -1292,6 +1365,28 @@ mod tests
         let size = |zoom: f32| return steady_size(Rect::from_min_size(pos2(7.0, 9.0), PLACED.size() * zoom), zoom);
         assert!((size(1.45) - size(2.0_f32.sqrt() + 0.001)).length() < 0.01);
         assert!((size(2.1) - PLACED.size() * 2.0).length() < 0.01);
+    }
+
+    #[test]
+    fn the_marks_of_one_view_are_kept_while_it_stays_and_a_hidden_kind_lays_them_out_again()
+    {
+        let context = egui::Context::default();
+        let map = sample_map();
+        let panel = MapPanelState::default();
+        let first = Marks::cached(&context, &panel, &map, PLACED, 1.0);
+        let again = Marks::cached(&context, &panel, &map, PLACED, 1.0);
+        assert_eq!(again.spots.len(), first.spots.len());
+        assert_eq!(again.radius.to_bits(), first.radius.to_bits());
+        let moved = PLACED.translate(vec2(5.0, 0.0));
+        assert_eq!(Marks::cached(&context, &panel, &map, moved, 1.0).placed, moved, "another place on the screen is laid out anew");
+        let category = map.model.markers.first().map(|marker| return marker.category.clone());
+        let mut filtered = MapPanelState::default();
+        if let Some(category) = &category
+        {
+            filtered.hidden_categories.insert(category.clone());
+        }
+        let fewer = Marks::cached(&context, &filtered, &map, PLACED, 1.0);
+        assert!(category.is_some() && fewer.spots.len() < first.spots.len(), "the hidden kind is gone");
     }
 
     #[test]

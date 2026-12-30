@@ -9,6 +9,7 @@ no_markers = "GTA V keeps the places of its collectibles in encrypted scripts, a
 [image]
 source = { codec = "gta-v.map-tiles" }
 drawing = { codec = "gta-v.map-shapes" }
+satellite = { codec = "gta-v.world" }
 
 [transform]
 world_min = [-4140.0, -5100.0]
