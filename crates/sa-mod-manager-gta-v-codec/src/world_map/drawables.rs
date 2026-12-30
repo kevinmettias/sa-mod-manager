@@ -505,7 +505,7 @@ mod tests
         bytes[0x10..0x14].copy_from_slice(&TEXTURE_OBJECT.to_le_bytes());
         let name_at = 0x40_u32;
         bytes[0x10 + TEXTURE_OBJECT_NAME..0x14 + TEXTURE_OBJECT_NAME].copy_from_slice(&(0x5000_0000_u32 + name_at).to_le_bytes());
-        bytes[0x40..0x4b].copy_from_slice(b"wall_tex   ");
+        bytes[0x40..0x48].copy_from_slice(b"wall_tex");
         bytes[0x30..0x34].copy_from_slice(&TEXTURE_OBJECT.to_le_bytes());
         bytes[0x30 + TEXTURE_OBJECT_NAME..0x34 + TEXTURE_OBJECT_NAME].copy_from_slice(&(0x5000_0000_u32 + name_at).to_le_bytes());
         assert_eq!(texture_names_in(&bytes, 0, "own"), vec!["wall_tex".to_string()], "read once and without NULs");

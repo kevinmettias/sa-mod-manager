@@ -6504,3 +6504,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   real textures — runways and tarmac, county hills, roads, buildings — and a few big models still wear a wrong sheet
   (a red block downtown, a yellow patch on the west side) because which geometry draws with which of its drawable's
   textures is not decoded yet.
+
+- GTA V: the per-geometry texture binding (material list of the shader, each material pointing at its texture
+  references) was parsed and tried (`DrawableMesh.textures`, one surface per mesh texture). The repaint wore worse: large
+  plain areas and rainbow patches, so it was reverted to the per-model choice; `world_textures` keeps its larger fuel
+  budget. The layout is recorded in `docs/formats/gta-v-save.md` ("How a geometry finds its textures").

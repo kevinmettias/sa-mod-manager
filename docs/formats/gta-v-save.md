@@ -1393,7 +1393,7 @@ parameters, is not settled yet.
   `HW1_01_DecalsA_pal` and `hw1_1_decal2_combi`, `HW1_01_DecalsA_pal` and `OS_RNBJ_BVwalloverlay_0002`, and
   `hw1_1_RN_JA_alfasign_combihw1_1_RN_JA_alfasign_combi_a`. Palette strips (`_pal`) are lookup strips the decal
   shaders combine with the second texture, not surfaces of their own.
-- The codec reads this binding per geometry (`DrawableMesh.textures`), chooses a mesh's texture among its material's
-  names (skipping palettes, normal and reflection maps, and glowing or decal sheets unless the model's name says so),
-  and gives the shape one surface per mesh texture (`shape_of` takes one name per mesh set apart by commas; a model's
-  `textures` place string is the blank-separated list of its textures' places).
+- This binding was read per geometry and tried in a repaint (2026-12-30): every mesh took a name from its material's
+  list, skipping palettes and auxiliary maps. The picture was worse than the per-model choice (large plain areas and a
+  few rainbow patches), so the change was reverted; either the list order does not match the geometries in every
+  drawable or many materials point at sheets that are not their surface. The layout stays here for the next try.
