@@ -69,7 +69,9 @@ impl TileStorageStrategy for LosslessRgba8
 
     fn format(&self) -> wgpu::TextureFormat
     {
-        return wgpu::TextureFormat::Rgba8UnormSrgb;
+        // The pixels are kept as they are in the picture, which is in gamma space, so the
+        // shader reads them as they are and converts them itself.
+        return wgpu::TextureFormat::Rgba8Unorm;
     }
 
     fn is_lossless(&self) -> bool
@@ -99,7 +101,7 @@ impl TileStorageStrategy for NearLosslessBc7
 
     fn format(&self) -> wgpu::TextureFormat
     {
-        return wgpu::TextureFormat::Bc7RgbaUnormSrgb;
+        return wgpu::TextureFormat::Bc7RgbaUnorm;
     }
 
     fn is_lossless(&self) -> bool
@@ -126,7 +128,7 @@ impl TileStorageStrategy for QuickBc7
 
     fn format(&self) -> wgpu::TextureFormat
     {
-        return wgpu::TextureFormat::Bc7RgbaUnormSrgb;
+        return wgpu::TextureFormat::Bc7RgbaUnorm;
     }
 
     fn is_lossless(&self) -> bool
@@ -153,7 +155,7 @@ impl TileStorageStrategy for FastBc1
 
     fn format(&self) -> wgpu::TextureFormat
     {
-        return wgpu::TextureFormat::Bc1RgbaUnormSrgb;
+        return wgpu::TextureFormat::Bc1RgbaUnorm;
     }
 
     fn is_lossless(&self) -> bool

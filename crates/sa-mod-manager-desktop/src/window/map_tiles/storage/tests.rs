@@ -178,7 +178,7 @@ fn gpu_block_pixels(block: &[u8; 16]) -> Option<Vec<[u8; 4]>>
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Bc7RgbaUnormSrgb,
+        format: wgpu::TextureFormat::Bc7RgbaUnorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
@@ -216,7 +216,7 @@ fn gpu_block_pixels(block: &[u8; 16]) -> Option<Vec<[u8; 4]>>
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs"), compilation_options: wgpu::PipelineCompilationOptions::default(), targets: &[Some(wgpu::TextureFormat::Rgba8UnormSrgb.into())] }),
+        fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs"), compilation_options: wgpu::PipelineCompilationOptions::default(), targets: &[Some(wgpu::TextureFormat::Rgba8Unorm.into())] }),
         multiview: None,
         cache: None,
     });
@@ -226,7 +226,7 @@ fn gpu_block_pixels(block: &[u8; 16]) -> Option<Vec<[u8; 4]>>
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });

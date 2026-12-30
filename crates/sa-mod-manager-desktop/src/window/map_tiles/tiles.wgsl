@@ -68,14 +68,6 @@ fn linear_from_gamma_rgb(srgb: vec3<f32>) -> vec3<f32> {
     return select(higher, lower, cutoff);
 }
 
-// 0-1 sRGB gamma from 0-1 linear.
-fn gamma_from_linear_rgb(rgb: vec3<f32>) -> vec3<f32> {
-    let cutoff = rgb < vec3<f32>(0.0031308);
-    let lower = rgb * vec3<f32>(12.92);
-    let higher = vec3<f32>(1.055) * pow(rgb, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055);
-    return select(higher, lower, cutoff);
-}
-
 // The same interleaved gradient noise that egui dithers its own shapes with.
 fn interleaved_gradient_noise(n: vec2<f32>) -> f32 {
     let f = 0.06711056 * n.x + 0.00583715 * n.y;
@@ -88,9 +80,10 @@ fn dither_interleaved(rgb: vec3<f32>, levels: f32, frag_coord: vec4<f32>) -> vec
     return rgb + noise / (levels - 1.0);
 }
 
-// The tile's colour on the screen, in gamma-encoded space as egui works in it.
-fn shade(sampled_linear: vec4<f32>, alpha: f32, position: vec4<f32>) -> vec4<f32> {
-    let tex_gamma = vec4<f32>(gamma_from_linear_rgb(sampled_linear.rgb), sampled_linear.a);
+// The tile's colour on the screen, in gamma-encoded space as egui works in it. The tiles
+// are kept in that space, so the sample is the colour and nothing has to be converted
+// back and forth to work on it.
+fn shade(tex_gamma: vec4<f32>, alpha: f32, position: vec4<f32>) -> vec4<f32> {
     var rgb = tex_gamma.rgb;
     if r_draw.is_graded > 0.5 {
         // The same formula as MapLook::graded, on the channels 0 to 255.

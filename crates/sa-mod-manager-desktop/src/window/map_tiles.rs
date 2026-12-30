@@ -267,7 +267,7 @@ impl Shared
         {
             let strategy = self.strategy.get_or_insert_with(storage::from_environment);
             // A card without compressed textures keeps the tiles as they are.
-            if strategy.format() != wgpu::TextureFormat::Rgba8UnormSrgb && !device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
+            if strategy.format() != wgpu::TextureFormat::Rgba8Unorm && !device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
             {
                 *strategy = Arc::new(storage::LosslessRgba8);
             }
