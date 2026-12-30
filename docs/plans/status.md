@@ -6494,3 +6494,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   (`hw1_01_decalsa_pal`). More of the Enhanced drawable was looked into: a drawable holds its texture names as plain strings
   in `0x406b7940` objects, and can carry an embedded texture dictionary (`0x4068c308`); which geometry draws with which
   shader's texture is still to be worked out.
+
+- GTA V: the repaint after the palette exclusion was identical to the one before (no palette had been chosen), so the
+  bright red, yellow and green patches are not palettes.
+- GTA V: a drawable's texture names are now read from its `0x406b7940` references (`Drawable.textures`), and a model
+  prefers one of those that the scan found over what its name alone would guess (`best_texture_for`,
+  `best_texture_name_for`; palettes, normal/reflection sheets and, unless the model is named so, glowing and decal
+  sheets are left out). Repaint (about 16 min, cached): the airport, docks, city and county now wear far more of their
+  real textures — runways and tarmac, county hills, roads, buildings — and a few big models still wear a wrong sheet
+  (a red block downtown, a yellow patch on the west side) because which geometry draws with which of its drawable's
+  textures is not decoded yet.
