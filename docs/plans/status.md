@@ -6470,3 +6470,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   underscore words belong together (`hw1_01_wall_001` takes `hw1_01_wall_lod_001`); the repaint (8 min 40 s,
   cached) shows a new dark-green forest area in the north-west that was brown before; the other residual patches
   and the white east area are unchanged. Pushed as 1d7a69c13.
+
+- GTA V texture choice: when no texture of a model's own district fits, a texture of any district whose name
+  shares at least two words with the model's is taken (`zz_forest_01` -> `cs_forest_01_lod`). Module rebuilt and
+  pushed (1715c97fb); the next paint shows its effect on the remaining white/dark patches.
