@@ -752,8 +752,25 @@ impl Marks
     {
         let area = painter.clip_rect().expand(LARGEST_BUBBLE);
         let near = |mark: (&str, usize), is_hovered: bool| return painter.ctx().animate_bool(egui::Id::new(("map_mark", mark)), is_hovered);
-        let single = self.spots.iter().filter_map(|spot| return self.drawn_alone(spot, map, spotlight));
-        let mut drawn: Vec<DrawnSpot<'_>> = single.chain(self.out_of_bubbles(map, spotlight)).collect();
+        // Only the done places lie below the names, and only a place brought out of a
+        // bubble stands among those above; the rest are not worked out a second time.
+        let can_lie_below = |spot: &&Spot| return spot.is_done && !spot.is_faded;
+        let single = self
+            .spots
+            .iter()
+            .filter(|spot| {
+                return if is_below
+                {
+                    can_lie_below(spot)
+                }
+                else
+                {
+                    !can_lie_below(spot) || hovered == Some(Hit::Marker(spot.front)) || spot.brought_out(spotlight, map).is_some()
+                };
+            })
+            .filter_map(|spot| return self.drawn_alone(spot, map, spotlight));
+        let from_bubbles = if is_below { None } else { Some(self.out_of_bubbles(map, spotlight)) };
+        let mut drawn: Vec<DrawnSpot<'_>> = single.chain(from_bubbles.into_iter().flatten()).collect();
         drawn.retain(|drawn| return area.contains(drawn.point) && drawn.lies_below_names(hovered) == is_below);
         drawn.sort_by_key(DrawnSpot::layer);
         for DrawnSpot { spot, marker, point, grown, opacity, out } in drawn
