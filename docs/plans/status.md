@@ -6461,3 +6461,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   tests were fixed (a mark whose category is not in the checklist gets a kind of its own), the clippy arithmetic
   and index lints were cleared in the codec, world crates, phone map and desktop tests, and the FLIGHT hint was
   shortened to its limit — committed and pushed to dev (b443d45cc).
+
+- GTA V material probe: `hw1_01_decalsa` holds the hash of `decal` at 0x19450, as the emissive drawables hold the hash
+  of `emissive`: drawables name their shader or material, not their texture, which is why no texture-name hash is
+  found in them. The full workspace test suite (`cargo test --locked --workspace --all-targets`) passes.
