@@ -18,6 +18,9 @@ const WORKERS: usize = 2;
 /// only a handful are left to do.
 const MOST_PENDING: usize = 4;
 
+/// How long thumbnail textures are kept after none of them was asked for.
+const KEEP_UNUSED: Duration = Duration::from_secs(30);
+
 /// How the decoded thumbnails are kept on the graphics card. The scaled ones are lossy, like
 /// the compressed map tiles, and chosen by `SA_MOD_MANAGER_THUMBNAIL_STORAGE` or by
 /// `--view thumbnails=<name>` so their quality and memory can be compared.
@@ -187,6 +190,8 @@ pub(crate) struct ThumbnailCache
     finished: Option<Receiver<LoadedThumb>>,
     /// How many thumbnails are with the workers, or waiting for them.
     pending: usize,
+    /// When a thumbnail was asked for last.
+    last_used: Option<Instant>,
     strategy: Arc<dyn ThumbnailStorageStrategy>,
 }
 
@@ -194,7 +199,7 @@ impl Default for ThumbnailCache
 {
     fn default() -> Self
     {
-        return Self { entries: BTreeMap::new(), workers: None, finished: None, pending: 0, strategy: thumbnail_strategy_from_environment() };
+        return Self { entries: BTreeMap::new(), workers: None, finished: None, pending: 0, last_used: None, strategy: thumbnail_strategy_from_environment() };
     }
 }
 
@@ -217,6 +222,7 @@ impl ThumbnailCache
         path: &Path,
     ) -> Option<&egui::TextureHandle>
     {
+        self.last_used = Some(Instant::now());
         self.take_finished(ctx);
         let now = Instant::now();
         let is_due = match self.entries.get(path)
@@ -338,6 +344,18 @@ impl ThumbnailCache
     {
         self.entries.retain(|path, _| path.is_file());
     }
+
+    /// Let go of every thumbnail after none was asked for a while: another page is open or
+    /// the window is hidden behind the game, and the pictures are read again when they are
+    /// wanted.
+    pub(crate) fn let_go_unused(&mut self)
+    {
+        if self.last_used.is_some_and(|used| return used.elapsed() >= KEEP_UNUSED)
+        {
+            self.entries.clear();
+            self.last_used = None;
+        }
+    }
 }
 
 /// Decode one thumbnail file into the picture egui takes, as the strategy keeps it.
@@ -422,5 +440,8 @@ mod tests
         std::fs::remove_file(&path).expect("the test picture is removed");
         cache.retain_existing();
         assert!(cache.get_or_load(&context, &path).is_none());
+        cache.last_used = Instant::now().checked_sub(KEEP_UNUSED.saturating_mul(2));
+        cache.let_go_unused();
+        assert!(cache.entries.is_empty(), "a picture not asked for a while is let go");
     }
 }

@@ -257,8 +257,9 @@ impl eframe::App for ManagerWindow
         {
             keep_focus(context);
             // Hidden behind the game or the taskbar for a while: let go of the map's tiles
-            // so the game has the memory and the graphics card's room.
+            // and the thumbnails so the game has the memory and the graphics card's room.
             self.map_panel.textures.let_go_unused();
+            self.thumbnails.let_go_unused();
             return;
         }
         give_focus_back(context);
@@ -283,6 +284,7 @@ impl eframe::App for ManagerWindow
             self.phone_card(context);
             self.persist_preferences_if_changed(context);
             self.map_panel.textures.let_go_unused();
+            self.thumbnails.let_go_unused();
             self.tick_capture(context);
             return;
         }
@@ -326,6 +328,7 @@ impl eframe::App for ManagerWindow
         self.leaving_question(context);
         self.persist_preferences_if_changed(context);
         self.map_panel.textures.let_go_unused();
+        self.thumbnails.let_go_unused();
         self.tick_capture(context);
     }
 
