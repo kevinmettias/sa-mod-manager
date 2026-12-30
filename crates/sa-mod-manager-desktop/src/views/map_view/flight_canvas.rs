@@ -187,12 +187,15 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let is_driving = panel.live.is_followed;
     let stops_shown = if is_driving { STOPS_WHILE_DRIVING } else { usize::MAX };
     let turf = map.model.territories.as_ref().filter(|_| return !is_driving && is_free && !panel.turf_hidden && is_turf_in_view(&map.turf, placed, canvas));
-    let gangs = turf.zip(windows.floor(canvas)).and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
-    let shades = windows.floor(canvas).filter(|_| return shares.is_shown()).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
+    let floor = windows.floor(canvas);
+    let gangs = turf.zip(floor).and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
+    let shades = floor.filter(|_| return shares.is_shown()).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
     let legend_plate = shades.as_ref().map(|legend| return legend.plate).or(gangs.as_ref().map(|legend| return legend.plate));
     let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
-    let in_its_place: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(top_note.iter().map(|note| return note.plate(&painter))).collect();
-    let turn_sign = TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
+    let turn_sign = (panel.route.is_some() && panel.live.mark().is_some()).then(|| {
+        let in_its_place: Vec<Rect> = controls.all().chain(windows.all()).chain(top_note.iter().map(|note| return note.plate(&painter))).collect();
+        return TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
+    }).flatten();
     let plates: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(small_plate).chain(legend_plate).chain(top_note.iter().map(|note| return note.plate(&painter))).chain([needle]).chain(turn_sign.iter().map(|sign| return sign.plate)).collect();
 
     let live = panel.live.mark();

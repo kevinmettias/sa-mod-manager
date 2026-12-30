@@ -131,13 +131,16 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     // Away from the gangs' ground their numbers would only cover the map.
     let turf = map.model.territories.as_ref().filter(|_| return is_turf_shown);
     let turf_presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), turf.is_some() && is_turf_in_view(&map.turf, placed, canvas));
-    let legend = turf.filter(|_| return turf_presence > 0.0).zip(windows.floor(canvas));
+    let floor = windows.floor(canvas);
+    let legend = turf.filter(|_| return turf_presence > 0.0).zip(floor);
     let seen_at = |height: egui::Rangef| return SmallMap::seen_beside(small.as_ref(), windows.seen_beside_card(canvas, height), height);
     let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
-    let shares_legend = windows.floor(canvas).filter(|_| return shares.is_shown()).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
+    let shares_legend = floor.filter(|_| return shares.is_shown()).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
     let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
-    let in_its_place: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(top_note.iter().map(|note| return note.plate(&painter))).collect();
-    let turn_sign = TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
+    let turn_sign = (panel.route.is_some() && panel.live.mark().is_some()).then(|| {
+        let in_its_place: Vec<Rect> = controls.all().chain(windows.all()).chain(top_note.iter().map(|note| return note.plate(&painter))).collect();
+        return TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
+    }).flatten();
     // Names need not go around marks that nobody sees.
     let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
     let mut obstacles = Obstacles { marks: covered.clone(), plates: controls.all().collect(), faint: marks.below_names(canvas).collect() };

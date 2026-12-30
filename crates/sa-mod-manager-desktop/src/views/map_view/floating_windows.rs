@@ -58,7 +58,7 @@ impl WindowsOverMap
     {
         let route_bar = panel.route.as_ref().and_then(|_| return place_of(context, ROUTE_BAR));
         let has_changes = panel.changes.is_some() || panel.session.is_some() || (panel.land_shown && panel.list_folded);
-        let changes = place_of(context, CHANGES_CARD).filter(|_| return has_changes);
+        let changes = if has_changes { place_of(context, CHANGES_CARD) } else { None };
         return Self { route_bar, card: card_over_map(context, panel, map), changes };
     }
 
