@@ -140,7 +140,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let turn_sign = TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
     // Names need not go around marks that nobody sees.
     let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
-    let mut obstacles = Obstacles { marks: covered.clone(), plates: controls.all(), faint: marks.below_names(canvas).collect() };
+    let mut obstacles = Obstacles { marks: covered.clone(), plates: controls.all().collect(), faint: marks.below_names(canvas).collect() };
     let mut numbers = StopNumbers::default();
     let mut way: Vec<Rect> = Vec::new();
     if let Some(route) = &panel.route
@@ -197,7 +197,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         obstacles.marks.extend(barrier_marks(&map.closed, placed));
     }
     // The map can be dragged from its buttons, but the pointer on one of them is not on the ground.
-    let pointer = response.hover_pos().filter(|pointer| return !controls.all().iter().any(|plate| return plate.contains(*pointer)));
+    let pointer = response.hover_pos().filter(|pointer| return !controls.all().any(|plate| return plate.contains(*pointer)));
     // With Ctrl held the pointer picks ground, whatever lies on it.
     let held_keys = ui.input(|input| return input.modifiers);
     let is_picking = (held_keys.command || panel.land_shown) && !panel.takes_a_place() && !response.dragged();

@@ -100,9 +100,9 @@ impl ControlPlates
         return Self { fold, subjects, places, zoom, ground: map.has_world().then_some(ground) };
     }
 
-    pub(super) fn all(&self) -> Vec<Rect>
+    pub(super) fn all(&self) -> impl Iterator<Item = Rect>
     {
-        return [self.fold, self.subjects, self.places, self.zoom].into_iter().chain(self.ground).collect();
+        return [self.fold, self.subjects, self.places, self.zoom].into_iter().chain(self.ground);
     }
 
     /// Above the column of buttons on the right: the middle of what stands there, for something

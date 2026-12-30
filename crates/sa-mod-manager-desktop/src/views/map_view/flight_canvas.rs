@@ -300,7 +300,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let notices = closed_labels_where(&painter, if is_driving { &[] } else { closed }, |place| return sight.on_screen(flown.on_street(place)), &obstacles);
     obstacles.plates.extend(notices.iter().map(|notice| return notice.plate));
 
-    let pointer = response.hover_pos().filter(|pointer| return !controls.all().iter().chain([&needle]).any(|plate| return plate.contains(*pointer)));
+    let pointer = response.hover_pos().filter(|pointer| return !controls.all().chain([needle]).any(|plate| return plate.contains(*pointer)));
     let place = pointer.and_then(|pointer| return sight.under(pointer));
     // With Ctrl held the pointer picks ground, whatever stands on it.
     let held_keys = ui.input(|input| return input.modifiers);
