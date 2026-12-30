@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sa_mod_manager_world_scene::{Model, PackedTexture, Placed, Shape, World};
 
 use super::drawables::Drawable;
-use super::model_textures::{mesh_texture_names_for, packed_texture, shape_of};
+use super::model_textures::{best_texture_for, packed_texture, shape_of};
 use super::placements::Placement;
 use super::world_textures::WorldTexture;
 use crate::jooat::stat_hash;
@@ -64,26 +64,16 @@ pub fn build_world(placements: &[Placement], drawables: &[Drawable], textures: &
                     }
                     continue;
                 };
-                let named: Vec<&str> = textures.iter().map(|texture| return texture.name.as_str()).collect();
-                let picks = mesh_texture_names_for(&drawable.name, drawable, &named);
-                let mesh_names: Vec<String> = picks.iter().map(|pick| return pick.map_or_else(String::new, str::to_string)).collect();
-                let shape = shape_of(drawable, &mesh_names.join(","));
+                let named: Vec<&WorldTexture> = textures.iter().collect();
+                let texture_name = best_texture_for(&drawable.name, &drawable.textures, &named).map_or_else(String::new, |texture| return texture.name.clone());
+                let shape = shape_of(drawable, &texture_name);
                 let (middle, reach) = bounds(&shape);
-                let mut worn: Vec<&str> = Vec::new();
-                for pick in picks.iter().flatten()
-                {
-                    if worn.contains(pick)
-                    {
-                        continue;
-                    }
-                    worn.push(pick);
-                    if let Some(texture) = textures.iter().find(|texture| return texture.name == *pick)
-                    {
-                        packed.insert(texture.name.clone(), packed_texture(texture));
-                    }
-                }
                 let number = u32::try_from(world.models.len()).unwrap_or(u32::MAX);
-                world.models.push(Model { shape: drawable.name.clone(), textures: worn.join(" "), middle, reach });
+                world.models.push(Model { shape: drawable.name.clone(), textures: texture_name.clone(), middle, reach });
+                if let Some(texture) = textures.iter().find(|texture| return texture.name == texture_name)
+                {
+                    packed.insert(texture_name.clone(), packed_texture(texture));
+                }
                 shapes.insert(drawable.name.clone(), shape);
                 index_of.insert(placement.model, number);
                 number
@@ -120,7 +110,7 @@ mod tests
         return Drawable {
             name: name.to_string(),
             textures: Vec::new(),
-            meshes: vec![DrawableMesh { corners: vec![corner, DrawableCorner { place: [2.0, 0.0, 0.0], ..corner }, DrawableCorner { place: [0.0, 2.0, 0.0], ..corner }], triangles: vec![[0, 1, 2]], textures: Vec::new() }],
+            meshes: vec![DrawableMesh { corners: vec![corner, DrawableCorner { place: [2.0, 0.0, 0.0], ..corner }, DrawableCorner { place: [0.0, 2.0, 0.0], ..corner }], triangles: vec![[0, 1, 2]] }],
         };
     }
 

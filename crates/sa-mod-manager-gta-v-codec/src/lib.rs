@@ -22,7 +22,7 @@ use self::jooat::{jooat_digest, jooat_update};
 pub use self::progress::TABLE_MARKER;
 pub use self::title::{is_save_name, written_at};
 use self::progress::append_progress_table;
-pub use self::world_map::{DRAWING_ARCHIVE, ArchiveScan, BlockForm, BuiltWorld, TextureAt, best_texture_name, best_texture_name_for, best_texture_for, mesh_texture_names_for, scan_archive, Drawable, build_world, best_texture, packed_texture, shape_of, DrawableCorner, DrawableMesh, DrawablePlace, drawable_in_resource, read_archive_drawable_places, read_dictionary_drawable_places, textures_in_dictionary_at, MAP_ARCHIVE, MapIcon, MapImage, Placement, read_archive_drawables, read_dictionary_drawables, read_drawable, read_drawable_at, WorldTexture, read_archive_texture_names, read_archive_textures, read_map_drawing, read_map_icons, read_map_image, read_placements, read_roads, read_texture_dictionary};
+pub use self::world_map::{DRAWING_ARCHIVE, ArchiveScan, BlockForm, BuiltWorld, TextureAt, best_texture_name, best_texture_name_for, best_texture_for, scan_archive, Drawable, build_world, best_texture, packed_texture, shape_of, DrawableCorner, DrawableMesh, DrawablePlace, drawable_in_resource, read_archive_drawable_places, read_dictionary_drawable_places, textures_in_dictionary_at, MAP_ARCHIVE, MapIcon, MapImage, Placement, read_archive_drawables, read_dictionary_drawables, read_drawable, read_drawable_at, WorldTexture, read_archive_texture_names, read_archive_textures, read_map_drawing, read_map_icons, read_map_image, read_placements, read_roads, read_texture_dictionary};
 
 /// The number a model is placed with: the one-at-a-time hash of its name in small letters,
 /// without the `.#dr` or `.#dd` ending of the file.

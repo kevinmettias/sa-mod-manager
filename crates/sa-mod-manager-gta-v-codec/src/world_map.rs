@@ -21,7 +21,7 @@ use std::ops::ControlFlow;
 
 pub use self::drawables::{Drawable, DrawableCorner, DrawableMesh, DrawablePlace, drawable_in_resource, read_archive_drawable_places, read_archive_drawables, read_dictionary_drawable_places, read_dictionary_drawables, read_drawable, read_drawable_at};
 pub use self::map_icons::{MapIcon, read_map_icons};
-pub use self::model_textures::{best_texture, best_texture_for, best_texture_name, best_texture_name_for, mesh_texture_names_for, packed_texture, shape_of};
+pub use self::model_textures::{best_texture, best_texture_for, best_texture_name, best_texture_name_for, packed_texture, shape_of};
 pub use self::placements::{Placement, read_placements};
 pub use self::roads::read_roads;
 pub use self::vector_tiles::{DRAWING_ARCHIVE, read_map_drawing};
