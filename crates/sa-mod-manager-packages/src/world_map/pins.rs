@@ -107,6 +107,11 @@ impl OwnPins
 
     pub fn note(&self, category: &str, item: &str) -> Option<&str>
     {
+        // Building the key asks for a string; with no notes at all none is wanted.
+        if self.notes.is_empty()
+        {
+            return None;
+        }
         return self.notes.get(&item_key(category, item)).map(String::as_str);
     }
 
@@ -125,6 +130,11 @@ impl OwnPins
     /// How an item is hidden, if it is.
     pub fn hiding(&self, category: &str, item: &str) -> Option<Hiding>
     {
+        // Building the key asks for a string; with nothing hidden none is wanted.
+        if self.hidden.is_empty()
+        {
+            return None;
+        }
         return self.hidden.get(&item_key(category, item)).copied();
     }
 
