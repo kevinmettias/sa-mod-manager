@@ -6532,3 +6532,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   city blocks and park, the airport and the docks all carry their textures with no glaring wrong patches; the middle
   lake stays a flat brown as the game's water is not drawn by the satellite painter. Packages (619), world-scene (63)
   and world-flight (10) tests pass on the multi-surface shape wire.
+
+- GTA V: the flat brown lake was looked into. CodeWalker reads the game's water from `common.rpf\data\levels\gta5\waterheight.dat`
+  (a big-endian `WMAP` grid of 50 m cells with river, lake and pool refs, built into quads by `Watermaps.cs`), but
+  the Enhanced edition's `common.rpf` (19 MB, encrypted index) holds no deflate stream that inflates to `WMAP` at any
+  512-byte block, so the water data either moved or changed format; the lake stays ground colour for now.
