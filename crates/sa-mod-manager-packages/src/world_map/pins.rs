@@ -107,10 +107,18 @@ impl OwnPins
 
     pub fn note(&self, category: &str, item: &str) -> Option<&str>
     {
-        // Building the key asks for a string; with no notes at all none is wanted.
+        // Building the key asks for a string; with no notes at all none is wanted, and with
+        // a few of them looking through is cheaper than making one for every place.
         if self.notes.is_empty()
         {
             return None;
+        }
+        if self.notes.len() <= 16
+        {
+            return self.notes.iter().find_map(|(key, note)| {
+                let (known_category, known_item) = key.split_once('/')?;
+                return (known_category == category && known_item == item).then_some(note.as_str());
+            });
         }
         return self.notes.get(&item_key(category, item)).map(String::as_str);
     }
@@ -130,10 +138,18 @@ impl OwnPins
     /// How an item is hidden, if it is.
     pub fn hiding(&self, category: &str, item: &str) -> Option<Hiding>
     {
-        // Building the key asks for a string; with nothing hidden none is wanted.
+        // Building the key asks for a string; with nothing hidden none is wanted, and with
+        // a few hidden items looking through is cheaper than making one for every place.
         if self.hidden.is_empty()
         {
             return None;
+        }
+        if self.hidden.len() <= 16
+        {
+            return self.hidden.iter().find_map(|(key, hiding)| {
+                let (known_category, known_item) = key.split_once('/')?;
+                return (known_category == category && known_item == item).then_some(*hiding);
+            });
         }
         return self.hidden.get(&item_key(category, item)).copied();
     }
