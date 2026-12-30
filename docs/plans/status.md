@@ -6509,3 +6509,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   references) was parsed and tried (`DrawableMesh.textures`, one surface per mesh texture). The repaint wore worse: large
   plain areas and rainbow patches, so it was reverted to the per-model choice; `world_textures` keeps its larger fuel
   budget. The layout is recorded in `docs/formats/gta-v-save.md` ("How a geometry finds its textures").
+
+- GTA V: referenced textures now have to share a word with the model's name, and a plain sheet is chosen before a
+  LOD sheet. Repaint (about 9 min, cached): much the same as the one before — airport, docks, city and county keep
+  their real textures, and the red block downtown and the yellow patch on the west side stay; they come from
+  district sheets whose names do share words with their models, so only the per-geometry binding can settle them.
