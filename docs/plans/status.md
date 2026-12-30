@@ -6455,3 +6455,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - GTA V world codec: a model hash that several drawables carry (LOD levels or a dictionary whose children share
   a name) now takes the drawable with the most corners instead of the first met, so placed models get their
   fullest shape. Module rebuilt.
+
+- The satellite repaint with the most-detailed-drawable choice finished the same as before (11 min 46 s, same
+  picture size): the duplicate-named dictionary children change nothing visible. Then the phone map's two failing
+  tests were fixed (a mark whose category is not in the checklist gets a kind of its own), the clippy arithmetic
+  and index lints were cleared in the codec, world crates, phone map and desktop tests, and the FLIGHT hint was
+  shortened to its limit — committed and pushed to dev (b443d45cc).
