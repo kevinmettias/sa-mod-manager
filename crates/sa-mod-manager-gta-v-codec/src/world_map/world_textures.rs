@@ -6,7 +6,7 @@
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
 
 use super::pixels::{PixelFormat, decode_blocks};
-use super::placements::{MAP_FILE, Placement, placements_in};
+use super::placements::{Placement, placements_in};
 use super::resource::{RESOURCE_HEADER, SYSTEM_PAGE, TextureData, inflate_prefix, system_offset};
 use crate::{read_u16_le, read_u32_le};
 

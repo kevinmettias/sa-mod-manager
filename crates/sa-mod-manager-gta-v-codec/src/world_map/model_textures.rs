@@ -40,6 +40,13 @@ pub fn best_texture<'a>(model: &str, textures: &[&'a WorldTexture]) -> Option<&'
         let lower = texture.name.to_ascii_lowercase();
         return lower.starts_with(&district) && lower.ends_with(suffix);
     }).copied();
+    // A texture that shares three or more words with the model's name is the one it is named for.
+    let sharing = choose_shared(&lower, &district, textures.iter().map(|texture| return texture.name.as_str()));
+    if let Some((name, words)) = sharing
+        && words >= 3
+    {
+        return textures.iter().find(|texture| return texture.name == name).copied();
+    }
     let of_material = if lower.contains("emissive")
     {
         vec![format!("{district}_emissive_shell"), format!("{district}_emissive")]
@@ -63,11 +70,30 @@ pub fn best_texture<'a>(model: &str, textures: &[&'a WorldTexture]) -> Option<&'
     {
         return Some(found);
     }
-    return textures
-        .iter()
-        .filter(|texture| return texture.name.to_ascii_lowercase().starts_with(&district))
-        .min_by_key(|texture| return rank(&texture.name))
-        .copied();
+    let best = sharing.map(|(name, _)| return name).or_else(|| return choose_shared(&lower, &district, textures.iter().map(|texture| return texture.name.as_str())).map(|(name, _)| return name));
+    return best.and_then(|name| return textures.iter().find(|texture| return texture.name == name).copied());
+}
+
+/// The texture of the district whose name shares the most words with the model's, the better
+/// ranked one of the ties, or the first one met among equal ones.
+fn choose_shared<'a>(model: &str, district: &str, names: impl Iterator<Item = &'a str>) -> Option<(&'a str, usize)>
+{
+    let mut best: Option<(&'a str, (usize, u8))> = None;
+    for name in names.filter(|name| return name.to_ascii_lowercase().starts_with(district))
+    {
+        let key = (shared(model, &name.to_ascii_lowercase()), 255_u8.saturating_sub(rank(name)));
+        if best.is_none_or(|(_, held)| return key > held)
+        {
+            best = Some((name, key));
+        }
+    }
+    return best.map(|(name, (words, _))| return (name, words));
+}
+
+/// How many words at the start the model's name and a texture's name have in common.
+fn shared(model: &str, texture: &str) -> usize
+{
+    return model.split('_').zip(texture.split('_')).take_while(|(one, other)| return one == other).count();
 }
 
 /// How well a texture of a district suits a model whose name told nothing more: sheets named for
@@ -117,6 +143,12 @@ pub fn best_texture_name<'a>(model: &str, names: &[&'a str]) -> Option<&'a str>
     {
         return None;
     }
+    let sharing = choose_shared(&lower, &district, names.iter().copied());
+    if let Some((name, words)) = sharing
+        && words >= 3
+    {
+        return Some(name);
+    }
     let of_material: [String; 4] = if lower.contains("emissive")
     {
         [format!("{district}_emissive_shell"), format!("{district}_emissive"), String::new(), String::new()]
@@ -140,11 +172,7 @@ pub fn best_texture_name<'a>(model: &str, names: &[&'a str]) -> Option<&'a str>
     {
         return Some(found);
     }
-    return names
-        .iter()
-        .filter(|name| return name.to_ascii_lowercase().starts_with(&district))
-        .min_by_key(|name| return rank(name))
-        .copied();
+    return sharing.map(|(name, _)| return name).or_else(|| return choose_shared(&lower, &district, names.iter().copied()).map(|(name, _)| return name));
 }
 
 #[cfg(test)]
@@ -164,6 +192,7 @@ mod tests
             texture("hw1_01_superlod"),
             texture("hw1_01_ground_lod"),
             texture("hw1_01_emissive_shell"),
+            texture("hw1_01_wall_lod_001"),
             texture("hw1_02_ground_lod"),
             texture("other"),
         ];
@@ -173,6 +202,7 @@ mod tests
         assert_eq!(name("hw1_01_emissive_a"), Some("hw1_01_emissive_shell"), "an emissive model takes the emissive shell");
         assert_eq!(name("hw1_01_decalsa"), Some("hw1_01_ground_lod"), "a decal takes the ground");
         assert_eq!(name("hw1_01_props_combo06_dslod"), Some("hw1_01_superlod"), "another LOD takes the district's sheet");
+        assert_eq!(name("hw1_01_wall_001"), Some("hw1_01_wall_lod_001"), "a model with a word of its own takes the texture sharing it");
         assert_eq!(name("zz9_99_thing"), None, "nothing of another district is taken");
         let none: [&WorldTexture; 0] = [];
         assert!(best_texture("hw1_01_emissive_a", &none).is_none());
