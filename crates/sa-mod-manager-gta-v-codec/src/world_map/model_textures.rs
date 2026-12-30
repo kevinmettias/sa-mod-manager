@@ -309,19 +309,49 @@ mod tests
     }
 }
 
+/// The texture chosen for each mesh of a drawable, in mesh order: one of the names the mesh's
+/// own material points at that `names` holds, before the one the model's name alone would
+/// guess. A mesh whose material names no texture the scan holds gets the model's texture.
+#[must_use]
+pub fn mesh_texture_names_for<'a>(model: &str, drawable: &Drawable, names: &[&'a str]) -> Vec<Option<&'a str>>
+{
+    let lower = model.to_ascii_lowercase();
+    let model_choice = best_texture_name_for(model, &drawable.textures, names);
+    return drawable
+        .meshes
+        .iter()
+        .map(|mesh| return choose_referenced(&lower, &mesh.textures, names.iter().copied()).or(model_choice))
+        .collect();
+}
+
 /// What the world's view is told of the light on a corner: like the game's own daylight, which is
 /// darker than white so that the textures do not burn out under the sun and the sky together.
 const LIGHT: u8 = 222;
 
 /// The shape of a drawable for the world's view: its meshes' corners and triangles, every
-/// corner with the whole light on it and every triangle on one surface that wears `texture`.
+/// corner with the whole light on it and every triangle on the surface of its mesh's texture.
+/// `texture` is one texture name for the whole drawable, or one name for each mesh set apart
+/// by commas, as the package's module chose them.
 #[must_use]
 pub fn shape_of(drawable: &Drawable, texture: &str) -> Shape
 {
-    let mut shape = Shape { surfaces: vec![Surface { texture: texture.to_string(), color: [u8::MAX; 4], is_solid: true }], ..Shape::default() };
+    let names: Vec<&str> = texture.split(',').collect();
+    let fallback = names.iter().find(|name| return !name.is_empty()).copied().unwrap_or("");
+    let mut shape = Shape::default();
     let finite = |corner: &&super::drawables::DrawableCorner| return corner.place.iter().chain(&corner.texture).all(|part| return part.is_finite());
-    for mesh in &drawable.meshes
+    for (index, mesh) in drawable.meshes.iter().enumerate()
     {
+        let wanted = names.get(index).filter(|name| return !name.is_empty()).copied().unwrap_or(fallback);
+        let surface = match shape.surfaces.iter().position(|held| return held.texture == wanted)
+        {
+            Some(found) => found,
+            None =>
+            {
+                shape.surfaces.push(Surface { texture: wanted.to_string(), color: [u8::MAX; 4], is_solid: true });
+                shape.surfaces.len().saturating_sub(1)
+            }
+        };
+        let surface = u32::try_from(surface).unwrap_or(u32::MAX);
         // A corner that is no number leaves out its triangles: the world view takes only numbers.
         let first = u32::try_from(shape.places.len()).unwrap_or(u32::MAX);
         let mut kept: Vec<Option<u32>> = Vec::with_capacity(mesh.corners.len());
@@ -346,7 +376,7 @@ pub fn shape_of(drawable: &Drawable, texture: &str) -> Shape
             let mapped = triangle.map(|more| return kept.get(usize::from(more)).copied().flatten());
             if let [Some(one), Some(two), Some(three)] = mapped
             {
-                shape.faces.push(Face { corners: [one, two, three], surface: 0 });
+                shape.faces.push(Face { corners: [one, two, three], surface });
             }
         }
     }
@@ -378,6 +408,7 @@ mod shape_tests
             name: "prop".to_string(),
             textures: Vec::new(),
             meshes: vec![super::super::drawables::DrawableMesh {
+                textures: Vec::new(),
                 corners: vec![DrawableCorner { place: [0.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 1.0] }, DrawableCorner { place: [1.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [1.0, 1.0] }, DrawableCorner { place: [0.0, 1.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 0.0] }],
                 triangles: vec![[0, 1, 2]],
             }],
@@ -386,7 +417,20 @@ mod shape_tests
         assert_eq!(shape.places.len(), 3);
         assert_eq!(shape.on_texture[1], [1.0, 1.0]);
         assert_eq!(shape.faces, [Face { corners: [0, 1, 2], surface: 0 }]);
-        assert_eq!(shape.surfaces[0].texture, "prop_tex");
+        let two = Drawable {
+            name: "prop".to_string(),
+            textures: Vec::new(),
+            meshes: vec![
+                super::super::drawables::DrawableMesh { textures: vec!["wall_a".to_string()], corners: drawable.meshes[0].corners.clone(), triangles: vec![[0, 1, 2]] },
+                super::super::drawables::DrawableMesh { textures: vec!["wall_b".to_string()], corners: drawable.meshes[0].corners.clone(), triangles: vec![[0, 1, 2]] },
+            ],
+        };
+        let both = shape_of(&two, "wall_a,wall_b");
+        assert_eq!(both.surfaces.iter().map(|surface| return surface.texture.as_str()).collect::<Vec<_>>(), ["wall_a", "wall_b"]);
+        assert_eq!(both.faces.iter().map(|face| return face.surface).collect::<Vec<_>>(), [0, 1], "each mesh keeps its own surface");
+        let known = ["wall_a", "wall_b", "other"];
+        assert_eq!(mesh_texture_names_for("prop", &two, &known), [Some("wall_a"), Some("wall_b")], "each mesh takes the texture its material points at");
+        assert_eq!(both.surfaces[0].texture, "wall_a");
         let texture = WorldTexture { name: "prop_tex".to_string(), width: 4, height: 4, rgba: vec![0; 64], dictionary: 0, block: 0, packed: vec![1; 8], form: BlockForm::Bc3 };
         let packed = packed_texture(&texture);
         assert_eq!((packed.form, packed.is_open, packed.sizes.len()), (PixelForm::Dxt5, true, 1));
