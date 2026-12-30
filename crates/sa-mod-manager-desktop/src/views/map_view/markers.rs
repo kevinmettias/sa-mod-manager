@@ -249,6 +249,8 @@ pub(super) struct Marks
 {
     pub(super) spots: Vec<Spot>,
     pub(super) bubbles: Vec<Bubble>,
+    /// The categories that have a place on the map, for the list to bring them out.
+    drawn_categories: Arc<BTreeSet<String>>,
     placed: Rect,
     radius: f32,
     /// How near the map is, from 0 with all of it in sight to 1.
@@ -406,7 +408,22 @@ impl Marks
         let closeness = if are_few { 1.0 } else { ((zoom - 1.0) / (CLOSE_ZOOM - 1.0)).clamp(0.0, 1.0) };
         // The way of a route leads to the places themselves, and so does a mark that is moved.
         let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, (placed, radius), (&standing_out, &players)) };
-        return Self { spots, bubbles, placed, radius, closeness, is_named: are_few || zoom >= NAMED_ZOOM, are_few, chosen, next, asides, travel: Travel::default(), seen_as: None };
+        let drawn_categories = drawn_categories_of(&spots, &bubbles, map);
+        return Self {
+            spots,
+            bubbles,
+            drawn_categories: Arc::new(drawn_categories),
+            placed,
+            radius,
+            closeness,
+            is_named: are_few || zoom >= NAMED_ZOOM,
+            are_few,
+            chosen,
+            next,
+            asides,
+            travel: Travel::default(),
+            seen_as: None,
+        };
     }
 
     /// Let the marks come to their places from where they were drawn before.
@@ -826,14 +843,9 @@ const NAMED_ZOOM: f32 = 1.9;
 impl Marks
 {
     /// Which of the categories and shops that are drawn the pointer brings out.
-    pub(super) fn spotlight(&self, context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Spotlight
+    pub(super) fn spotlight(&self, context: &egui::Context, panel: &MapPanelState, _map: &ShownMap) -> Spotlight
     {
-        let single = self.spots.iter().flat_map(|spot| return spot.items.iter().copied());
-        let items = single.chain(self.bubbles.iter().flat_map(Bubble::items));
-        let drawn: BTreeSet<&str> = items.filter_map(|item| return map.model.markers.get(item)).map(|marker| return marker.category.as_str()).collect();
-        let venues: Vec<String> = map.venues().map(VenueKind::id).collect();
-        let drawn = drawn.into_iter().chain(venues.iter().map(String::as_str));
-        return Spotlight::follow(context, (panel.pointed_category.as_deref(), panel.marks_seen), drawn);
+        return Spotlight::follow(context, (panel.pointed_category.as_deref(), panel.marks_seen), self.drawn_categories.iter().map(String::as_str));
     }
 
     /// A place that is in no bubble.
@@ -863,6 +875,15 @@ impl Marks
             });
         });
     }
+}
+
+/// The categories with at least one place drawn, and the kinds of shop that draw.
+fn drawn_categories_of(spots: &[Spot], bubbles: &[Bubble], map: &ShownMap) -> BTreeSet<String>
+{
+    let single = spots.iter().flat_map(|spot| return spot.items.iter().copied());
+    let items = single.chain(bubbles.iter().flat_map(Bubble::items));
+    let markers = items.filter_map(|item| return map.model.markers.get(item)).map(|marker| return marker.category.clone());
+    return markers.chain(map.venues().map(VenueKind::id)).collect();
 }
 
 /// How much a marker wants to be seen: what can be done now the most.
