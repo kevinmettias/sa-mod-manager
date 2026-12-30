@@ -144,6 +144,12 @@ impl DistrictShares
         return shares;
     }
 
+    /// Whether the shades are on the map at all and the legend has to be laid out.
+    pub(super) fn is_shown(&self) -> bool
+    {
+        return self.out > 0.0;
+    }
+
     fn of(panel: &MapPanelState, map: &ShownMap) -> Self
     {
         let mut in_place: BTreeMap<String, Share> = BTreeMap::new();

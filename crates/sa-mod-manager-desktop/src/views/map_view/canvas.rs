@@ -134,7 +134,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let legend = turf.filter(|_| return turf_presence > 0.0).zip(windows.floor(canvas));
     let seen_at = |height: egui::Rangef| return SmallMap::seen_beside(small.as_ref(), windows.seen_beside_card(canvas, height), height);
     let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, floor, seen_at));
-    let shares_legend = windows.floor(canvas).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
+    let shares_legend = windows.floor(canvas).filter(|_| return shares.is_shown()).and_then(|floor| return SharesLegend::of(ui, &painter, (&shares, panel.subject(map)), floor, seen_at));
     let top_note = TopNote::of(panel, map, (canvas, controls.beside_upper_left()), &windows);
     let in_its_place: Vec<Rect> = controls.all().into_iter().chain(windows.all()).chain(top_note.iter().map(|note| return note.plate(&painter))).collect();
     let turn_sign = TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
