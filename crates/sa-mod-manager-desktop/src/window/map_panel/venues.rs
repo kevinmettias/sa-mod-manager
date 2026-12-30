@@ -318,17 +318,19 @@ impl MapPanelState
         {
             return false;
         }
-        let words = SearchWords::new(&self.search);
-        let is_named = !words.is_empty() && words.are_in(chain.name());
+        let search = self.search.trim();
+        let has_words = !search.is_empty();
+        let words = has_words.then(|| return SearchWords::new(search));
+        let is_named = words.as_ref().is_some_and(|words| return words.are_in(chain.name()));
         if chain.venue.goods.is_empty()
         {
-            return words.is_empty() || is_named || self.fitting_spots(chain).next().is_some();
+            return !has_words || is_named || self.fitting_spots(chain).next().is_some();
         }
         return chain.venue.goods.iter().any(|item| {
             return !(self.only_missing && !item.is_open())
                 && !(self.only_now && !item.can_be_done_now())
                 && self.character.as_ref().is_none_or(|character| return item.can_be_done_by(character))
-                && (words.is_empty() || is_named || map.model.fits_search(item, &words));
+                && words.as_ref().is_none_or(|words| return is_named || map.model.fits_search(item, words));
         });
     }
 
@@ -343,11 +345,16 @@ impl MapPanelState
     /// county, and by a search that finds single ones of it and not all.
     pub(crate) fn is_spot_shown(&self, map: &ShownMap, chain: VenueKind<'_>, (index, world): (usize, [f64; 2])) -> bool
     {
-        let words = SearchWords::new(&self.search);
-        let is_found = words.is_empty()
-            || !chain.venue.goods.is_empty()
-            || words.are_in(chain.name())
-            || chain.is_told_of(index, &words);
+        let search = self.search.trim();
+        let is_found = if search.is_empty()
+        {
+            true
+        }
+        else
+        {
+            let words = SearchWords::new(search);
+            !chain.venue.goods.is_empty() || words.are_in(chain.name()) || chain.is_told_of(index, &words)
+        };
         return is_found && self.is_region_shown(map, world);
     }
 
