@@ -126,7 +126,13 @@ fn choose_referenced<'a>(model: &str, referenced: &[String], names: impl Iterato
         {
             continue;
         }
-        let key = (common_words(model, &lower), 255_u8.saturating_sub(rank(name)));
+        let words = common_words(model, &lower);
+        if words == 0
+        {
+            continue;
+        }
+        // A plain sheet before a LOD sheet, and a lower LOD only when it is all that is named.
+        let key = (words, u8::from(!lower.contains("lod")));
         if best.is_none_or(|(_, held)| return key > held)
         {
             best = Some((name, key));
