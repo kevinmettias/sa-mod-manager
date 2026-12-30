@@ -1321,12 +1321,6 @@ impl MapPanelState
         return self.counts_of(map, |_| return true);
     }
 
-    /// How many of those can be done now.
-    pub(crate) fn let_through_now<'m>(&self, map: &'m ShownMap) -> BTreeMap<&'m str, usize>
-    {
-        return self.counts_of(map, MapMarker::can_be_done_now);
-    }
-
     fn counts_of<'m>(&self, map: &'m ShownMap, is_counted: impl Fn(&MapMarker) -> bool) -> BTreeMap<&'m str, usize>
     {
         let mut counts = BTreeMap::new();
@@ -1345,7 +1339,7 @@ impl MapPanelState
     }
 
     /// Whether the filters let a marker be seen, whatever its category.
-    fn lets_through(&self, map: &ShownMap, marker: &MapMarker) -> bool
+    pub(crate) fn lets_through(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
         let is_hidden = (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())

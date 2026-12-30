@@ -21,7 +21,7 @@ use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::progress::{Availability, CategoryProgress, GameGain, ItemStanding};
 use crate::capabilities::world_map::regions::Tally;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 const ROW_HEIGHT: f32 = 40.0;
 const TILE_SIDE: f32 = 24.0;
@@ -77,23 +77,35 @@ struct MarkerConditions<'m>
     lasting: HashSet<&'m str>,
     closed: HashMap<&'m str, &'m ItemStanding>,
     tells_when: bool,
+    /// How many of each category can be done now, among those the filters let through.
+    now: BTreeMap<&'m str, usize>,
 }
 
 impl<'m> MarkerConditions<'m>
 {
-    fn of(map: &'m ShownMap, needs_closed: bool) -> Self
+    fn of(panel: &MapPanelState, map: &'m ShownMap, needs_closed: bool) -> Self
     {
         let away = |standing: &ItemStanding| return if let Availability::Later(waiting) = &standing.availability { waiting.away } else { usize::MAX };
+        let wants_now = counts_now(panel, true);
         let mut lasting = HashSet::new();
         let mut first: HashMap<&str, Option<&ItemStanding>> = HashMap::new();
         let mut tells_when = false;
+        let mut now: BTreeMap<&str, usize> = BTreeMap::new();
         for marker in &map.model.markers
         {
             tells_when |= marker.standing.is_some();
             let standing = Standing::of(marker);
-            if marker.can_be_done_now() && standing != Standing::InVain
+            if marker.can_be_done_now()
             {
-                lasting.insert(marker.category.as_str());
+                if standing != Standing::InVain
+                {
+                    lasting.insert(marker.category.as_str());
+                }
+                if wants_now && panel.lets_through(map, marker)
+                {
+                    let count = now.entry(marker.category.as_str()).or_default();
+                    *count = count.saturating_add(1);
+                }
             }
             if !needs_closed
             {
@@ -113,7 +125,7 @@ impl<'m> MarkerConditions<'m>
             }
         }
         let closed = first.into_iter().filter_map(|(category, opening)| return Some((category, opening?))).collect();
-        return Self { lasting, closed, tells_when };
+        return Self { lasting, closed, tells_when, now };
     }
 }
 
@@ -135,9 +147,9 @@ impl<'m> ListedCategories<'m>
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         // In one region something else may open first.
-        let conditions = MarkerConditions::of(map, tallies.is_none());
+        let conditions = MarkerConditions::of(panel, map, tallies.is_none());
         let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
-        let now = counts_now(panel, conditions.tells_when).then(|| return panel.let_through_now(map));
+        let now = counts_now(panel, conditions.tells_when).then_some(conditions.now);
         let lasting = conditions.lasting;
         let closed = conditions.closed;
         let mut listed = Self { fitting: Vec::new(), goals: 0, idle: Vec::new() };
