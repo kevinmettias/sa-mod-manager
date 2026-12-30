@@ -121,7 +121,7 @@ mod prelude
         copy_file_atomic,
     };
     pub(crate) use crate::workspace::{
-        CowVerifyReport, DisplayRefreshOptions, DeploymentMode, effective_display, read_display_meta,
+        CowVerifyReport, DisplayRefreshOptions, DeploymentMode, effective_display, list_display, read_display_meta,
         refresh_display_metadata, write_display_meta, SaveSession, SaveSetRevision, record_session_game_exit,
         record_session_game_pid, run_managed_save_session, ModOverwriteState, UpdateBatch, UpdatePlan,
         read_update_plan, environment_status, list_update_batches, profile_deployment, read_update_cache,

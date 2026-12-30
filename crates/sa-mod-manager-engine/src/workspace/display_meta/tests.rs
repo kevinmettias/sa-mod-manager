@@ -36,6 +36,26 @@ fn effective_display_prefers_manual_then_provider_then_config()
 }
 
 #[test]
+fn a_list_row_keeps_the_long_text_out_of_its_display()
+{
+    let root = state_root_fixture("list-display");
+    let config = ModConfigJson { id: "mod".to_string(), ..ModConfigJson::default() };
+    let record = ModDisplayRecord {
+        title: Some("A Mod".to_string()),
+        description: Some("A long description that a row does not show.".to_string()),
+        page_url: Some("https://example.invalid/mod".to_string()),
+        ..Default::default()
+    };
+    let full = effective_display(&root, &config, Some(&record), None);
+    let row = list_display(&root, &config, Some(&record), None);
+    assert_eq!((row.title.as_str(), row.summary.as_deref()), (full.title.as_str(), full.summary.as_deref()));
+    assert_eq!(row.thumbnail_path, full.thumbnail_path);
+    assert!(row.description.is_none() && row.page_url.is_none(), "the row does not copy them");
+    assert!(full.description.is_some() && full.page_url.is_some());
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn a_release_page_called_after_its_version_does_not_name_the_mod()
 {
     let root = state_root_fixture("version-title");

@@ -72,7 +72,7 @@ mod prelude
     pub(crate) use sa_mod_manager_engine::reporting::{escape_value, package_id};
     pub(crate) use sa_mod_manager_engine::workspace::{
         CowBuildReport, CowLaunchReport, CowStatus, CowVerifyReport, DisplayBackfillReport, DisplayRefreshOptions, DisplayRefreshReport,
-        DeploymentMode, are_names_outdated, backfill_display_metadata, decode_image_file, effective_display, read_display_meta,
+        DeploymentMode, are_names_outdated, backfill_display_metadata, decode_image_file, effective_display, list_display, read_display_meta,
         refresh_display_metadata, VortexImportOptions, VortexImportReport, import_vortex_downloads, SaveSession,
         SaveSessionEnd, SaveSessionRecovery, SaveSetRevision, SaveSetSummary, preflight_save_session,
         SessionPreflight, record_session_game_exit, record_session_game_pid, run_managed_save_session,

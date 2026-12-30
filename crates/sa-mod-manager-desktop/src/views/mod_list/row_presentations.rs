@@ -3,7 +3,7 @@
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
 use super::{ProfileModEntry, BTreeSet, EffectiveDisplay, PathBuf};
-use crate::prelude::{effective_display, state_directory};
+use crate::prelude::{list_display, state_directory};
 
 impl ManagerWindow
 {
@@ -33,7 +33,7 @@ impl ManagerWindow
                 }
                 let display = match by_id.get(entry.id.as_str()).and_then(|index| return self.state.mods.get(*index))
                 {
-                    Some(item) => effective_display(&state_root, &item.config, self.display_records.get(&entry.id), self.mod_meta.get(&entry.id)),
+                    Some(item) => list_display(&state_root, &item.config, self.display_records.get(&entry.id), self.mod_meta.get(&entry.id)),
                     None => EffectiveDisplay::default(),
                 };
                 let path = display.thumbnail_path.clone();

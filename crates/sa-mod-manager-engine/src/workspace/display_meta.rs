@@ -10,7 +10,7 @@ mod backfill;
 pub use self::store::{are_names_outdated, read_display_meta};
 pub(crate) use self::store::{display_meta_path, write_display_meta};
 use self::store::write_renewed_display_meta;
-pub use self::effective::effective_display;
+pub use self::effective::{effective_display, list_display};
 pub(crate) use self::local_record::{local_record, record_from_texts};
 use self::readme_excerpt::{first_readme_title, first_readme_paragraph, is_title_mod_id_match};
 use self::line_shape::{is_readme_title_shaped, is_instruction_first, is_instruction_shaped, is_mojibake_shaped, is_prose_shaped};

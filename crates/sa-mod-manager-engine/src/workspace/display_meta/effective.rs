@@ -11,6 +11,30 @@ pub fn effective_display(
     meta: Option<&ModMeta>,
 ) -> EffectiveDisplay
 {
+    return merged_display(state_root, config, record, meta, true);
+}
+
+/// The part of the display that a row of a list shows: the title, what stands beside it,
+/// and the thumbnail, without copying a whole description and page address that the row
+/// never reads.
+pub fn list_display(
+    state_root: &Path,
+    config: &ModConfigJson,
+    record: Option<&ModDisplayRecord>,
+    meta: Option<&ModMeta>,
+) -> EffectiveDisplay
+{
+    return merged_display(state_root, config, record, meta, false);
+}
+
+fn merged_display(
+    state_root: &Path,
+    config: &ModConfigJson,
+    record: Option<&ModDisplayRecord>,
+    meta: Option<&ModMeta>,
+    with_long: bool,
+) -> EffectiveDisplay
+{
     // The record is only read, so it is borrowed: copying it for every frame of a list
     // would copy all of its text for nothing.
     let unset = ModDisplayRecord::default();
@@ -48,19 +72,18 @@ pub fn effective_display(
     {
         (humanize_mod_name(&config.id), "derived".to_string())
     };
-    let description = meta
+    let description_text = meta
         .and_then(|meta| meta.description.as_deref())
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(str::to_string)
         .or_else(|| {
             record
                 .description
                 .as_deref()
                 .map(str::trim)
                 .filter(|value| !value.is_empty())
-                .map(str::to_string)
         });
+    let description = with_long.then(|| return description_text.map(str::to_string)).flatten();
     let summary = meta
         .and_then(|meta| meta.summary.as_deref())
         .map(str::trim)
@@ -75,8 +98,7 @@ pub fn effective_display(
                 .map(str::to_string)
         })
         .or_else(|| {
-            description
-                .as_deref()
+            description_text
                 .map(|value| summarize_text(value, SUMMARY_CHARS))
                 .filter(|value| !value.is_empty())
         });
@@ -94,10 +116,17 @@ pub fn effective_display(
         .or_else(|| return told_title.filter(|title| return is_only_a_version(title)).map(str::to_string))
         .or_else(|| return record.version.clone())
         .or_else(|| config.release_version.clone());
-    let page_url = record
-        .page_url
-        .clone()
-        .or_else(|| config.update_source.as_ref().and_then(|source| source.page_url.clone()));
+    let page_url = if with_long
+    {
+        record
+            .page_url
+            .clone()
+            .or_else(|| config.update_source.as_ref().and_then(|source| source.page_url.clone()))
+    }
+    else
+    {
+        None
+    };
     let thumbnail_path = resolve_thumbnail_path(
         state_root,
         meta.and_then(|meta| meta.thumbnail.as_deref()),
