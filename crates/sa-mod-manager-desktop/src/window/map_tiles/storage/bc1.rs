@@ -51,11 +51,10 @@ fn indices_of(pixels: &[Rgba; 16], first: [u8; 3], second: [u8; 3]) -> [u8; 16]
     for (slot, pixel) in indices.iter_mut().zip(pixels.iter())
     {
         let [r, g, b, _] = *pixel;
-        let mut best = (u64::MAX, 0_u8);
+        let mut best = (u32::MAX, 0_u8);
         for (index, shade) in shades.iter().enumerate()
         {
-            let [sr, sg, sb] = *shade;
-            let error = u64::from(r.abs_diff(sr)).pow(2) + u64::from(g.abs_diff(sg)).pow(2) + u64::from(b.abs_diff(sb)).pow(2);
+            let error = rgb_error([r, g, b], *shade);
             if error < best.0
             {
                 best = (error, u8::try_from(index).unwrap_or(0));
@@ -64,6 +63,14 @@ fn indices_of(pixels: &[Rgba; 16], first: [u8; 3], second: [u8; 3]) -> [u8; 16]
         *slot = best.1;
     }
     return indices;
+}
+
+fn rgb_error([r, g, b]: [u8; 3], [sr, sg, sb]: [u8; 3]) -> u32
+{
+    let dr = u32::from(r.abs_diff(sr));
+    let dg = u32::from(g.abs_diff(sg));
+    let db = u32::from(b.abs_diff(sb));
+    return dr * dr + dg * dg + db * db;
 }
 
 /// One BC1 block of 16 pixels.

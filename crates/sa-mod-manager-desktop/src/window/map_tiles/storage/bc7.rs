@@ -11,6 +11,9 @@ pub(super) type Rgba = [u8; 4];
 /// How far along the line the four-bit index of a pixel takes it, of 64.
 const WEIGHTS: [u32; 16] = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
 
+/// The same, from zero to one, so a pixel's place is compared without dividing again.
+const PLACES: [f32; 16] = [0.0, 0.0625, 0.140625, 0.203125, 0.265625, 0.328125, 0.40625, 0.46875, 0.53125, 0.59375, 0.671875, 0.734375, 0.796875, 0.859375, 0.9375, 1.0];
+
 /// The bits of one block, written from the first byte's lowest bit on.
 struct Writing
 {
@@ -128,18 +131,35 @@ fn quantize_ends(low: [f32; 4], high: [f32; 4]) -> Ends
     return best.unwrap_or(Ends { first_high: [0; 4], second_high: [0; 4], low: 0, first: [0; 4], second: [0; 4] });
 }
 
+/// The place whose weight is nearest a point on the line, from zero to fifteen. The
+/// weights are the rounded sixteenths of sixty-four, so only the three nearest a
+/// sixteenth have to be tried.
+fn nearest_place(along: f32) -> u8
+{
+    // cast: allow the point lies between zero and one, so the scaled one too
+    let near = (along * 15.0).floor().clamp(0.0, 15.0) as usize;
+    let mut best = (f32::INFINITY, 0_u8);
+    for index in near.saturating_sub(1)..=(near.saturating_add(1)).min(15)
+    {
+        let at = PLACES.get(index).copied().unwrap_or(0.0);
+        let error = (along - at) * (along - at);
+        if error < best.0
+        {
+            best = (error, u8::try_from(index).unwrap_or(0));
+        }
+    }
+    return best.1;
+}
+
 /// Where every pixel lies along the line between the two continuous colours.
 fn nearest_indices(pixels: &[Rgba; 16], low: [f32; 4], high: [f32; 4]) -> [u8; 16]
 {
     let mut direction = [0.0_f32; 4];
     let mut length = 0.0_f32;
-    for channel in 0..4
+    for (slot, (lo, hi)) in direction.iter_mut().zip(low.iter().zip(high.iter()))
     {
-        let step = high.get(channel).copied().unwrap_or(0.0) - low.get(channel).copied().unwrap_or(0.0);
-        if let Some(slot) = direction.get_mut(channel)
-        {
-            *slot = step;
-        }
+        let step = *hi - *lo;
+        *slot = step;
         length += step * step;
     }
     let mut indices = [0_u8; 16];
@@ -147,28 +167,15 @@ fn nearest_indices(pixels: &[Rgba; 16], low: [f32; 4], high: [f32; 4]) -> [u8; 1
     {
         return indices;
     }
+    let scale = 1.0 / length;
     for (slot, pixel) in indices.iter_mut().zip(pixels.iter())
     {
         let mut along = 0.0_f32;
-        for (channel, value) in pixel.iter().enumerate()
+        for ((value, wanted), step) in pixel.iter().zip(low.iter()).zip(direction.iter())
         {
-            let wanted = low.get(channel).copied().unwrap_or(0.0);
-            let step = direction.get(channel).copied().unwrap_or(0.0);
-            along += (f32::from(*value) - wanted) * step;
+            along += (f32::from(*value) - *wanted) * *step;
         }
-        along = (along / length).clamp(0.0, 1.0);
-        let mut best = (f32::INFINITY, 0_u8);
-        for (index, weight) in WEIGHTS.iter().enumerate()
-        {
-            // cast: allow the weight lies between 0 and 64
-            let t = *weight as f32 / 64.0;
-            let error = (along - t) * (along - t);
-            if error < best.0
-            {
-                best = (error, u8::try_from(index).unwrap_or(0));
-            }
-        }
-        *slot = best.1;
+        *slot = nearest_place((along * scale).clamp(0.0, 1.0));
     }
     return indices;
 }
@@ -182,24 +189,16 @@ fn least_squares(pixels: &[Rgba; 16], indices: &[u8; 16], current: ([f32; 4], [f
     let mut sum_high = [0.0_f32; 4];
     for (pixel, index) in pixels.iter().zip(indices.iter())
     {
-        let weight = WEIGHTS.get(usize::from(*index)).copied().unwrap_or(0);
-        // cast: allow the weight lies between 0 and 64
-        let t = weight as f32 / 64.0;
+        let t = PLACES.get(usize::from(*index)).copied().unwrap_or(0.0);
         let (here, there) = (1.0 - t, t);
         a += here * here;
         b += here * there;
         d += there * there;
-        for (channel, value) in pixel.iter().enumerate()
+        for ((value, low), high) in pixel.iter().zip(sum_low.iter_mut()).zip(sum_high.iter_mut())
         {
             let value = f32::from(*value);
-            if let Some(sum) = sum_low.get_mut(channel)
-            {
-                *sum += here * value;
-            }
-            if let Some(sum) = sum_high.get_mut(channel)
-            {
-                *sum += there * value;
-            }
+            *low += here * value;
+            *high += there * value;
         }
     }
     let determinant = a * d - b * b;
@@ -209,19 +208,12 @@ fn least_squares(pixels: &[Rgba; 16], indices: &[u8; 16], current: ([f32; 4], [f
     }
     let mut low = [0.0_f32; 4];
     let mut high = [0.0_f32; 4];
-    for channel in 0..4
+    for (((slot_low, slot_high), y0), y1) in low.iter_mut().zip(high.iter_mut()).zip(sum_low.iter()).zip(sum_high.iter())
     {
-        let y0 = sum_low.get(channel).copied().unwrap_or(0.0);
-        let y1 = sum_high.get(channel).copied().unwrap_or(0.0);
-        let (wanted_low, wanted_high) = ((y0 * d - y1 * b) / determinant, (a * y1 - b * y0) / determinant);
-        if let Some(slot) = low.get_mut(channel)
-        {
-            *slot = wanted_low.clamp(0.0, 255.0);
-        }
-        if let Some(slot) = high.get_mut(channel)
-        {
-            *slot = wanted_high.clamp(0.0, 255.0);
-        }
+        let wanted_low = (*y0 * d - *y1 * b) / determinant;
+        let wanted_high = (a * *y1 - b * *y0) / determinant;
+        *slot_low = wanted_low.clamp(0.0, 255.0);
+        *slot_high = wanted_high.clamp(0.0, 255.0);
     }
     return (low, high);
 }
@@ -246,18 +238,38 @@ pub(super) fn encode_block(pixels: &[Rgba; 16]) -> [u8; 16]
         // cast: allow a channel lies between 0 and 255
         return 0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b) + 0.02 * f32::from(a);
     };
-    let darkest = pixels.iter().min_by(|one, other| return brightness(one).total_cmp(&brightness(other))).copied().unwrap_or([0; 4]);
-    let lightest = pixels.iter().max_by(|one, other| return brightness(one).total_cmp(&brightness(other))).copied().unwrap_or([0; 4]);
+    let (mut darkest, mut lightest) = (0_usize, 0_usize);
+    let (mut dark_value, mut light_value) = (f32::INFINITY, f32::NEG_INFINITY);
+    for (index, pixel) in pixels.iter().enumerate()
+    {
+        let value = brightness(pixel);
+        if value < dark_value
+        {
+            dark_value = value;
+            darkest = index;
+        }
+        if value > light_value
+        {
+            light_value = value;
+            lightest = index;
+        }
+    }
     let as_float = |pixel: Rgba| -> [f32; 4] {
         let [r, g, b, a] = pixel;
         return [f32::from(r), f32::from(g), f32::from(b), f32::from(a)];
     };
-    let mut low = as_float(darkest);
-    let mut high = as_float(lightest);
+    let mut low = as_float(pixels.get(darkest).copied().unwrap_or([0; 4]));
+    let mut high = as_float(pixels.get(lightest).copied().unwrap_or([0; 4]));
     for _ in 0..3
     {
         let indices = nearest_indices(pixels, low, high);
-        (low, high) = least_squares(pixels, &indices, (low, high));
+        let (next_low, next_high) = least_squares(pixels, &indices, (low, high));
+        let change = next_low.iter().zip(low.iter()).chain(next_high.iter().zip(high.iter())).map(|(now, before)| return (now - before).abs()).fold(0.0_f32, f32::max);
+        (low, high) = (next_low, next_high);
+        if change < 0.25
+        {
+            break;
+        }
     }
     let ends = quantize_ends(low, high);
     let mut indices = integer_indices(pixels, ends.first, ends.second);
