@@ -9,6 +9,7 @@ use super::category_spotlight::Spotlight;
 use super::mark_motion::beat;
 use super::markers::{Marks, Spot, at_opacity};
 use super::super::super::window::{MapPanelState, ShownMap, VenueKind};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MapMarker;
 
 /// More places than these are not few.
@@ -125,8 +126,9 @@ pub(super) fn follow_search(context: &Context, panel: &mut MapPanelState, map: &
         return;
     }
     keep(true, last.since);
-    let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker));
-    let sold = map.venues().filter(|chain| return panel.shows_venue(map, *chain)).flat_map(VenueKind::worlds);
+    let words = (!search.is_empty()).then(|| return SearchWords::new(search));
+    let shown = map.model.markers.iter().filter(|marker| return panel.shows_with(map, marker, words.as_ref()));
+    let sold = map.venues().filter(|chain| return panel.shows_venue_with(map, *chain, words.as_ref())).flat_map(VenueKind::worlds);
     let sold = sold.filter(|world| return panel.is_region_shown(map, *world)).filter_map(|world| return map.place_of(world));
     let places = shown.filter_map(|marker| return map.place(marker)).chain(sold);
     let places: Vec<egui::Pos2> = places.map(|at| return placed.lerp_inside(at.to_vec2())).collect();

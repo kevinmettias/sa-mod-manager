@@ -62,7 +62,9 @@ fn gather<Thing>(things: &mut [Thing], name: impl Fn(&Thing) -> Option<String>)
 pub(super) fn listed_venues<'m>(panel: &MapPanelState, map: &'m ShownMap) -> Vec<VenueKind<'m>>
 {
     let is_there = |chain: &VenueKind<'_>| return chain.worlds().any(|world| return panel.is_region_shown(map, world));
-    let mut listed: Vec<VenueKind<'_>> = map.venues().filter(|chain| return panel.lets_venue_through(map, *chain) && is_there(chain)).collect();
+    let search = panel.search.trim();
+    let words = (!search.is_empty()).then(|| return SearchWords::new(search));
+    let mut listed: Vec<VenueKind<'_>> = map.venues().filter(|chain| return panel.lets_venue_through_with(map, *chain, words.as_ref()) && is_there(chain)).collect();
     gather(&mut listed, heading_of);
     return listed;
 }
@@ -300,7 +302,8 @@ fn count_in_words(panel: &MapPanelState, chain: VenueKind<'_>) -> String
 {
     let all = chain.places.places.len();
     let fitting = panel.fitting_spots(chain).count();
-    let is_named = SearchWords::new(&panel.search).are_in(chain.name());
+    let search = panel.search.trim();
+    let is_named = search.is_empty() || SearchWords::new(search).are_in(chain.name());
     return if fitting == 0 || is_named { format!("{all} on the map") } else { format!("{fitting} of {all} fit") };
 }
 

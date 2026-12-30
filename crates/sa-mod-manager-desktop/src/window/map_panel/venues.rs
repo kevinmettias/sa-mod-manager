@@ -322,7 +322,7 @@ impl MapPanelState
         return self.lets_venue_through_with(map, chain, None);
     }
 
-    fn lets_venue_through_with(&self, map: &ShownMap, chain: VenueKind<'_>, words: Option<&SearchWords>) -> bool
+    pub(crate) fn lets_venue_through_with(&self, map: &ShownMap, chain: VenueKind<'_>, words: Option<&SearchWords>) -> bool
     {
         // Nobody of the story gives what is sold.
         if self.person.is_some()
