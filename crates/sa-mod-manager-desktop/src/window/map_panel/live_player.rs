@@ -141,7 +141,7 @@ fn watch(watched: &Mutex<Watched>, root: &Path, programs: &[LiveProgram], contex
         {
             game = None;
         }
-        {
+        let pause = {
             let mut watched = watched.lock().unwrap_or_else(PoisonError::into_inner);
             if Instant::now() > watched.until
             {
@@ -158,8 +158,11 @@ fn watch(watched: &Mutex<Watched>, root: &Path, programs: &[LiveProgram], contex
                 watched.counts = counts.map(Arc::new);
                 context.request_repaint_after(watched.pause);
             }
-        }
-        std::thread::sleep(if game.is_some() { LOOK } else { LOOK_FOR_GAME });
+            watched.pause
+        };
+        // While the game lies over the window, the game is asked no more often than the
+        // window is drawn: less reading of its memory while somebody plays.
+        std::thread::sleep(if game.is_some() { pause.max(LOOK) } else { LOOK_FOR_GAME });
     }
 }
 
