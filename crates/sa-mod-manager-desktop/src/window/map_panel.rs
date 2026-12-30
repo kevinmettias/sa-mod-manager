@@ -1317,20 +1317,26 @@ impl MapPanelState
     /// Whether a marker is one of those the list is about, done or not.
     pub(crate) fn counts(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
-        return !self.hidden_categories.contains(&marker.category) && self.is_asked_for(map, marker);
+        return !self.hidden_categories.contains(&marker.category) && self.is_asked_for(map, marker, None);
     }
 
     /// Whether the filters let a marker be seen, whatever its category.
     pub(crate) fn lets_through(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
+        return self.lets_through_with(map, marker, None);
+    }
+
+    /// The same, with the search words worked out once for a row of markers.
+    pub(crate) fn lets_through_with(&self, map: &ShownMap, marker: &MapMarker, words: Option<&SearchWords>) -> bool
+    {
         let is_hidden = (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())
             || self.pins.hiding(marker) == Some(Hiding::Invisible);
-        return !is_hidden && self.is_asked_for(map, marker);
+        return !is_hidden && self.is_asked_for(map, marker, words);
     }
 
     /// Whether it fits what was chosen in the list, however far the player is with it.
-    fn is_asked_for(&self, map: &ShownMap, marker: &MapMarker) -> bool
+    fn is_asked_for(&self, map: &ShownMap, marker: &MapMarker, words: Option<&SearchWords>) -> bool
     {
         if marker.is_left_out
             || (self.person.is_some() && self.person != marker.person)
@@ -1344,8 +1350,17 @@ impl MapPanelState
         {
             return true;
         }
-        let words = SearchWords::new(&self.search);
-        return map.model.fits_search(marker, &words)
+        let made;
+        let words = match words
+        {
+            Some(words) => words,
+            None =>
+            {
+                made = SearchWords::new(&self.search);
+                &made
+            }
+        };
+        return map.model.fits_search(marker, words)
             || self.pins.note(&marker.category, &marker.item_id).is_some_and(|note| return words.are_in(note));
     }
 

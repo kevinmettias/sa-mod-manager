@@ -20,6 +20,7 @@ use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::progress::{Availability, CategoryProgress, GameGain, ItemStanding};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::regions::Tally;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -98,12 +99,14 @@ impl<'m> MarkerConditions<'m>
         let mut wanted: BTreeMap<&str, usize> = BTreeMap::new();
         let mut now: BTreeMap<&str, usize> = BTreeMap::new();
         let mut shown = 0_usize;
+        let search = panel.search.trim();
+        let words = (!search.is_empty()).then(|| return SearchWords::new(search));
         for marker in &map.model.markers
         {
             tells_when |= marker.standing.is_some();
             let standing = Standing::of(marker);
             let can_be_done_now = marker.can_be_done_now();
-            let is_through = panel.lets_through(map, marker);
+            let is_through = panel.lets_through_with(map, marker, words.as_ref());
             if is_through && panel.shows_category(marker.category.as_str())
             {
                 shown = shown.saturating_add(1);
