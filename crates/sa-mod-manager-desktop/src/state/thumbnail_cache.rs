@@ -13,6 +13,136 @@ const CHECK_EVERY: Duration = Duration::from_secs(2);
 /// can be running beside the window.
 const WORKERS: usize = 2;
 
+/// How the decoded thumbnails are kept on the graphics card. The scaled ones are lossy, like
+/// the compressed map tiles, and chosen by `SA_MOD_MANAGER_THUMBNAIL_STORAGE` or by
+/// `--view thumbnails=<name>` so their quality and memory can be compared.
+pub(crate) trait ThumbnailStorageStrategy: Send + Sync
+{
+    /// Its name, for the settings and for telling the strategies apart.
+    fn id(&self) -> &'static str;
+
+    /// The longest side a kept thumbnail may have, in pixels. One that is larger is
+    /// halved until it fits.
+    fn limit(&self) -> usize;
+
+    /// The picture as this strategy keeps it.
+    fn prepare(&self, image: egui::ColorImage) -> egui::ColorImage
+    {
+        let limit = self.limit();
+        let mut image = image;
+        while image.width().max(image.height()) > limit.max(1)
+        {
+            image = halve(image);
+        }
+        return image;
+    }
+}
+
+/// The full normalized thumbnail, up to 512 pixels a side: the pixels as they are.
+pub(crate) struct FullThumbnails;
+
+impl ThumbnailStorageStrategy for FullThumbnails
+{
+    fn id(&self) -> &'static str
+    {
+        return "full";
+    }
+
+    fn limit(&self) -> usize
+    {
+        return 512;
+    }
+}
+
+/// Halved thumbnails, up to 256 pixels a side: four times less memory, still sharp where a
+/// row or the overview shows them.
+pub(crate) struct HalfThumbnails;
+
+impl ThumbnailStorageStrategy for HalfThumbnails
+{
+    fn id(&self) -> &'static str
+    {
+        return "half";
+    }
+
+    fn limit(&self) -> usize
+    {
+        return 256;
+    }
+}
+
+/// Quartered thumbnails, up to 128 pixels a side: sixteen times less memory, softer where
+/// one is shown large.
+pub(crate) struct QuarterThumbnails;
+
+impl ThumbnailStorageStrategy for QuarterThumbnails
+{
+    fn id(&self) -> &'static str
+    {
+        return "quarter";
+    }
+
+    fn limit(&self) -> usize
+    {
+        return 128;
+    }
+}
+
+/// The strategy of this name, or none when there is none.
+pub(crate) fn thumbnail_strategy_by_name(name: &str) -> Option<Arc<dyn ThumbnailStorageStrategy>>
+{
+    return match name.trim().to_ascii_lowercase().as_str()
+    {
+        "full" | "lossless" | "none" => Some(Arc::new(FullThumbnails)),
+        "half" | "near-lossless" => Some(Arc::new(HalfThumbnails)),
+        "quarter" | "small" | "fast" => Some(Arc::new(QuarterThumbnails)),
+        _ => None,
+    };
+}
+
+/// The strategy the environment asks for, and the full one when it asks for none.
+pub(crate) fn thumbnail_strategy_from_environment() -> Arc<dyn ThumbnailStorageStrategy>
+{
+    let chosen = std::env::var("SA_MOD_MANAGER_THUMBNAIL_STORAGE").ok().and_then(|name| return thumbnail_strategy_by_name(&name));
+    return chosen.unwrap_or_else(|| return Arc::new(FullThumbnails));
+}
+
+/// One half-size picture: each pixel the average of the two by two block it stands for,
+/// clipped at the sides when there are odd pixels left. The colours are premultiplied, so
+/// averaging them keeps the edges of a see-through picture clean.
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn halve(image: egui::ColorImage) -> egui::ColorImage
+{
+    let [width, height] = image.size;
+    let [new_width, new_height] = [width.div_ceil(2).max(1), height.div_ceil(2).max(1)];
+    let mut pixels = Vec::with_capacity(new_width.saturating_mul(new_height));
+    for row in 0..new_height
+    {
+        for column in 0..new_width
+        {
+            let mut sum = [0_u32; 4];
+            let mut count = 0_u32;
+            for down in 0..2
+            {
+                for across in 0..2
+                {
+                    let x = (column * 2 + across).min(width.saturating_sub(1));
+                    let y = (row * 2 + down).min(height.saturating_sub(1));
+                    let pixel = image.pixels.get(y * width + x).copied().unwrap_or_default().to_array();
+                    for (add, value) in sum.iter_mut().zip(pixel)
+                    {
+                        *add += u32::from(value);
+                    }
+                    count += 1;
+                }
+            }
+            let [r, g, b, a] = sum.map(|total| return u8::try_from(total / count.max(1)).unwrap_or(u8::MAX));
+            pixels.push(egui::Color32::from_rgba_premultiplied(r, g, b, a));
+        }
+    }
+    return egui::ColorImage { size: [new_width, new_height], pixels };
+}
+
 struct ThumbnailEntry
 {
     modified: Option<SystemTime>,
@@ -29,6 +159,7 @@ struct ThumbJob
     path: PathBuf,
     modified: Option<SystemTime>,
     context: egui::Context,
+    strategy: Arc<dyn ThumbnailStorageStrategy>,
 }
 
 /// A thumbnail a worker thread has decoded, or `None` when it could not be read.
@@ -44,16 +175,31 @@ struct ThumbWorkers
     jobs: Sender<ThumbJob>,
 }
 
-#[derive(Default)]
 pub(crate) struct ThumbnailCache
 {
     entries: BTreeMap<PathBuf, ThumbnailEntry>,
     workers: Option<ThumbWorkers>,
     finished: Option<Receiver<LoadedThumb>>,
+    strategy: Arc<dyn ThumbnailStorageStrategy>,
+}
+
+impl Default for ThumbnailCache
+{
+    fn default() -> Self
+    {
+        return Self { entries: BTreeMap::new(), workers: None, finished: None, strategy: thumbnail_strategy_from_environment() };
+    }
 }
 
 impl ThumbnailCache
 {
+    /// Thumbnails kept by the strategy of this name (`full`, `half` or `quarter`).
+    pub(crate) fn with_strategy(id: &str) -> Result<Self, String>
+    {
+        let strategy = thumbnail_strategy_by_name(id).ok_or_else(|| return format!("there is no thumbnail storage called `{id}`"))?;
+        return Ok(Self { strategy, ..Self::default() });
+    }
+
     /// Decode a normalized cache image once and keep the texture until the file
     /// changes. Decode failures are remembered so a corrupt image is not retried
     /// every frame. Decoding happens on worker threads; until a picture is ready
@@ -122,7 +268,7 @@ impl ThumbnailCache
                         {
                             return;
                         };
-                        let image = decode_thumb(&job.path);
+                        let image = decode_thumb(&job.path, &job.strategy);
                         if report.send(LoadedThumb { path: job.path, modified: job.modified, image }).is_err()
                         {
                             return;
@@ -134,13 +280,13 @@ impl ThumbnailCache
             self.workers = Some(ThumbWorkers { jobs });
             self.finished = Some(finished);
         }
-        let job = ThumbJob { path: path.to_path_buf(), modified, context: ctx.clone() };
+        let job = ThumbJob { path: path.to_path_buf(), modified, context: ctx.clone(), strategy: Arc::clone(&self.strategy) };
         if let Some(workers) = &self.workers && workers.jobs.send(job).is_ok()
         {
             return;
         }
         // No worker took it: the picture is read here rather than never.
-        let image = decode_thumb(path);
+        let image = decode_thumb(path, &self.strategy);
         if let Some(entry) = self.entries.get_mut(path)
         {
             entry.is_loading = false;
@@ -179,20 +325,63 @@ impl ThumbnailCache
     }
 }
 
-/// Decode one thumbnail file into the picture egui takes.
-fn decode_thumb(path: &Path) -> Option<egui::ColorImage>
+/// Decode one thumbnail file into the picture egui takes, as the strategy keeps it.
+fn decode_thumb(path: &Path, strategy: &Arc<dyn ThumbnailStorageStrategy>) -> Option<egui::ColorImage>
 {
     let decoded = decode_image_file(path).ok()?;
-    return Some(egui::ColorImage::from_rgba_unmultiplied(
+    let image = egui::ColorImage::from_rgba_unmultiplied(
         [decoded.width as usize, decoded.height as usize],
         &decoded.rgba,
-    ));
+    );
+    return Some(strategy.prepare(image));
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    #[allow(clippy::arithmetic_side_effects, clippy::cast_precision_loss)]
+    fn the_thumbnail_strategies_trade_memory_for_sharpness()
+    {
+        let [width, height] = [512_usize, 288];
+        let mut pixels = Vec::with_capacity(width * height);
+        for y in 0..height
+        {
+            for x in 0..width
+            {
+                let wave = ((x as f32 * 0.05).sin() * (y as f32 * 0.07).cos() * 0.5 + 0.5);
+                let r = (40.0 + 180.0 * wave).clamp(0.0, 255.0) as u8;
+                let g = (60.0 + 120.0 * (x as f32 / width as f32)).clamp(0.0, 255.0) as u8;
+                let b = (80.0 + 100.0 * (y as f32 / height as f32)).clamp(0.0, 255.0) as u8;
+                pixels.push(egui::Color32::from_rgb(r, g, b));
+            }
+        }
+        let original = egui::ColorImage { size: [width, height], pixels };
+        let full_bytes = width * height * 4;
+        let mut previous_bytes = usize::MAX;
+        for strategy in [Arc::new(FullThumbnails) as Arc<dyn ThumbnailStorageStrategy>, Arc::new(HalfThumbnails), Arc::new(QuarterThumbnails)]
+        {
+            let prepared = strategy.prepare(original.clone());
+            let bytes = prepared.width() * prepared.height() * 4;
+            assert!(prepared.width().max(prepared.height()) <= strategy.limit());
+            assert!(bytes <= full_bytes && bytes <= previous_bytes, "each step is smaller");
+            if strategy.id() == FullThumbnails.id()
+            {
+                assert_eq!(prepared.size, original.size, "the full strategy keeps the picture as it is");
+            }
+            eprintln!("{}: {}x{}, {} bytes", strategy.id(), prepared.width(), prepared.height(), bytes);
+            previous_bytes = bytes;
+        }
+        assert_eq!(HalfThumbnails.prepare(original.clone()).size, [256, 144], "four times fewer pixels");
+        assert_eq!(QuarterThumbnails.prepare(original).size, [128, 72], "sixteen times fewer pixels");
+        for name in ["full", "lossless", "half", "near-lossless", "quarter", "small", "fast"]
+        {
+            assert!(thumbnail_strategy_by_name(name).is_some(), "{name}");
+        }
+        assert!(thumbnail_strategy_by_name("none-such").is_none());
+    }
 
     #[test]
     fn a_thumbnail_is_decoded_beside_the_window_and_kept()
