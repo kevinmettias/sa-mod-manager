@@ -77,6 +77,8 @@ struct MarkerConditions<'m>
     lasting: HashSet<&'m str>,
     closed: HashMap<&'m str, &'m ItemStanding>,
     tells_when: bool,
+    /// How many of each category the filters let through, whatever its state.
+    wanted: BTreeMap<&'m str, usize>,
     /// How many of each category can be done now, among those the filters let through.
     now: BTreeMap<&'m str, usize>,
 }
@@ -87,21 +89,30 @@ impl<'m> MarkerConditions<'m>
     {
         let away = |standing: &ItemStanding| return if let Availability::Later(waiting) = &standing.availability { waiting.away } else { usize::MAX };
         let wants_now = counts_now(panel, true);
+        let wants_wanted = panel.wanted_word().is_some();
         let mut lasting = HashSet::new();
         let mut first: HashMap<&str, Option<&ItemStanding>> = HashMap::new();
         let mut tells_when = false;
+        let mut wanted: BTreeMap<&str, usize> = BTreeMap::new();
         let mut now: BTreeMap<&str, usize> = BTreeMap::new();
         for marker in &map.model.markers
         {
             tells_when |= marker.standing.is_some();
             let standing = Standing::of(marker);
-            if marker.can_be_done_now()
+            let can_be_done_now = marker.can_be_done_now();
+            let is_through = (wants_wanted || (wants_now && can_be_done_now)) && panel.lets_through(map, marker);
+            if wants_wanted && is_through
+            {
+                let count = wanted.entry(marker.category.as_str()).or_default();
+                *count = count.saturating_add(1);
+            }
+            if can_be_done_now
             {
                 if standing != Standing::InVain
                 {
                     lasting.insert(marker.category.as_str());
                 }
-                if wants_now && panel.lets_through(map, marker)
+                if wants_now && is_through
                 {
                     let count = now.entry(marker.category.as_str()).or_default();
                     *count = count.saturating_add(1);
@@ -125,7 +136,7 @@ impl<'m> MarkerConditions<'m>
             }
         }
         let closed = first.into_iter().filter_map(|(category, opening)| return Some((category, opening?))).collect();
-        return Self { lasting, closed, tells_when, now };
+        return Self { lasting, closed, tells_when, wanted, now };
     }
 }
 
@@ -148,7 +159,7 @@ impl<'m> ListedCategories<'m>
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         // In one region something else may open first.
         let conditions = MarkerConditions::of(panel, map, tallies.is_none());
-        let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
+        let wanted = panel.wanted_word().map(|_| return conditions.wanted);
         let now = counts_now(panel, conditions.tells_when).then_some(conditions.now);
         let lasting = conditions.lasting;
         let closed = conditions.closed;

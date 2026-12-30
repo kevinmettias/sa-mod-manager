@@ -1314,24 +1314,6 @@ impl MapPanelState
         self.outlined = names.filter_map(|name| return map.outlined(name)).collect();
     }
 
-    /// How many items of each category the filters let through, whether the
-    /// category is shown or not.
-    pub(crate) fn let_through<'m>(&self, map: &'m ShownMap) -> BTreeMap<&'m str, usize>
-    {
-        return self.counts_of(map, |_| return true);
-    }
-
-    fn counts_of<'m>(&self, map: &'m ShownMap, is_counted: impl Fn(&MapMarker) -> bool) -> BTreeMap<&'m str, usize>
-    {
-        let mut counts = BTreeMap::new();
-        for marker in map.model.markers.iter().filter(|marker| return is_counted(marker) && self.lets_through(map, marker))
-        {
-            let count: &mut usize = counts.entry(marker.category.as_str()).or_default();
-            *count = count.saturating_add(1);
-        }
-        return counts;
-    }
-
     /// Whether a marker is one of those the list is about, done or not.
     pub(crate) fn counts(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
