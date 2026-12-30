@@ -551,6 +551,25 @@ mod tests
     }
 
     #[test]
+    fn moving_the_player_changes_a_solely_held_map_in_place()
+    {
+        let context = egui::Context::default();
+        let mut panel = MapPanelState::default();
+        panel.show(Ok(sample_map()));
+        let root = Path::new("X:/game");
+        panel.pose_player([0.0, 0.0], None);
+        panel.follow_player(&context, Some(root));
+        // As after a load, the map kept for the next read holds the same map.
+        panel.last_read = panel.map.clone();
+        let before = Arc::as_ptr(panel.map.as_ref().expect("the map"));
+        panel.pose_player([300.0, 0.0], None);
+        panel.follow_player(&context, Some(root));
+        let after = Arc::as_ptr(panel.map.as_ref().expect("the map"));
+        assert_eq!(before, after, "the map is changed where it is, not copied");
+        assert!(panel.last_read.is_none(), "the old read lets go of the map while it changes");
+    }
+
+    #[test]
     fn whoever_looks_at_something_else_no_longer_goes_along()
     {
         let context = egui::Context::default();
