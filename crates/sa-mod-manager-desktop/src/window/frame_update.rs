@@ -256,6 +256,9 @@ impl eframe::App for ManagerWindow
         if self.capture.is_none() && is_out_of_sight(context)
         {
             keep_focus(context);
+            // Hidden behind the game or the taskbar for a while: let go of the map's tiles
+            // so the game has the memory and the graphics card's room.
+            self.map_panel.textures.let_go_unused();
             return;
         }
         give_focus_back(context);
