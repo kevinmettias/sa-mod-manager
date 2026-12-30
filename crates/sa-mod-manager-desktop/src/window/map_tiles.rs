@@ -251,6 +251,8 @@ struct Shared
     bind_group: Option<wgpu::BindGroup>,
     instance_buffer: Option<wgpu::Buffer>,
     instance_capacity: u64,
+    /// The bytes of the last frame's instances, kept to be written over again.
+    instance_bytes: Vec<u8>,
     quad_buffer: Option<wgpu::Buffer>,
     index_buffer: Option<wgpu::Buffer>,
     run: Option<u64>,
@@ -491,8 +493,19 @@ impl Shared
             self.instance_buffer = Some(buffer);
             self.instance_capacity = capacity;
         }
-        let bytes: Vec<u8> = instances.iter().flat_map(|instance| return instance.floats()).flat_map(|number| return number.to_le_bytes()).collect();
+        let mut bytes = std::mem::take(&mut self.instance_bytes);
+        bytes.clear();
+        bytes.reserve(usize::try_from(count).unwrap_or(0).saturating_mul(INSTANCE_BYTES as usize));
+        for instance in instances
+        {
+            for number in instance.floats()
+            {
+                bytes.extend_from_slice(&number.to_le_bytes());
+            }
+        }
         queue.write_buffer(self.instance_buffer.as_ref()?, offset, &bytes);
+        bytes.clear();
+        self.instance_bytes = bytes;
         self.next_instance = end.checked_next_multiple_of(INSTANCE_ALIGN)?;
         return Some((offset, count));
     }

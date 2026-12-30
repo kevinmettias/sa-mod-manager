@@ -10,7 +10,7 @@ use super::TileBatch;
 pub(crate) const DRAW_FLOATS: usize = 20;
 pub(crate) const DRAW_BYTES: u64 = (DRAW_FLOATS * 4) as u64;
 
-pub(super) fn uniform_bytes(batch: &TileBatch, screen: &ScreenDescriptor) -> Vec<u8>
+pub(super) fn uniform_bytes(batch: &TileBatch, screen: &ScreenDescriptor) -> [u8; DRAW_FLOATS * 4]
 {
     let ppp = screen.pixels_per_point;
     // The viewport as egui sets it for the callback: the same rounding and closing to the screen.
@@ -48,5 +48,10 @@ pub(super) fn uniform_bytes(batch: &TileBatch, screen: &ScreenDescriptor) -> Vec
         grading.tone[0], grading.tone[1], grading.tone[2], 0.0,
         grading.color, grading.contrast, batch.opacity, if grading.is_graded { 1.0 } else { 0.0 },
     ];
-    return floats.iter().flat_map(|number| return number.to_le_bytes()).collect();
+    let mut bytes = [0_u8; DRAW_FLOATS * 4];
+    for (chunk, number) in bytes.chunks_exact_mut(4).zip(floats)
+    {
+        chunk.copy_from_slice(&number.to_le_bytes());
+    }
+    return bytes;
 }
