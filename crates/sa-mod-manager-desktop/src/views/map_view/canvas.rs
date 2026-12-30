@@ -140,7 +140,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let turn_sign = TurnSign::of(&painter, (map, panel.route.as_ref()), panel.live.mark(), pos2(canvas.center().x, canvas.top() + OVERLAY_MARGIN), &in_its_place);
     // Names need not go around marks that nobody sees.
     let covered = if shares.is_instead_of_marks() { Vec::new() } else { marks.covered(canvas) };
-    let mut obstacles = Obstacles { marks: covered, plates: controls.all(), faint: marks.below_names(canvas).collect() };
+    let mut obstacles = Obstacles { marks: covered.clone(), plates: controls.all(), faint: marks.below_names(canvas).collect() };
     let mut numbers = StopNumbers::default();
     let mut way: Vec<Rect> = Vec::new();
     if let Some(route) = &panel.route
@@ -156,7 +156,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let useful = UsefulSpots::lay_out(canvas, panel, map, placed, marks.radius());
     let changed = ChangedPlaces::lay_out(canvas, panel, map, placed, marks.radius());
     let mut venues = VenueMarks::lay_out(canvas, panel, map, (placed, shown.zoom), marks.radius());
-    let mut in_the_way = marks.covered(canvas);
+    let mut in_the_way = covered;
     in_the_way.extend(dots_of_players((map, panel.live.mark()), placed));
     venues.step_aside(&in_the_way);
     if !shares.is_instead_of_marks()

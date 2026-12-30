@@ -267,10 +267,10 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let landings = Landings::lay_out(canvas, panel, map, head, marks.radius());
     let useful = UsefulSpots::lay_out_where(canvas, panel, map, foot, marks.radius());
     let mut venues = VenueMarks::lay_out_where(canvas, panel, map, foot, (shown.zoom, marks.radius()));
-    let in_the_way: Vec<Rect> = marks.covered(canvas).into_iter().chain(dots.iter().map(|dot| return Rect::from_center_size(*dot, Vec2::splat(AROUND_PLAYER)))).collect();
+    let covered = if are_marks_seen { marks.covered(canvas) } else { Vec::new() };
+    let in_the_way: Vec<Rect> = covered.iter().copied().chain(dots.iter().map(|dot| return Rect::from_center_size(*dot, Vec2::splat(AROUND_PLAYER)))).collect();
     venues.step_aside(&in_the_way);
     // Names need not go around marks that nobody sees.
-    let covered = if are_marks_seen { marks.covered(canvas) } else { Vec::new() };
     let mut obstacles = Obstacles { marks: covered, plates, faint: marks.below_names(canvas).collect() };
     obstacles.marks.extend(changed.covered());
     if are_marks_seen
