@@ -174,7 +174,8 @@ impl Spot
 pub(super) struct Bubble
 {
     pub(super) middle: Pos2,
-    pub(super) spots: Vec<Spot>,
+    /// The places in it, shared so that reading the cached layout again copies no lists.
+    pub(super) spots: Arc<Vec<Spot>>,
 }
 
 impl Bubble
@@ -184,7 +185,7 @@ impl Bubble
         // cast: allow a map has far fewer places than an f32 counts exactly
         let count = self.spots.len() as f32;
         self.middle = self.middle.lerp(spot.at, 1.0 / (count + 1.0));
-        self.spots.push(spot);
+        Arc::make_mut(&mut self.spots).push(spot);
     }
 
     /// Whether nothing in it can be done now, and something later.
@@ -200,14 +201,18 @@ impl Bubble
         // cast: allow a map has far fewer places than an f32 counts exactly
         let [own, others] = [self.spots.len() as f32, other.spots.len() as f32];
         self.middle = self.middle.lerp(other.middle, others / (own + others));
-        self.spots.extend(other.spots);
+        match Arc::try_unwrap(other.spots)
+        {
+            Ok(spots) => Arc::make_mut(&mut self.spots).extend(spots),
+            Err(shared) => Arc::make_mut(&mut self.spots).extend(shared.iter().cloned()),
+        }
     }
 
     /// The part of the picture its places are in.
     pub(super) fn part(&self) -> Rect
     {
         let mut part = Rect::from_min_max(self.middle, self.middle);
-        for spot in &self.spots
+        for spot in self.spots.iter()
         {
             part.extend_with(spot.at);
         }
@@ -1027,11 +1032,11 @@ fn crowds(spots: Vec<Spot>, reach: f32, apart: impl Fn(Pos2, Pos2) -> f32) -> (V
         match nearest_within(&mut bubbles, spot.at, reach, &apart)
         {
             Some(bubble) => bubble.add(spot),
-            None => bubbles.push(Bubble { middle: spot.at, spots: vec![spot] }),
+            None => bubbles.push(Bubble { middle: spot.at, spots: Arc::new(vec![spot]) }),
         }
     }
     let (bubbles, few): (Vec<Bubble>, Vec<Bubble>) = bubbles.into_iter().partition(|bubble| return bubble.spots.len() >= LEAST_GROUP);
-    return (bubbles, few.into_iter().flat_map(|bubble| return bubble.spots).collect());
+    return (bubbles, few.into_iter().flat_map(|bubble| return Arc::try_unwrap(bubble.spots).unwrap_or_else(|shared| return (*shared).clone())).collect());
 }
 
 fn nearest_within<'b>(bubbles: &'b mut [Bubble], at: Pos2, reach: f32, apart: impl Fn(Pos2, Pos2) -> f32) -> Option<&'b mut Bubble>
@@ -1062,7 +1067,7 @@ fn grouped(spots: Vec<Spot>, size: Vec2, kept_free: &[(Pos2, f32)]) -> (Vec<Spot
     {
         match nearest_within(&mut bubbles, spot.at, GROUP_REACH, apart)
         {
-            Some(bubble) => bubble.spots.push(spot),
+            Some(bubble) => Arc::make_mut(&mut bubble.spots).push(spot),
             None => away.push(spot),
         }
     }
@@ -1100,7 +1105,7 @@ fn left_beside(bubbles: &mut [Bubble], places: Vec<Spot>, apart: impl Fn(Pos2, P
         let over = bubbles.iter_mut().filter(|_| return !spot.is_faded);
         match over.into_iter().find(|bubble| return apart(bubble.middle, spot.at) <= bubble_radius(bubble) + COVERED)
         {
-            Some(bubble) => bubble.spots.push(spot),
+            Some(bubble) => Arc::make_mut(&mut bubble.spots).push(spot),
             None => single.push(spot),
         }
     }
@@ -1326,7 +1331,7 @@ mod tests
             panic!("one bubble, not {}", bubbles.len());
         };
         assert!(bubble.is_waiting());
-        let awake = Bubble { middle: bubble.middle, spots: vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)] };
+        let awake = Bubble { middle: bubble.middle, spots: Arc::new(vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)]) };
         assert!(!awake.is_waiting() && bubble_radius(bubble) < bubble_radius(&awake), "it is the smaller one");
 
         // One thing to do beside two that wait stays what it is.
@@ -1488,7 +1493,7 @@ mod tests
         let spots = spots(&MapPanelState::default(), &map);
         let tags = spots.iter().find(|spot| return spot.items.as_slice() == [0, 1]).expect("both tags are at one place");
         assert_eq!(tags.missing, 1);
-        let shares = shares_of(&map, &Bubble { middle: tags.at, spots: vec![tags.clone()] });
+        let shares = shares_of(&map, &Bubble { middle: tags.at, spots: Arc::new(vec![tags.clone()]) });
         assert_eq!(shares.iter().map(|share| return (share.tally.left(), share.tally.total)).collect::<Vec<_>>(), [(1, 2)]);
     }
 
@@ -1534,7 +1539,7 @@ mod tests
     fn a_bubble_says_what_is_left_of_each_category()
     {
         let map = sample_map();
-        let bubble = Bubble { middle: pos2(0.5, 0.5), spots: vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)] };
+        let bubble = Bubble { middle: pos2(0.5, 0.5), spots: Arc::new(vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)]) };
         let shares = shares_of(&map, &bubble);
         let told: Vec<(&str, usize, usize)> = shares.iter().map(|share| return (share.id.as_str(), share.tally.left(), share.tally.total)).collect();
         // As much is left of both, and this map has no checklist that orders them.

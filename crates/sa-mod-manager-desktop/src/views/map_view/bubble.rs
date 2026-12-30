@@ -1,6 +1,7 @@
 //! How a bubble looks: the number of items that are left there, in a ring that says
 //! at a glance how much is done and what most of the rest is.
 
+use std::sync::Arc;
 use eframe::egui::{self, Color32, Pos2, Stroke, pos2};
 use super::markers::{Bubble, CategoryShare, HOVER_GROWTH, PLATE, PLATE_TEXT, Spot, bubble_radius, shares_of};
 use super::super::icons::arc;
@@ -119,7 +120,7 @@ pub(super) fn draw_sample_bubble(painter: &egui::Painter, map: &ShownMap, at: Po
             spots.push(Spot::sample(at, index, is_waiting));
         }
     }
-    draw_bubble(painter, map, &Bubble { middle: at, spots }, at, [0.0, SAMPLE_SIZE]);
+    draw_bubble(painter, map, &Bubble { middle: at, spots: Arc::new(spots) }, at, [0.0, SAMPLE_SIZE]);
 }
 
 #[cfg(test)]
