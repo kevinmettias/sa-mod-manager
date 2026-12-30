@@ -109,10 +109,15 @@ impl Sky
         let white = DAY_SUNLIGHT;
         let sky_dusk = [0.36_f32, 0.32, 0.44];
         let strength = 0.58 + 0.42 * day;
-        let sunlight = [0, 1, 2].map(|i| return (warm[i] + (white[i] - warm[i]) * day) * strength);
-        let skylight = [0, 1, 2].map(|i| return sky_dusk[i] + (DAY_SKYLIGHT[i] - sky_dusk[i]) * day);
+        let between = |from: [f32; 3], to: [f32; 3], share: f32, scale: f32| {
+            let [a, b, c] = from;
+            let [x, y, z] = to;
+            return [(a + (x - a) * share) * scale, (b + (y - b) * share) * scale, (c + (z - c) * share) * scale];
+        };
+        let sunlight = between(warm, white, day, strength);
+        let skylight = between(sky_dusk, DAY_SKYLIGHT, day, 1.0);
         let horizon = [0.40_f32, 0.34, 0.44];
-        let air = [0, 1, 2].map(|i| return horizon[i] + (DAY_AIR[i] - horizon[i]) * day);
+        let air = between(horizon, DAY_AIR, day, 1.0);
         return Self { toward_sun, sunlight, skylight, air, air_reach: 1.0 };
     }
 

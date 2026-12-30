@@ -24,16 +24,26 @@ fn state_of(marker: &MapMarker) -> State
 pub(crate) fn phone_places(panel: &MapPanelState, map: &ShownMap, title: &str, icons: &BTreeMap<String, usize>) -> Places
 {
     let number = |name: Option<&str>| return name.and_then(|name| return icons.get(name)).copied();
-    // The marks name their kind by its place in this list, so it has all of them.
-    let kinds: Vec<Kind> = map.model.progress.categories.iter().map(|category| {
-        let of_kind = || return map.model.markers.iter().filter(|marker| return marker.category == category.id && !marker.is_left_out);
-        let look = look_of(map, &category.id);
+    // The marks name their kind by its place in this list, so it has all of them: those of the
+    // checklist first, then any kind that only a mark names (a map of made-up marks).
+    let mut ids: Vec<String> = map.model.progress.categories.iter().map(|category| return category.id.clone()).collect();
+    for marker in &map.model.markers
+    {
+        if !ids.contains(&marker.category)
+        {
+            ids.push(marker.category.clone());
+        }
+    }
+    let kinds: Vec<Kind> = ids.iter().map(|id| {
+        let of_kind = || return map.model.markers.iter().filter(|marker| return marker.category == *id && !marker.is_left_out);
+        let look = look_of(map, id);
+        let name = map.model.progress.categories.iter().find(|category| return category.id == *id).map_or_else(|| return id.clone(), |category| return category.name.clone());
         return Kind {
-            name: category.name.clone(),
+            name,
             color: look.color_in_words(),
             icon: number(look.icon_name()),
             sign: look.sign_in_words(),
-            is_shown: panel.shows_category(&category.id),
+            is_shown: panel.shows_category(id),
             done: of_kind().filter(|marker| return marker.state == MarkerState::Done).count(),
             all: of_kind().count(),
         };
@@ -44,7 +54,8 @@ pub(crate) fn phone_places(panel: &MapPanelState, map: &ShownMap, title: &str, i
         {
             return None;
         }
-        let kind = map.model.progress.categories.iter().position(|category| return category.id == marker.category)?;
+        // A mark whose kind the checklist does not list (a map of made-up marks) takes the first kind.
+        let kind = ids.iter().position(|id| return *id == marker.category).unwrap_or(0);
         let icon = number(look_of_marker(map, marker).icon_name());
         let facts = marker.standing.as_ref().map(|standing| return &standing.facts);
         return Some(Mark {
@@ -76,7 +87,8 @@ mod tests
         let told = phone_places(&panel, &map, "A game", &BTreeMap::new());
         let placed = map.model.markers.iter().filter(|marker| return !marker.is_left_out && map.place(marker).is_some()).count();
         assert!(placed > 0);
-        assert_eq!((told.marks.len(), told.kinds.len(), told.title.as_str()), (placed, map.model.progress.categories.len(), "A game"));
+        let kinds: std::collections::BTreeSet<&str> = map.model.markers.iter().map(|marker| return marker.category.as_str()).collect();
+        assert_eq!((told.marks.len(), told.kinds.len(), told.title.as_str()), (placed, kinds.len(), "A game"));
         assert!(told.kinds.iter().all(|kind| return kind.is_shown && kind.color.starts_with('#') && kind.icon.is_none()));
         assert!(told.kinds.iter().all(|kind| return kind.sign.letter.is_empty() != kind.sign.shape.is_empty()), "each has one sign");
         assert!(told.marks.iter().all(|mark| return mark.at.iter().all(|side| return (0.0..=1.0).contains(side))));

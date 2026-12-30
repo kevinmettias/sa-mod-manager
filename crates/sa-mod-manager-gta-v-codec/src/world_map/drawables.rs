@@ -124,9 +124,9 @@ pub fn read_dictionary_drawable_places(bytes: &[u8]) -> Vec<(usize, Drawable)>
         return found;
     }
     let mut at = FIRST_IN_DICTIONARY;
-    while at + 8 <= bytes.len()
+    while at.saturating_add(8) <= bytes.len()
     {
-        if read_u32_le(bytes, at) == Some(DRAWABLE) && read_u32_le(bytes, at + 4) == Some(1)
+        if read_u32_le(bytes, at) == Some(DRAWABLE) && read_u32_le(bytes, at.saturating_add(4)) == Some(1)
             && let Some(drawable) = read_drawable_at(bytes, at)
         {
             found.push((at, drawable));
@@ -162,7 +162,7 @@ pub fn read_archive_drawable_places(archive_size: u64, read: &mut dyn FnMut(u64,
             break;
         };
         let mut at = 0usize;
-        while at + 512 <= chunk.len().min(CHUNK)
+        while at.saturating_add(512) <= chunk.len().min(CHUNK)
         {
             let head = chunk.get(at.saturating_add(RESOURCE_HEADER)..at.saturating_add(512)).map_or_else(Vec::new, |raw| return inflate_prefix(raw, 0x20));
             let kind = read_u32_le(&head, 0);
@@ -223,7 +223,7 @@ pub fn read_archive_drawables(archive_size: u64, read: &mut dyn FnMut(u64, usize
             break;
         };
         let mut at = 0usize;
-        while at + 512 <= chunk.len().min(CHUNK)
+        while at.saturating_add(512) <= chunk.len().min(CHUNK)
         {
             let head = chunk.get(at.saturating_add(RESOURCE_HEADER)..at.saturating_add(512)).map_or_else(Vec::new, |raw| return inflate_prefix(raw, 0x20));
             let kind = read_u32_le(&head, 0);

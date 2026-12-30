@@ -59,7 +59,9 @@ impl SunView
     pub(super) fn is_enough_for(&self, least: &Self) -> bool
     {
         // Another sun throws shadows that are not these.
-        let turned = (0..3).map(|way| return (self.toward[way] - least.toward[way]).abs()).fold(0.0_f32, f32::max);
+        let [a, b, c] = self.toward;
+        let [x, y, z] = least.toward;
+        let turned = [(a - x).abs(), (b - y).abs(), (c - z).abs()].into_iter().fold(0.0_f32, f32::max);
         if turned > 1.0e-3
         {
             return false;

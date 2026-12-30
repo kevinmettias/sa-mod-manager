@@ -249,6 +249,7 @@ impl SwitchedOn
 }
 
 /// Where the player is in the running game, else where they saved.
+#[allow(clippy::arithmetic_side_effects)]
 fn player_on(panel: &MapPanelState, map: &ShownMap) -> Option<Player>
 {
     let Some(mark) = panel.live.mark() else

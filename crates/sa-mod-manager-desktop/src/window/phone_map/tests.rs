@@ -1,3 +1,4 @@
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 //! The map as it goes to a phone, over a line of this PC to itself.
 
 use super::*;

@@ -147,7 +147,7 @@ fn scan_dictionaries(archive_size: u64, read: &mut dyn FnMut(u64, usize) -> Opti
             break;
         };
         let mut at = 0usize;
-        while at + 512 <= chunk.len().min(CHUNK)
+        while at.saturating_add(512) <= chunk.len().min(CHUNK)
         {
             let head = chunk.get(at.saturating_add(RESOURCE_HEADER)..at.saturating_add(512)).map_or_else(Vec::new, |raw| return prefix(raw, 0x20));
             let kind = read_u32_le(&head, 0);
@@ -201,7 +201,7 @@ pub fn scan_archive(archive_size: u64, read: &mut dyn FnMut(u64, usize) -> Optio
             break;
         };
         let mut at = 0usize;
-        while at + 512 <= chunk.len().min(CHUNK)
+        while at.saturating_add(512) <= chunk.len().min(CHUNK)
         {
             let head = chunk.get(at.saturating_add(RESOURCE_HEADER)..at.saturating_add(512)).map_or_else(Vec::new, |raw| return prefix(raw, 0x20));
             let kind = read_u32_le(&head, 0);

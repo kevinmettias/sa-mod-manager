@@ -120,6 +120,8 @@ fn picture_of(shape: &LandShape) -> ColorImage
 #[cfg(test)]
 mod tests
 {
+    #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+
     use super::*;
 
     fn shape(is_land: &[bool], cells: [usize; 2], metres: [f64; 2]) -> LandShape

@@ -73,7 +73,7 @@ hints! {
         when: "Drag the map to compare it with one city after the other. Another click on its line in the list takes it away.",
     }
     FLIGHT = "3D view" {
-        what: "The buildings, bridges and hills of the game itself in the place of the map, with your markers in it. Drag to go somewhere, hold the right button or Shift and drag to turn and lean, and use the wheel to come closer. T turns it on and off. The keys [ and ] move the time of day by an hour, and with Shift by three hours at once; W goes from clear to overcast and fog. Home turns north up again, and Page Up and Page Down lean the view toward the horizon and back up. G looks at the chosen place or the middle of the map from the street, low near the ground and toward the horizon.",
+        what: "The buildings, bridges and hills of the game itself in the place of the map, with your markers in it. Drag to go, right-drag or Shift-drag to turn and lean, wheel to zoom. T on and off; [ ] time of day, W weather, G street view; Home north up.",
         why: "You see how high something lies, what stands around it, and how to get up there.",
         when: "When a marker is on a roof or below a bridge, or just to look at the city.",
     }
