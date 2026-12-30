@@ -112,7 +112,8 @@ impl PackedPicture
     {
         let [width, height] = picture.size;
         let (across, down) = (width.div_ceil(SIDE), height.div_ceil(SIDE));
-        let threads = std::thread::available_parallelism().map_or(1, usize::from).min(down.max(1));
+        // Half the processors at most: a map is read while a game may be running beside it.
+        let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(down.max(1));
         let rows: Vec<usize> = (0..down).collect();
         let squares = std::thread::scope(|scope| {
             let parts = rows.chunks(down.div_ceil(threads).max(1)).map(|rows| {

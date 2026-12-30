@@ -9,7 +9,8 @@ use crate::capabilities::world_map::drawing::{Painting, PictureArea, PlacedDrawi
 pub(super) fn paint_over(picture: &mut ColorImage, drawing: &PlacedDrawing)
 {
     let width = picture.width().max(1);
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    // Half the processors at most: the map may be painted while a game is running.
+    let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2);
     let rows = picture.height().div_ceil(threads).max(1);
     std::thread::scope(|scope| {
         for (index, strip) in picture.pixels.chunks_mut(width.saturating_mul(rows)).enumerate()
