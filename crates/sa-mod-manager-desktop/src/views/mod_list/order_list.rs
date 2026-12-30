@@ -10,7 +10,7 @@ use super::super::hints;
 use super::flags::FlagSources;
 use super::row::{ModRow, ROW_GAP, RowAsk};
 use super::separators::{Divider, DividerAsk, folded_places, group_of};
-use super::{BTreeSet, ProfileModActivation, ProfileModEntry, meta_color};
+use super::{BTreeSet, ProfileModActivation, ProfileModEntry, Separator, meta_color};
 use crate::actions::ContentFocus;
 use crate::theme;
 
@@ -52,10 +52,13 @@ impl ManagerWindow
         }
         // With a filter set, a gap between two rows is no place in the order.
         let can_move = visible.is_none();
-        let separators = if can_move { self.separators.clone() } else { Vec::new() };
-        let folded = folded_places(&separators, &self.collapsed_separators, entries.len());
+        let folded = {
+            let separators: &[Separator] = if can_move { &self.separators } else { &[] };
+            folded_places(separators, &self.collapsed_separators, entries.len())
+        };
         // The pictures need all of `self`, the scans below only a look at it.
         let presentations = self.mod_row_presentations(ui.ctx(), entries, visible, &folded);
+        let separators: &[Separator] = if can_move { &self.separators } else { &[] };
         let flags = FlagSources {
             overwrite: self.content.overwrite.as_ref(),
             content: self.content.flags.as_ref(),
@@ -73,7 +76,7 @@ impl ManagerWindow
                 {
                     let divider = Divider {
                         separator,
-                        group: group_of(&separators, separator, &enabled),
+                        group: group_of(separators, separator, &enabled),
                         is_folded: self.collapsed_separators.contains(&separator.id),
                         count: entries.len(),
                     };
