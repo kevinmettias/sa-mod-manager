@@ -92,7 +92,11 @@ fn texture_names_in(bytes: &[u8], from: usize, own: &str) -> Vec<String>
             && let Some(raw) = bytes.get(name_at..)
         {
             let length = raw.iter().position(|byte| return *byte == 0).unwrap_or(raw.len()).min(MOST_NAME);
-            let text = &raw[..length];
+            let Some(text) = raw.get(..length) else
+            {
+                at = at.saturating_add(4);
+                continue;
+            };
             if !text.is_empty()
                 && text.iter().all(|byte| return (0x21..=0x7e).contains(byte))
             {

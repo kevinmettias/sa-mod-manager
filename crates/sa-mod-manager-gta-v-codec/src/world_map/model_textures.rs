@@ -115,11 +115,18 @@ fn choose_referenced<'a>(model: &str, referenced: &[String], names: impl Iterato
     let mut best: Option<(&'a str, (usize, u8))> = None;
     for name in names
     {
-        if !wanted.contains(&name.to_ascii_lowercase())
+        let lower = name.to_ascii_lowercase();
+        if !wanted.contains(&lower)
         {
             continue;
         }
-        let key = (common_words(model, &name.to_ascii_lowercase()), 255_u8.saturating_sub(rank(name)));
+        // A glowing sheet or a decal sheet is for a model whose name says so, never the surface
+        // of another model that merely shares its shader with it.
+        if (lower.contains("emissive") && !model.contains("emissive")) || (lower.contains("decal") && !model.contains("decal"))
+        {
+            continue;
+        }
+        let key = (common_words(model, &lower), 255_u8.saturating_sub(rank(name)));
         if best.is_none_or(|(_, held)| return key > held)
         {
             best = Some((name, key));
