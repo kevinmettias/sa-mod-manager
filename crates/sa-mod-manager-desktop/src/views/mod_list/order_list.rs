@@ -65,7 +65,7 @@ impl ManagerWindow
             compatibility: self.content.game_compat.as_ref(),
             updates: self.content.updates.as_ref(),
         };
-        let enabled: Vec<bool> = entries.iter().map(|entry| return entry.enabled).collect();
+        let enabled: Vec<bool> = if separators.is_empty() { Vec::new() } else { entries.iter().map(|entry| return entry.enabled).collect() };
         let mut renaming = self.separator_edit.clone();
         let mut landed = None;
         show_faded(ui, egui::ScrollArea::vertical().id_salt("mod_order").auto_shrink([false, false]), |ui| {
