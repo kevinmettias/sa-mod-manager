@@ -9,6 +9,8 @@ use crate::capabilities::world_map::satellite::{Piece, Pyramid, Satellite, TileP
 pub(super) struct Photo
 {
     satellite: Satellite,
+    /// The finest level whose tiles are there already and only have to be read.
+    ready: usize,
     /// The smallest size, which is one tile with its border: it is always there.
     smallest: ColorImage,
     /// The same without the border.
@@ -25,7 +27,8 @@ impl Photo
         let tile = satellite.tile(place).map_err(|reason| return reason.to_string())?;
         let smallest = image(&tile.ok_or("The satellite view has no picture")?);
         let whole = without_border(&smallest);
-        return Ok(Self { satellite, smallest, whole, is_blunt: AtomicBool::new(false) });
+        let ready = satellite.whole_level();
+        return Ok(Self { satellite, ready, smallest, whole, is_blunt: AtomicBool::new(false) });
     }
 
     pub(super) fn whole(&self) -> &ColorImage
@@ -41,12 +44,12 @@ impl Photo
     /// The finest level whose tiles are there already and only have to be read.
     pub(super) fn ready_level(&self) -> usize
     {
-        return self.satellite.whole_level();
+        return self.ready;
     }
 
     pub(super) fn finest(&self) -> usize
     {
-        return if self.is_blunt.load(Ordering::Relaxed) { self.satellite.whole_level() } else { self.pyramid().finest() };
+        return if self.is_blunt.load(Ordering::Relaxed) { self.ready } else { self.pyramid().finest() };
     }
 
     pub(super) fn rest(&self)
