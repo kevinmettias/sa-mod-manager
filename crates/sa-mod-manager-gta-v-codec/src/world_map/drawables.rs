@@ -55,6 +55,10 @@ pub struct DrawableMesh
 {
     pub corners: Vec<DrawableCorner>,
     pub triangles: Vec<[u16; 3]>,
+    /// The texture names the material this geometry draws with points at, in slot order.
+    pub textures: Vec<String>,
+    /// The texture its material names as its diffuse (albedo) sheet, if it names one.
+    pub diffuse: Option<String>,
 }
 
 /// A drawable that was read: its name without the `.#dr` ending, which the model's hash is over,
@@ -71,6 +75,23 @@ pub struct Drawable
 const TEXTURE_OBJECT: u32 = 0x406b_7940;
 const TEXTURE_OBJECT_NAME: usize = 0x28;
 const MOST_NAME: usize = 64;
+/// The shader group of a drawable, the pointer to its material list and the count of materials.
+const SHADER: u32 = 0x406b_b978;
+const SHADER_MATERIALS: usize = 0x10;
+const SHADER_MATERIAL_COUNT: usize = 0x18;
+/// A material (a shader effect with the preset `meta`) and where its texture table, its
+/// parameter table and a model's list of material numbers sit.
+const SHADER_PRESET_META: u32 = 0x6d65_7461;
+const MATERIAL_TEXTURES: usize = 0x10;
+const MATERIAL_PARAMS: usize = 0x20;
+const MODEL_SHADER_MAPPING: usize = 0x20;
+/// The bytes before the parameters in a parameter table: how many buffers, textures and so on.
+const PARAM_INFOS_HEADER: usize = 8;
+const MOST_MATERIALS: usize = 64;
+const MOST_PARAMS: usize = 64;
+const MOST_TEXTURES_IN_MATERIAL: usize = 32;
+/// The parameter names of the diffuse (albedo) sheet of a material in the newer format.
+const DIFFUSE_PARAMS: [u32; 5] = [3_370_697_346, 756_347_250, 3_464_205_966, 934_209_648, 1_220_611_861];
 
 /// The texture names a drawable's texture references point at, between `from` and the next
 /// drawable in the same dictionary. A name is plain text of 1 to 64 printable bytes; the
@@ -80,12 +101,9 @@ fn texture_names_in(bytes: &[u8], from: usize, own: &str) -> Vec<String>
     let mut names: Vec<String> = Vec::new();
     let full = format!("{own}.#dr");
     let mut at = from;
-    while at.saturating_add(4) <= bytes.len()
+    let end = next_drawable_in(bytes, from).unwrap_or(bytes.len());
+    while at.saturating_add(4) <= end
     {
-        if at > from && read_u32_le(bytes, at) == Some(DRAWABLE) && read_u32_le(bytes, at.saturating_add(4)) == Some(1)
-        {
-            break;
-        }
         if read_u32_le(bytes, at) == Some(TEXTURE_OBJECT)
             && let Some(pointer_at) = at.checked_add(TEXTURE_OBJECT_NAME)
             && let Some(name_at) = system_offset(bytes, pointer_at)
@@ -112,6 +130,140 @@ fn texture_names_in(bytes: &[u8], from: usize, own: &str) -> Vec<String>
     return names;
 }
 
+/// Where the next drawable of the same dictionary begins after `from`, if one does.
+fn next_drawable_in(bytes: &[u8], from: usize) -> Option<usize>
+{
+    let mut at = from.checked_add(4)?;
+    while at.saturating_add(8) <= bytes.len()
+    {
+        if read_u32_le(bytes, at) == Some(DRAWABLE) && read_u32_le(bytes, at.saturating_add(4)) == Some(1)
+        {
+            return Some(at);
+        }
+        at = at.saturating_add(4);
+    }
+    return None;
+}
+
+/// The name of the texture a `0x406b7940` texture reference at `object` stands for.
+fn texture_object_name(bytes: &[u8], object: usize) -> Option<String>
+{
+    if read_u32_le(bytes, object)? != TEXTURE_OBJECT
+    {
+        return None;
+    }
+    let name_at = system_offset(bytes, object.checked_add(TEXTURE_OBJECT_NAME)?)?;
+    let raw = bytes.get(name_at..)?;
+    let length = raw.iter().position(|byte| return *byte == 0).unwrap_or(raw.len()).min(MOST_NAME);
+    let text = raw.get(..length)?;
+    if text.is_empty() || !text.iter().all(|byte| return (0x21..=0x7e).contains(byte))
+    {
+        return None;
+    }
+    return Some(String::from_utf8_lossy(text).to_string());
+}
+
+/// The textures of one material of a drawable: the names its texture parameters point at, and
+/// which of them is its diffuse sheet. The material is a shader effect with the preset `meta`:
+/// its texture table is at +0x10 and its parameter table at +0x20; the texture count and the
+/// parameter count head the parameter table, then pairs of parameter name and data, where a
+/// data word whose lowest two bits are zero names a texture by index.
+fn material_textures(bytes: &[u8], entry: usize) -> (Option<String>, Vec<String>)
+{
+    let mut names: Vec<String> = Vec::new();
+    let mut diffuse: Option<String> = None;
+    if entry.checked_add(4).and_then(|field| return read_u32_le(bytes, field)) != Some(SHADER_PRESET_META)
+    {
+        return (diffuse, names);
+    }
+    let (Some(table), Some(infos)) = (
+        entry.checked_add(MATERIAL_TEXTURES).and_then(|field| return system_offset(bytes, field)),
+        entry.checked_add(MATERIAL_PARAMS).and_then(|field| return system_offset(bytes, field)),
+    ) else
+    {
+        return (diffuse, names);
+    };
+    let (Some(texture_count), Some(parameter_count)) = (bytes.get(infos.saturating_add(1)).copied(), bytes.get(infos.saturating_add(4)).copied()) else
+    {
+        return (diffuse, names);
+    };
+    let texture_count = usize::from(texture_count).min(MOST_TEXTURES_IN_MATERIAL);
+    for number in 0..usize::from(parameter_count).min(MOST_PARAMS)
+    {
+        let Some(at) = number.checked_mul(8).and_then(|offset| return infos.checked_add(PARAM_INFOS_HEADER)?.checked_add(offset)) else
+        {
+            break;
+        };
+        let (Some(hash), Some(data)) = (read_u32_le(bytes, at), read_u32_le(bytes, at.saturating_add(4))) else
+        {
+            break;
+        };
+        if data & 0x3 != 0
+        {
+            continue;
+        }
+        let index = usize::try_from((data >> 2) & 0xff).unwrap_or(usize::MAX);
+        if index >= texture_count
+        {
+            continue;
+        }
+        let object = index.checked_mul(8).and_then(|offset| return table.checked_add(offset)).and_then(|word| return system_offset(bytes, word));
+        let Some(name) = object.and_then(|object| return texture_object_name(bytes, object)) else
+        {
+            continue;
+        };
+        if DIFFUSE_PARAMS.contains(&hash) && diffuse.is_none()
+        {
+            diffuse = Some(name.clone());
+        }
+        if !names.contains(&name)
+        {
+            names.push(name);
+        }
+    }
+    return (diffuse, names);
+}
+
+/// The materials of the shader group whose tag lies in `from..to`, each a diffuse sheet name
+/// and its texture names. A model numbers the material of each geometry in its shader mapping.
+fn materials_in(bytes: &[u8], from: usize, to: usize) -> Vec<(Option<String>, Vec<String>)>
+{
+    let mut shader = None;
+    let mut at = from;
+    while at.saturating_add(4) <= to
+    {
+        if read_u32_le(bytes, at) == Some(SHADER)
+        {
+            shader = Some(at);
+            break;
+        }
+        at = at.saturating_add(4);
+    }
+    let Some(shader) = shader else
+    {
+        return Vec::new();
+    };
+    let (Some(list_at), Some(count_at)) = (shader.checked_add(SHADER_MATERIALS), shader.checked_add(SHADER_MATERIAL_COUNT)) else
+    {
+        return Vec::new();
+    };
+    let Some(list) = system_offset(bytes, list_at) else
+    {
+        return Vec::new();
+    };
+    let Some(count) = read_u32_le(bytes, count_at).and_then(|word| return usize::try_from(word & 0xffff).ok()) else
+    {
+        return Vec::new();
+    };
+    let mut all = Vec::new();
+    for index in 0..count.min(MOST_MATERIALS)
+    {
+        let entry = index.checked_mul(8).and_then(|offset| return list.checked_add(offset)).and_then(|word| return system_offset(bytes, word));
+        all.push(entry.map_or_else(|| return (None, Vec::new()), |entry| return material_textures(bytes, entry)));
+    }
+    return all;
+}
+
 /// Read one unpacked drawable that begins at the start of `bytes`. Anything that does not read
 /// as one gives `None`; a geometry that does not read is left out, and the rest is given.
 #[must_use]
@@ -133,22 +285,53 @@ pub fn read_drawable_at(bytes: &[u8], at: usize) -> Option<Drawable>
     let raw = bytes.get(name_at..)?.split(|byte| return *byte == 0).next()?;
     let full = String::from_utf8_lossy(raw).to_string();
     let name = full.strip_suffix(".#dr").or_else(|| return full.strip_suffix(".#dd")).map_or(full.clone(), str::to_string);
-    let mut meshes = Vec::new();
+    let mut numbered: Vec<(DrawableMesh, usize)> = Vec::new();
     for model in behind_a_header(bytes, at.checked_add(MODELS_POINTER)?, MOST_MODELS)
     {
         let Some(list_at) = model.checked_add(MODEL_GEOMETRIES) else
         {
             continue;
         };
-        for geometry in directly(bytes, list_at, MOST_GEOMETRIES)
+        let mapping = model.checked_add(MODEL_SHADER_MAPPING).and_then(|field| return system_offset(bytes, field));
+        for (number, geometry) in directly(bytes, list_at, MOST_GEOMETRIES).into_iter().enumerate()
         {
             if let Some(mesh) = geometry_at(bytes, geometry)
             {
-                meshes.push(mesh);
+                let material = mapping
+                    .and_then(|mapping| return number.checked_mul(2)?.checked_add(mapping))
+                    .and_then(|cell| return read_u16_le_at(bytes, cell))
+                    .map_or(0, usize::from);
+                numbered.push((mesh, material));
             }
         }
     }
-    let textures = texture_names_in(bytes, at, &name);
+    let end = next_drawable_in(bytes, at).unwrap_or(bytes.len());
+    let materials = materials_in(bytes, at, end);
+    let mut meshes = Vec::with_capacity(numbered.len());
+    for (mut mesh, material) in numbered
+    {
+        if let Some((diffuse, names)) = materials.get(material)
+        {
+            mesh.diffuse = diffuse.clone();
+            mesh.textures = names.clone();
+        }
+        meshes.push(mesh);
+    }
+    let mut textures = Vec::new();
+    for mesh in &meshes
+    {
+        for texture in mesh.diffuse.iter().chain(&mesh.textures)
+        {
+            if !texture.eq_ignore_ascii_case(&name) && !texture.eq_ignore_ascii_case(&full) && !textures.contains(texture)
+            {
+                textures.push(texture.clone());
+            }
+        }
+    }
+    if textures.is_empty()
+    {
+        textures = texture_names_in(bytes, at, &name);
+    }
     return Some(Drawable { name, meshes, textures });
 }
 
@@ -363,7 +546,7 @@ fn geometry_at(bytes: &[u8], at: usize) -> Option<DrawableMesh>
         .filter_map(|triangle| return triangle.chunks_exact(2).map(|part| return Some(u16::from_le_bytes(part.try_into().ok()?))).collect::<Option<Vec<u16>>>())
         .filter_map(|three| return match three.as_slice() { [a, b, c] if [a, b, c].iter().all(|i| return usize::from(**i) < corner_count) => Some([*a, *b, *c]), _ => None })
         .collect();
-    return (!corners.is_empty() && !triangles.is_empty()).then_some(DrawableMesh { corners, triangles });
+    return (!corners.is_empty() && !triangles.is_empty()).then_some(DrawableMesh { corners, triangles, textures: Vec::new(), diffuse: None });
 }
 
 fn read_u16_le_at(bytes: &[u8], at: usize) -> Option<u16>

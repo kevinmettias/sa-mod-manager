@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use sa_mod_manager_gta_v_codec::{Drawable, DrawablePlace, Placement, best_texture_name_for, model_hash, packed_texture, read_archive_drawable_places, scan_archive, shape_of, textures_in_dictionary_at};
+use sa_mod_manager_gta_v_codec::{Drawable, DrawablePlace, Placement, mesh_texture_names_for, model_hash, packed_texture, read_archive_drawable_places, scan_archive, shape_of, textures_in_dictionary_at};
 use sa_mod_manager_wasm_codec_guest::answers::{shapes_response, textures_response, world_response};
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::host_files::{contained_file_size, read_contained_range};
@@ -89,11 +89,27 @@ fn assemble(placements: &[Placement], places: &[(String, DrawablePlace)], textur
         {
             continue;
         }
-        let (texture_name, texture_place) = best_texture_name_for(&place.drawable.name, &place.drawable.textures, &all_names)
-            .and_then(|key| return texture_at.get(key))
-            .map_or_else(|| return (String::new(), String::new()), |(other, block, name)| return (name.clone(), format!("{other}:{block}:{name}")));
+        let picks = mesh_texture_names_for(&place.drawable.name, &place.drawable, &all_names);
+        let mesh_names: Vec<String> = picks
+            .iter()
+            .map(|pick| return pick.map_or_else(String::new, |key| return texture_at.get(key).map_or_else(|| return key.to_string(), |(_, _, name)| return name.clone())))
+            .collect();
+        let mut distinct: Vec<&str> = Vec::new();
+        let mut texture_places: Vec<String> = Vec::new();
+        for pick in picks.iter().flatten()
+        {
+            if distinct.contains(pick)
+            {
+                continue;
+            }
+            distinct.push(pick);
+            if let Some((other, block, name)) = texture_at.get(*pick)
+            {
+                texture_places.push(format!("{other}:{block}:{name}"));
+            }
+        }
         let (middle, reach) = bounds(&place.drawable);
-        let model = Model { shape: format!("{archive}:{}:{}:{texture_name}", place.block, place.inner), textures: texture_place, middle, reach };
+        let model = Model { shape: format!("{archive}:{}:{}:{}", place.block, place.inner, mesh_names.join(",")), textures: texture_places.join(" "), middle, reach };
         match index_of.get(&hash)
         {
             Some(&(number, _)) =>
