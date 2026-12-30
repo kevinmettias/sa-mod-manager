@@ -8,6 +8,9 @@
 /// One pixel as the bytes of its colour: red, green, blue and alpha.
 pub(super) type Rgba = [u8; 4];
 
+/// The same pixel as the numbers the fitting reckons with.
+type Point = [f32; 4];
+
 /// How far along the line the four-bit index of a pixel takes it, of 64.
 const WEIGHTS: [u32; 16] = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
 
@@ -151,8 +154,15 @@ fn nearest_place(along: f32) -> u8
     return best.1;
 }
 
+/// One pixel of bytes as the numbers the fitting reckons with.
+fn as_point(pixel: Rgba) -> Point
+{
+    let [r, g, b, a] = pixel;
+    return [f32::from(r), f32::from(g), f32::from(b), f32::from(a)];
+}
+
 /// Where every pixel lies along the line between the two continuous colours.
-fn nearest_indices(pixels: &[Rgba; 16], low: [f32; 4], high: [f32; 4]) -> [u8; 16]
+fn nearest_indices(points: &[Point; 16], low: Point, high: Point) -> [u8; 16]
 {
     let mut direction = [0.0_f32; 4];
     let mut length = 0.0_f32;
@@ -168,12 +178,12 @@ fn nearest_indices(pixels: &[Rgba; 16], low: [f32; 4], high: [f32; 4]) -> [u8; 1
         return indices;
     }
     let scale = 1.0 / length;
-    for (slot, pixel) in indices.iter_mut().zip(pixels.iter())
+    for (slot, point) in indices.iter_mut().zip(points.iter())
     {
         let mut along = 0.0_f32;
-        for ((value, wanted), step) in pixel.iter().zip(low.iter()).zip(direction.iter())
+        for ((value, wanted), step) in point.iter().zip(low.iter()).zip(direction.iter())
         {
-            along += (f32::from(*value) - *wanted) * *step;
+            along += (*value - *wanted) * *step;
         }
         *slot = nearest_place((along * scale).clamp(0.0, 1.0));
     }
@@ -182,23 +192,22 @@ fn nearest_indices(pixels: &[Rgba; 16], low: [f32; 4], high: [f32; 4]) -> [u8; 1
 
 /// The ends of the line that fit these pixels and their places on it best; `current` stays
 /// when the places lie too close together to tell a line from them.
-fn least_squares(pixels: &[Rgba; 16], indices: &[u8; 16], current: ([f32; 4], [f32; 4])) -> ([f32; 4], [f32; 4])
+fn least_squares(points: &[Point; 16], indices: &[u8; 16], current: (Point, Point)) -> (Point, Point)
 {
     let (mut a, mut b, mut d) = (0.0_f32, 0.0_f32, 0.0_f32);
     let mut sum_low = [0.0_f32; 4];
     let mut sum_high = [0.0_f32; 4];
-    for (pixel, index) in pixels.iter().zip(indices.iter())
+    for (point, index) in points.iter().zip(indices.iter())
     {
         let t = PLACES.get(usize::from(*index)).copied().unwrap_or(0.0);
         let (here, there) = (1.0 - t, t);
         a += here * here;
         b += here * there;
         d += there * there;
-        for ((value, low), high) in pixel.iter().zip(sum_low.iter_mut()).zip(sum_high.iter_mut())
+        for ((value, low), high) in point.iter().zip(sum_low.iter_mut()).zip(sum_high.iter_mut())
         {
-            let value = f32::from(*value);
-            *low += here * value;
-            *high += there * value;
+            *low += here * *value;
+            *high += there * *value;
         }
     }
     let determinant = a * d - b * b;
@@ -220,13 +229,9 @@ fn least_squares(pixels: &[Rgba; 16], indices: &[u8; 16], current: ([f32; 4], [f
 
 /// Where every pixel lies along the line between two colours the card builds. The nearest
 /// place along the line is the nearest shade too, so the line is all it takes.
-fn integer_indices(pixels: &[Rgba; 16], low: Rgba, high: Rgba) -> [u8; 16]
+fn integer_indices(points: &[Point; 16], low: Rgba, high: Rgba) -> [u8; 16]
 {
-    let as_float = |pixel: Rgba| -> [f32; 4] {
-        let [r, g, b, a] = pixel;
-        return [f32::from(r), f32::from(g), f32::from(b), f32::from(a)];
-    };
-    return nearest_indices(pixels, as_float(low), as_float(high));
+    return nearest_indices(points, as_point(low), as_point(high));
 }
 
 /// One BC7 block of 16 pixels in mode 6.
@@ -239,16 +244,15 @@ pub(super) fn encode_block(pixels: &[Rgba; 16]) -> [u8; 16]
 pub(super) fn encode_block_passes(pixels: &[Rgba; 16], passes: u8) -> [u8; 16]
 {
     // Begin at the two colours farthest apart in brightness, then fit the line to the block.
-    let brightness = |pixel: &Rgba| -> f32 {
-        let [r, g, b, a] = *pixel;
-        // cast: allow a channel lies between 0 and 255
-        return 0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b) + 0.02 * f32::from(a);
+    let points: [Point; 16] = pixels.map(as_point);
+    let brightness = |[r, g, b, a]: Point| -> f32 {
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.02 * a;
     };
     let (mut darkest, mut lightest) = (0_usize, 0_usize);
     let (mut dark_value, mut light_value) = (f32::INFINITY, f32::NEG_INFINITY);
-    for (index, pixel) in pixels.iter().enumerate()
+    for (index, point) in points.iter().enumerate()
     {
-        let value = brightness(pixel);
+        let value = brightness(*point);
         if value < dark_value
         {
             dark_value = value;
@@ -260,16 +264,12 @@ pub(super) fn encode_block_passes(pixels: &[Rgba; 16], passes: u8) -> [u8; 16]
             lightest = index;
         }
     }
-    let as_float = |pixel: Rgba| -> [f32; 4] {
-        let [r, g, b, a] = pixel;
-        return [f32::from(r), f32::from(g), f32::from(b), f32::from(a)];
-    };
-    let mut low = as_float(pixels.get(darkest).copied().unwrap_or([0; 4]));
-    let mut high = as_float(pixels.get(lightest).copied().unwrap_or([0; 4]));
+    let mut low = points.get(darkest).copied().unwrap_or([0.0; 4]);
+    let mut high = points.get(lightest).copied().unwrap_or([0.0; 4]);
     for _ in 0..passes
     {
-        let indices = nearest_indices(pixels, low, high);
-        let (next_low, next_high) = least_squares(pixels, &indices, (low, high));
+        let indices = nearest_indices(&points, low, high);
+        let (next_low, next_high) = least_squares(&points, &indices, (low, high));
         let change = next_low.iter().zip(low.iter()).chain(next_high.iter().zip(high.iter())).map(|(now, before)| return (now - before).abs()).fold(0.0_f32, f32::max);
         (low, high) = (next_low, next_high);
         if change < 0.25
@@ -278,7 +278,7 @@ pub(super) fn encode_block_passes(pixels: &[Rgba; 16], passes: u8) -> [u8; 16]
         }
     }
     let ends = quantize_ends(low, high);
-    let mut indices = integer_indices(pixels, ends.first, ends.second);
+    let mut indices = integer_indices(&points, ends.first, ends.second);
     // The first pixel of a block is its anchor: the card takes only three bits of its index,
     // so it must lie in the first half of the line. Swapping the ends puts it there.
     let Ends { first_high, second_high, low: shared_low, first, second } = ends;
