@@ -106,15 +106,19 @@ impl ManagerWindow
                 draw_carried(ui, &display.title);
             }
         });
-        let ids: Vec<String> = entries.iter().map(|entry| return entry.id.clone()).collect();
-        if let Some((from, gap)) = landed
+        // The ids are only wanted when a row was moved; every frame copies none.
+        if landed.is_some() || matches!(&asks.row, Some((_, RowAsk::MoveTo(_))))
         {
-            asks.order = place_after_move(from, gap).map(|to| return move_in_list(&ids, from, to));
-        }
-        if let Some((id, RowAsk::MoveTo(target))) = &asks.row
-            && let Some(from) = ids.iter().position(|other| return other == id)
-        {
-            asks.order = Some(move_in_list(&ids, from, *target));
+            let ids: Vec<String> = entries.iter().map(|entry| return entry.id.clone()).collect();
+            if let Some((from, gap)) = landed
+            {
+                asks.order = place_after_move(from, gap).map(|to| return move_in_list(&ids, from, to));
+            }
+            if let Some((id, RowAsk::MoveTo(target))) = &asks.row
+                && let Some(from) = ids.iter().position(|other| return other == id)
+            {
+                asks.order = Some(move_in_list(&ids, from, *target));
+            }
         }
         self.separator_edit = renaming;
         return asks;
