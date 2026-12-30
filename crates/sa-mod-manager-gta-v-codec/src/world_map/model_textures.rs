@@ -71,7 +71,28 @@ pub fn best_texture<'a>(model: &str, textures: &[&'a WorldTexture]) -> Option<&'
         return Some(found);
     }
     let best = sharing.map(|(name, _)| return name).or_else(|| return choose_shared(&lower, &district, textures.iter().map(|texture| return texture.name.as_str())).map(|(name, _)| return name));
-    return best.and_then(|name| return textures.iter().find(|texture| return texture.name == name).copied());
+    return best.or_else(|| return choose_anywhere(&lower, textures.iter().map(|texture| return texture.name.as_str()))).and_then(|name| return textures.iter().find(|texture| return texture.name == name).copied());
+}
+
+/// How many words the model's name and a texture's have in common, wherever they stand.
+fn common_words(model: &str, texture: &str) -> usize
+{
+    return model.split('_').filter(|word| return !word.is_empty() && texture.split('_').any(|other| return other == *word)).count();
+}
+
+/// A texture anywhere in the archive that shares at least two words with the model's name.
+fn choose_anywhere<'a>(model: &str, names: impl Iterator<Item = &'a str>) -> Option<&'a str>
+{
+    let mut best: Option<(&'a str, (usize, u8))> = None;
+    for name in names
+    {
+        let key = (common_words(model, &name.to_ascii_lowercase()), 255_u8.saturating_sub(rank(name)));
+        if key.0 >= 2 && best.is_none_or(|(_, held)| return key > held)
+        {
+            best = Some((name, key));
+        }
+    }
+    return best.map(|(name, _)| return name);
 }
 
 /// The texture of the district whose name shares the most words with the model's, the better
@@ -172,7 +193,10 @@ pub fn best_texture_name<'a>(model: &str, names: &[&'a str]) -> Option<&'a str>
     {
         return Some(found);
     }
-    return sharing.map(|(name, _)| return name).or_else(|| return choose_shared(&lower, &district, names.iter().copied()).map(|(name, _)| return name));
+    return sharing
+        .map(|(name, _)| return name)
+        .or_else(|| return choose_shared(&lower, &district, names.iter().copied()).map(|(name, _)| return name))
+        .or_else(|| return choose_anywhere(&lower, names.iter().copied()));
 }
 
 #[cfg(test)]
@@ -193,6 +217,7 @@ mod tests
             texture("hw1_01_ground_lod"),
             texture("hw1_01_emissive_shell"),
             texture("hw1_01_wall_lod_001"),
+            texture("cs_forest_01_lod"),
             texture("hw1_02_ground_lod"),
             texture("other"),
         ];
@@ -203,6 +228,7 @@ mod tests
         assert_eq!(name("hw1_01_decalsa"), Some("hw1_01_ground_lod"), "a decal takes the ground");
         assert_eq!(name("hw1_01_props_combo06_dslod"), Some("hw1_01_superlod"), "another LOD takes the district's sheet");
         assert_eq!(name("hw1_01_wall_001"), Some("hw1_01_wall_lod_001"), "a model with a word of its own takes the texture sharing it");
+        assert_eq!(name("zz_forest_01"), Some("cs_forest_01_lod"), "a model of another district takes a texture sharing its words");
         assert_eq!(name("zz9_99_thing"), None, "nothing of another district is taken");
         let none: [&WorldTexture; 0] = [];
         assert!(best_texture("hw1_01_emissive_a", &none).is_none());
