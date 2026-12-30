@@ -175,7 +175,7 @@ mod tests
         let marker = map.model.markers.first().expect("the sample has markers").clone();
         let mut spot = Spot::sample(pos2(0.5, 0.5), 0, false);
         assert_eq!(name_of(&map, &spot, &marker), marker.item_name);
-        spot.items = vec![0, 1];
+        spot.items = std::sync::Arc::new(vec![0, 1]);
         assert_eq!(name_of(&map, &spot, &marker), map.category_name(&marker.category));
         let given = MapMarker { person: Some("Giver".to_string()), ..marker };
         assert_eq!(name_of(&map, &spot, &given), "Giver");

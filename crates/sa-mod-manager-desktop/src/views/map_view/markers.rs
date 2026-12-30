@@ -86,7 +86,9 @@ pub(super) struct Spot
     pub(super) at: Pos2,
     /// The item that stands for the place, by its place in the model's list.
     pub(super) front: usize,
-    pub(super) items: Vec<usize>,
+    /// The items here, shared so that the layout of a frame can be read again without
+    /// copying every place's list.
+    pub(super) items: Arc<Vec<usize>>,
     /// How many of them are missing, or may be.
     missing: usize,
     /// The user hid everything here, and it still shows through.
@@ -105,7 +107,7 @@ impl Spot
     fn brought_out<'m>(&self, spotlight: &Spotlight, map: &'m ShownMap) -> Option<(&'m MapMarker, f32)>
     {
         let mut furthest: Option<(&MapMarker, f32)> = None;
-        let items = std::iter::once(&self.front).chain(&self.items);
+        let items = std::iter::once(&self.front).chain(self.items.iter());
         for marker in items.filter_map(|item| return map.model.markers.get(*item))
         {
             let out = spotlight.on(&marker.category);
@@ -163,7 +165,7 @@ impl Spot
     /// A place of the legend, with one item to do now or later.
     pub(super) fn sample(at: Pos2, item: usize, is_waiting: bool) -> Self
     {
-        return Self { at, front: item, items: vec![item], missing: 1, is_faded: false, is_done: false, is_waiting, size: 1.0 };
+        return Self { at, front: item, items: Arc::new(vec![item]), missing: 1, is_faded: false, is_done: false, is_waiting, size: 1.0 };
     }
 }
 
@@ -969,7 +971,7 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
         }
         let Some(spot) = spots.get_mut(place) else
         {
-            spots.push(Spot { at, front: index, items: vec![index], missing, is_faded, is_done, is_waiting: false, size: 1.0 });
+            spots.push(Spot { at, front: index, items: Arc::new(vec![index]), missing, is_faded, is_done, is_waiting: false, size: 1.0 });
             continue;
         };
         spot.missing = spot.missing.saturating_add(missing);
@@ -980,10 +982,10 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
         if spot.is_faded && !is_faded
         {
             // What is still to be seen here stands for the place.
-            (spot.items, spot.front, spot.is_faded, spot.is_done) = (vec![index], index, false, is_done);
+            (spot.items, spot.front, spot.is_faded, spot.is_done) = (Arc::new(vec![index]), index, false, is_done);
             continue;
         }
-        spot.items.push(index);
+        Arc::make_mut(&mut spot.items).push(index);
         spot.is_done = spot.is_done && is_done;
         let front = map.model.markers.get(spot.front).map_or(0, urgency_of);
         if urgency_of(marker) > front
@@ -1219,7 +1221,7 @@ mod tests
 
     fn spot(front: usize, x: f32, y: f32) -> Spot
     {
-        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false, is_waiting: false, size: 1.0 };
+        return Spot { at: pos2(x, y), front, items: Arc::new(vec![front]), missing: 1, is_faded: false, is_done: false, is_waiting: false, size: 1.0 };
     }
 
     #[test]
@@ -1244,7 +1246,7 @@ mod tests
         let map = sample_map();
         let category = |index: usize| return map.model.markers.get(index).expect("a marker").category.as_str();
         let other = (1..map.model.markers.len()).find(|index| return category(*index) != category(0)).expect("a second category");
-        let shared = Spot { items: vec![0, other], ..spot(0, 0.5, 0.5) };
+        let shared = Spot { items: Arc::new(vec![0, other]), ..spot(0, 0.5, 0.5) };
         let context = egui::Context::default();
         let brought_out = |pointed: Option<&str>| {
             let spotlight = Spotlight::follow(&context, (pointed, 1.0), [category(0), category(other)].into_iter());
@@ -1484,7 +1486,7 @@ mod tests
     {
         let map = super::super::category_list::tests::counted_map();
         let spots = spots(&MapPanelState::default(), &map);
-        let tags = spots.iter().find(|spot| return spot.items == [0, 1]).expect("both tags are at one place");
+        let tags = spots.iter().find(|spot| return spot.items.as_slice() == [0, 1]).expect("both tags are at one place");
         assert_eq!(tags.missing, 1);
         let shares = shares_of(&map, &Bubble { middle: tags.at, spots: vec![tags.clone()] });
         assert_eq!(shares.iter().map(|share| return (share.tally.left(), share.tally.total)).collect::<Vec<_>>(), [(1, 2)]);
