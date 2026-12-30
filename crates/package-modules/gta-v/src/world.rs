@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 /// The archives of the game that hold the world's models and textures. Only the first is
 /// read while the codec is tried; the other districts' archives come after it.
-const ARCHIVES: &[&str] = &["x64e.rpf", "x64f.rpf", "x64i.rpf", "x64j.rpf", "x64q.rpf", "x64r.rpf", "x64s.rpf", "x64t.rpf", "x64u.rpf"];
+const ARCHIVES: &[&str] = &["x64e.rpf", "x64f.rpf", "x64i.rpf", "x64j.rpf", "x64k.rpf", "x64l.rpf", "x64q.rpf", "x64r.rpf", "x64s.rpf", "x64t.rpf", "x64u.rpf"];
 /// The most of the shapes or textures that one answer hands over; the host asks again for the rest.
 const MOST_BYTES: usize = 16 * 1024 * 1024;
 

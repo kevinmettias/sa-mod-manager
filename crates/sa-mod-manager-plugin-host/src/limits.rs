@@ -68,8 +68,8 @@ impl OperationLimits
             // A world whose archives have no readable index (GTA V) is scanned block by block,
             // which takes many times the instructions of a world read from lists.
             "world" => Self {
-                memory_bytes: 40 * MAX_DRAWING_MEMORY_BYTES,
-                fuel: 10_000_000_000_000,
+                memory_bytes: 48 * MAX_DRAWING_MEMORY_BYTES,
+                fuel: 16_000_000_000_000,
             },
             "source_identity" => Self {
                 memory_bytes: MAX_MEMORY_BYTES,
