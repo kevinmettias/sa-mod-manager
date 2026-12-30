@@ -50,8 +50,12 @@ impl ManagerWindow
             asks.shows_all = no_match(ui);
             return asks;
         }
+        // With a filter set, a gap between two rows is no place in the order.
+        let can_move = visible.is_none();
+        let separators = if can_move { self.separators.clone() } else { Vec::new() };
+        let folded = folded_places(&separators, &self.collapsed_separators, entries.len());
         // The pictures need all of `self`, the scans below only a look at it.
-        let presentations = self.mod_row_presentations(ui.ctx(), entries);
+        let presentations = self.mod_row_presentations(ui.ctx(), entries, visible, &folded);
         let flags = FlagSources {
             overwrite: self.content.overwrite.as_ref(),
             content: self.content.flags.as_ref(),
@@ -63,10 +67,6 @@ impl ManagerWindow
             .iter()
             .map(|(id, meta)| return (id, (meta.color.as_deref().and_then(meta_color), !meta.note.trim().is_empty())))
             .collect();
-        // With a filter set, a gap between two rows is no place in the order.
-        let can_move = visible.is_none();
-        let separators = if can_move { self.separators.clone() } else { Vec::new() };
-        let folded = folded_places(&separators, &self.collapsed_separators, entries.len());
         let enabled: Vec<bool> = entries.iter().map(|entry| return entry.enabled).collect();
         let mut renaming = self.separator_edit.clone();
         let mut landed = None;
