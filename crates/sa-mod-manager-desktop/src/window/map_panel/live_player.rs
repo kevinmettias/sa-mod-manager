@@ -325,23 +325,23 @@ impl LiveState
 
 impl ShownMap
 {
-    /// The same map with the player at this place of the running game, or where the save
-    /// has them.
-    fn with_player_at(&self, live: Option<[f64; 2]>) -> Self
+    /// Put the player at this place of the running game, or where the save has them. It is
+    /// done in place on a map that nobody else holds, so the markers and the layout are not
+    /// copied every time the player has moved a little.
+    fn set_player_at(&mut self, live: Option<[f64; 2]>)
     {
-        let mut map = self.clone();
-        let saved = map.saved_players.take().unwrap_or_else(|| return std::mem::take(&mut map.model.players));
+        let saved = self.saved_players.take().unwrap_or_else(|| return std::mem::take(&mut self.model.players));
         match live
         {
             Some(world) =>
             {
-                map.model.players = vec![map.model.live_player(world)];
-                map.saved_players = Some(saved);
+                let player = self.model.live_player(world);
+                self.model.players = vec![player];
+                self.saved_players = Some(saved);
             }
-            None => map.model.players = saved,
+            None => self.model.players = saved,
         }
-        map.identity = super::next_identity();
-        return map;
+        self.identity = super::next_identity();
     }
 
     /// What distances count from, in words.
@@ -357,7 +357,7 @@ impl MapPanelState
     /// runs, and nothing when none does.
     pub(in crate::window) fn follow_player(&mut self, context: &egui::Context, root: Option<&Path>)
     {
-        let Some(map) = self.map.clone() else
+        let Some(mut map) = self.map.take() else
         {
             return;
         };
@@ -372,7 +372,16 @@ impl MapPanelState
         let stands = map.model.players.first().filter(|player| return player.is_live).map(|player| return player.world);
         if stands != stand
         {
-            self.map = Some(Arc::new(map.with_player_at(stand)));
+            if let Some(shown) = Arc::get_mut(&mut map)
+            {
+                shown.set_player_at(stand);
+            }
+            else
+            {
+                let mut shown = (*map).clone();
+                shown.set_player_at(stand);
+                map = Arc::new(shown);
+            }
         }
         self.lead_on(&map);
         // Whoever looks at something else no longer goes along. Closer or farther is no other place.
@@ -391,6 +400,7 @@ impl MapPanelState
         {
             self.glide.carry(&mut self.camera, egui::vec2(now.x - before.x, now.y - before.y));
         }
+        self.map = Some(map);
     }
 
     /// Let a planned route lead on from where the player is. A card that shows its stop
