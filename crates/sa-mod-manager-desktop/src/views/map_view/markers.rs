@@ -782,7 +782,10 @@ impl Marks
         let from_bubbles = if is_below { None } else { Some(self.out_of_bubbles(map, spotlight)) };
         let mut drawn: Vec<DrawnSpot<'_>> = single.chain(from_bubbles.into_iter().flatten()).collect();
         drawn.retain(|drawn| return area.contains(drawn.point) && drawn.lies_below_names(hovered) == is_below);
-        drawn.sort_by_cached_key(DrawnSpot::layer);
+        if drawn.len() > 1
+        {
+            drawn.sort_by_cached_key(DrawnSpot::layer);
+        }
         for DrawnSpot { spot, marker, point, grown, opacity, out } in drawn
         {
             let near = near(("place", spot.front), hovered == Some(Hit::Marker(spot.front)));
