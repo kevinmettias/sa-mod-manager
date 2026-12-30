@@ -6478,3 +6478,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - The repaint with the anywhere texture fallback (8 min 50 s, cached) filled the eastern white area: it is now textured
   hills and buildings, and the HW1 city block picked up more colour; the dark-brown rectangular patches and the flat
   grey square in the south-west remain. README now describes "Side by side", "Look inside" and the street-level keys.
+
+- GTA V: the dark-brown patches and the flat grey square were the game's reflection proxy meshes (map files place
+  `dt1_21_reflproxy` 6.7 km and `dt1_05_reflproxy` 5.9 km around; a probe of x64e/f/i found them as the largest placed
+  models). The world codec leaves `*_reflproxy` out; the repaint (9 min 9 s, cached) is now a clean, textured full
+  map of the northern county and Los Santos with no dark or grey plains. The south-west airport/port area that the
+  proxy had covered is missing for now: its real models come from archives not yet in the codec's list.
