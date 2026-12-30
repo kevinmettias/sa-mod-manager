@@ -253,7 +253,7 @@ fn apply_view(
         }
         "dimmed" => ui.map_panel.dimmed = value == "true",
         "satellite" => ui.map_panel.satellite.is_wanted = value == "true",
-        // How the tiles are kept on the graphics card: `lossless`, `bc7` or `bc1`.
+        // How the tiles are kept on the graphics card: `lossless`, `bc7`, `bc7-fast` or `bc1`.
         "tiles" => ui.map_panel.textures = super::MapTextures::with_storage(value).map_err(|why| return AppError::Usage(why))?,
         // The world in three dimensions, turned and leaning by so many degrees.
         "flight" if ui.map_panel.flight.is_wanted != (value == "true") => ui.map_panel.flight.turn(),

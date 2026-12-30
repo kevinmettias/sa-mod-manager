@@ -20,6 +20,9 @@ pub(crate) const LOSSLESS: &str = "lossless";
 /// The name of the near-lossless strategy: BC7 blocks in mode 6.
 #[allow(dead_code)]
 pub(crate) const NEAR_LOSSLESS: &str = "bc7";
+/// The name of the quicker BC7 strategy: one fit of the line instead of three.
+#[allow(dead_code)]
+pub(crate) const QUICK_BC7: &str = "bc7-fast";
 /// The name of the fast strategy: BC1 blocks, two colours and four shades between them.
 #[allow(dead_code)]
 pub(crate) const FAST: &str = "bc1";
@@ -110,6 +113,33 @@ impl TileStorageStrategy for NearLosslessBc7
     }
 }
 
+/// BC7 blocks in mode 6 with one fit of the line: a little quicker to encode than the
+/// three-fit one, at a quality almost as close.
+pub(crate) struct QuickBc7;
+
+impl TileStorageStrategy for QuickBc7
+{
+    fn id(&self) -> &'static str
+    {
+        return QUICK_BC7;
+    }
+
+    fn format(&self) -> wgpu::TextureFormat
+    {
+        return wgpu::TextureFormat::Bc7RgbaUnormSrgb;
+    }
+
+    fn is_lossless(&self) -> bool
+    {
+        return false;
+    }
+
+    fn encode(&self, image: &ColorImage) -> EncodedTile
+    {
+        return encode_blocks(image, |pixels| return bc7::encode_block_passes(pixels, 1));
+    }
+}
+
 /// BC1 blocks: eight times less memory and bandwidth, two colours and four shades between
 /// them, and no alpha but one bit.
 pub(crate) struct FastBc1;
@@ -141,7 +171,7 @@ impl TileStorageStrategy for FastBc1
 #[cfg(test)]
 pub(crate) fn all() -> Vec<Arc<dyn TileStorageStrategy>>
 {
-    return vec![Arc::new(LosslessRgba8), Arc::new(NearLosslessBc7), Arc::new(FastBc1)];
+    return vec![Arc::new(LosslessRgba8), Arc::new(NearLosslessBc7), Arc::new(QuickBc7), Arc::new(FastBc1)];
 }
 
 /// The strategy of this name, or none when there is none.
@@ -151,6 +181,7 @@ pub(crate) fn by_name(name: &str) -> Option<Arc<dyn TileStorageStrategy>>
     {
         "lossless" | "rgba8" | "none" => Some(Arc::new(LosslessRgba8)),
         "bc7" | "near-lossless" => Some(Arc::new(NearLosslessBc7)),
+        "bc7-fast" | "quick" => Some(Arc::new(QuickBc7)),
         "bc1" | "fast" => Some(Arc::new(FastBc1)),
         _ => None,
     };

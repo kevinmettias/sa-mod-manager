@@ -52,7 +52,7 @@ fn decode(strategy: &dyn TileStorageStrategy, tile: &EncodedTile) -> Vec<Rgba>
     match strategy.id()
     {
         LOSSLESS => return tile.bytes.chunks_exact(4).map(|chunk| [chunk[0], chunk[1], chunk[2], chunk[3]]).collect(),
-        NEAR_LOSSLESS => {
+        NEAR_LOSSLESS | QUICK_BC7 => {
             let mut pixels = vec![[0_u8; 4]; width * height];
             for (index_of_block, bytes) in tile.bytes.chunks_exact(16).enumerate() {
                 let block = <[u8; 16]>::try_from(bytes).expect("sixteen bytes");
@@ -142,7 +142,7 @@ fn the_strategies_trade_bytes_for_colour_and_time()
                 assert_eq!(encoded.bytes.len(), full.len() * 4);
                 assert_eq!(decoded, full, "lossless gives back every pixel");
             }
-            NEAR_LOSSLESS =>
+            NEAR_LOSSLESS | QUICK_BC7 =>
             {
                 assert!(!strategy.is_lossless());
                 assert!(encoded.bytes.len() <= full.len() + 64, "a byte a pixel, four times less than lossless");

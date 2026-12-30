@@ -232,6 +232,12 @@ fn integer_indices(pixels: &[Rgba; 16], low: Rgba, high: Rgba) -> [u8; 16]
 /// One BC7 block of 16 pixels in mode 6.
 pub(super) fn encode_block(pixels: &[Rgba; 16]) -> [u8; 16]
 {
+    return encode_block_passes(pixels, 3);
+}
+
+/// One BC7 block in mode 6, fitting the line to the pixels this many times.
+pub(super) fn encode_block_passes(pixels: &[Rgba; 16], passes: u8) -> [u8; 16]
+{
     // Begin at the two colours farthest apart in brightness, then fit the line to the block.
     let brightness = |pixel: &Rgba| -> f32 {
         let [r, g, b, a] = *pixel;
@@ -260,7 +266,7 @@ pub(super) fn encode_block(pixels: &[Rgba; 16]) -> [u8; 16]
     };
     let mut low = as_float(pixels.get(darkest).copied().unwrap_or([0; 4]));
     let mut high = as_float(pixels.get(lightest).copied().unwrap_or([0; 4]));
-    for _ in 0..3
+    for _ in 0..passes
     {
         let indices = nearest_indices(pixels, low, high);
         let (next_low, next_high) = least_squares(pixels, &indices, (low, high));
