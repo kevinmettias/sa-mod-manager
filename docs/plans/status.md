@@ -6527,3 +6527,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   `world_shapes` operation got room for multi-surface shapes (100 T fuel, 48x memory). With the world already cached,
   the remaining 90% of the map painted in 114 s (was about 25 min for the whole map after the per-geometry textures);
   the picture is the same as the one before and the clean one with the right textures throughout.
+
+- GTA V: the satellite picture written at 2048 (4 s from the tile cache) was looked over: county roads, hills, the
+  city blocks and park, the airport and the docks all carry their textures with no glaring wrong patches; the middle
+  lake stays a flat brown as the game's water is not drawn by the satellite painter. Packages (619), world-scene (63)
+  and world-flight (10) tests pass on the multi-surface shape wire.
