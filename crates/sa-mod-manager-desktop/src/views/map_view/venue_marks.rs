@@ -164,6 +164,8 @@ impl<'m> VenueMarks<'m>
         let mut spots = Vec::new();
         // A door that leads to a shop is told by the mark of the shop.
         let mut sold_at: Vec<[f64; 2]> = Vec::new();
+        let search = panel.search.trim();
+        let words = (!search.is_empty()).then(|| return crate::capabilities::search_words::SearchWords::new(search));
         let (shops, others): (Vec<VenueKind<'_>>, Vec<VenueKind<'_>>) = map.venues().partition(|chain| return !is_plain(*chain));
         for chain in shops.into_iter().chain(others)
         {
@@ -173,7 +175,7 @@ impl<'m> VenueMarks<'m>
             let id = chain.id();
             let chosen = selected.as_ref().filter(|(selected, _)| return *selected == id).map(|(_, index)| return *index);
             let is_asked = chosen.is_some() || panel.pointed_category.as_ref() == Some(&id);
-            if !is_asked && !((zoom >= from || are_meant) && panel.shows_venue(map, chain))
+            if !is_asked && !((zoom >= from || are_meant) && panel.shows_venue_with(map, chain, words.as_ref()))
             {
                 continue;
             }
@@ -184,7 +186,7 @@ impl<'m> VenueMarks<'m>
                 (true, true) => (side * PLAIN).max(LEAST_SIDE),
                 (true, false) => plain_side(zoom, (side * PLAIN).max(LEAST_SIDE)),
             };
-            for (index, world) in chain.worlds().enumerate().filter(|spot| return chosen == Some(spot.0) || panel.is_spot_shown(map, chain, *spot))
+            for (index, world) in chain.worlds().enumerate().filter(|spot| return chosen == Some(spot.0) || panel.is_spot_shown_with(map, chain, *spot, words.as_ref()))
             {
                 let at = map.place_of(world).and_then(&on_screen);
                 let Some(at) = at.filter(|at| return room.contains(*at)) else

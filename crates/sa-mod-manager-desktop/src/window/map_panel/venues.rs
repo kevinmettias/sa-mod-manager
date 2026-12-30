@@ -307,11 +307,22 @@ impl MapPanelState
     /// sold there that the filters let through.
     pub(crate) fn shows_venue(&self, map: &ShownMap, chain: VenueKind<'_>) -> bool
     {
-        return !self.is_venue_off(chain) && self.lets_venue_through(map, chain);
+        return self.shows_venue_with(map, chain, None);
+    }
+
+    /// The same with the search words worked out once for every shop of a frame.
+    pub(crate) fn shows_venue_with(&self, map: &ShownMap, chain: VenueKind<'_>, words: Option<&SearchWords>) -> bool
+    {
+        return !self.is_venue_off(chain) && self.lets_venue_through_with(map, chain, words);
     }
 
     /// The same for one that may be switched off.
     pub(crate) fn lets_venue_through(&self, map: &ShownMap, chain: VenueKind<'_>) -> bool
+    {
+        return self.lets_venue_through_with(map, chain, None);
+    }
+
+    fn lets_venue_through_with(&self, map: &ShownMap, chain: VenueKind<'_>, words: Option<&SearchWords>) -> bool
     {
         // Nobody of the story gives what is sold.
         if self.person.is_some()
@@ -320,8 +331,18 @@ impl MapPanelState
         }
         let search = self.search.trim();
         let has_words = !search.is_empty();
-        let words = has_words.then(|| return SearchWords::new(search));
-        let is_named = words.as_ref().is_some_and(|words| return words.are_in(chain.name()));
+        let made;
+        let words = match words
+        {
+            Some(words) if has_words => Some(words),
+            None if has_words =>
+            {
+                made = SearchWords::new(search);
+                Some(&made)
+            }
+            _ => None,
+        };
+        let is_named = words.is_some_and(|words| return words.are_in(chain.name()));
         if chain.venue.goods.is_empty()
         {
             return !has_words || is_named || self.fitting_spots(chain).next().is_some();
@@ -330,7 +351,7 @@ impl MapPanelState
             return !(self.only_missing && !item.is_open())
                 && !(self.only_now && !item.can_be_done_now())
                 && self.character.as_ref().is_none_or(|character| return item.can_be_done_by(character))
-                && words.as_ref().is_none_or(|words| return is_named || map.model.fits_search(item, words));
+                && words.is_none_or(|words| return is_named || map.model.fits_search(item, words));
         });
     }
 
@@ -345,6 +366,12 @@ impl MapPanelState
     /// county, and by a search that finds single ones of it and not all.
     pub(crate) fn is_spot_shown(&self, map: &ShownMap, chain: VenueKind<'_>, (index, world): (usize, [f64; 2])) -> bool
     {
+        return self.is_spot_shown_with(map, chain, (index, world), None);
+    }
+
+    /// The same with the search words worked out once for every shop place of a frame.
+    pub(crate) fn is_spot_shown_with(&self, map: &ShownMap, chain: VenueKind<'_>, (index, world): (usize, [f64; 2]), words: Option<&SearchWords>) -> bool
+    {
         let search = self.search.trim();
         let is_found = if search.is_empty()
         {
@@ -352,8 +379,17 @@ impl MapPanelState
         }
         else
         {
-            let words = SearchWords::new(search);
-            !chain.venue.goods.is_empty() || words.are_in(chain.name()) || chain.is_told_of(index, &words)
+            let made;
+            let words = match words
+            {
+                Some(words) => words,
+                None =>
+                {
+                    made = SearchWords::new(search);
+                    &made
+                }
+            };
+            !chain.venue.goods.is_empty() || words.are_in(chain.name()) || chain.is_told_of(index, words)
         };
         return is_found && self.is_region_shown(map, world);
     }
