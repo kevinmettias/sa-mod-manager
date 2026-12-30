@@ -1383,3 +1383,17 @@ parameters, is not settled yet.
   (`emissive`) beside `atem` (the four characters of `meta` reversed) names a material, not a texture.
 - Which texture a geometry's shader draws with is still to be worked out; the texture names of a drawable are
   readable now and can guide the choice.
+
+**How a geometry finds its textures** (x64j `hw1_01_decalsa`, block 0x1e18400, observed 2026-12-30):
+- The shader (`0x406bb978`, one per drawable) points at +0x10 to a list of material entries, one for each geometry in the
+  order the model lists them; the low u16 of the word at +0x18 is how many. A material entry (a `(hash, "meta")` struct
+  or another object) points at +0x10 to a table of pointers to `0x406b7940` texture references, ending at the first
+  word that is not one; each reference carries its texture name at +0x28.
+- For `hw1_01_decalsa` the five entries give `HW1_01_DecalsA_pal` and `_ML_KToverlay01`, `BJ_Weeds01BJ_Weeds01_a`,
+  `HW1_01_DecalsA_pal` and `hw1_1_decal2_combi`, `HW1_01_DecalsA_pal` and `OS_RNBJ_BVwalloverlay_0002`, and
+  `hw1_1_RN_JA_alfasign_combihw1_1_RN_JA_alfasign_combi_a`. Palette strips (`_pal`) are lookup strips the decal
+  shaders combine with the second texture, not surfaces of their own.
+- The codec reads this binding per geometry (`DrawableMesh.textures`), chooses a mesh's texture among its material's
+  names (skipping palettes, normal and reflection maps, and glowing or decal sheets unless the model's name says so),
+  and gives the shape one surface per mesh texture (`shape_of` takes one name per mesh set apart by commas; a model's
+  `textures` place string is the blank-separated list of its textures' places).
