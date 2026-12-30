@@ -140,8 +140,9 @@ pub(super) fn resolve_thumbnail_path(
         });
     }
     let thumbnail = record?;
-    let path = super::super::thumbnail::thumbnail_path(state_root, thumbnail);
-    return path.is_file().then_some(path);
+    // Whether the cached picture is there is asked where it is decoded; asking here is a
+    // look at the disk for every row of a list on every frame.
+    return Some(super::super::thumbnail::thumbnail_path(state_root, thumbnail));
 }
 
 /// `2.1.2` or `v1.4`: digits with dots between them, and nothing that names.
