@@ -63,7 +63,10 @@ pub(crate) fn world() -> Value
             continue;
         };
         let found = read_archive_drawable_places(size, &mut |offset, length| return read_in(archive, offset, length), &mut |name| return needed.contains(&model_hash(name)));
-        places.extend(found.into_iter().map(|place| return ((*archive).to_string(), place)));
+        // A reflection proxy is a giant helper mesh for the game's own reflections (kilometres wide),
+        // not something that stands in the world; drawing it would cover whole districts.
+        let standing = found.into_iter().filter(|place| return !place.drawable.name.to_ascii_lowercase().ends_with("_reflproxy"));
+        places.extend(standing.map(|place| return ((*archive).to_string(), place)));
     }
     let world = assemble(&placements, &places, &texture_at).unwrap_or_else(|reason| refuse(reason));
     return world_response(&world);
