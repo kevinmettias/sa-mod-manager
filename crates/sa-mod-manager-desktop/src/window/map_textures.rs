@@ -351,9 +351,11 @@ impl MapTextures
             self.easel.begin(context, picture, key, &mut self.painters, &strategy);
             return None;
         }
-        // A compressed tile takes a few milliseconds to encode: beside the window, like one
-        // that has to be painted, so a frame that uncovers several does not hold them all.
-        if !strategy.is_lossless()
+        // Reading a stored tile of the world from its file and decoding it takes a few
+        // milliseconds too, and a compressed one takes a few more to encode: done beside the
+        // window, like one that has to be painted, so a frame that uncovers several does not
+        // hold them all.
+        if !strategy.is_lossless() || picture.reads_tile_beside(key.0)
         {
             if self.easel.begin_now(context, picture, key, &mut self.painters, &strategy)
             {

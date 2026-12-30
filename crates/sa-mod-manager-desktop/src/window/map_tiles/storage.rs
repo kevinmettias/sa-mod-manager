@@ -83,7 +83,8 @@ impl TileStorageStrategy for LosslessRgba8
     {
         let width = u32::try_from(image.width()).unwrap_or(0);
         let height = u32::try_from(image.height()).unwrap_or(0);
-        let bytes: Vec<u8> = image.pixels.iter().flat_map(|pixel| return pixel.to_array()).collect();
+        // The pixels are four bytes each in memory in the order the texture takes them.
+        let bytes = image.as_raw().to_vec();
         return EncodedTile { width, height, bytes_per_row: width.saturating_mul(4), rows_per_image: height, bytes };
     }
 }

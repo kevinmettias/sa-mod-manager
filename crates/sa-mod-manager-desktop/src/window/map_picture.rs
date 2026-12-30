@@ -293,6 +293,14 @@ impl MapPicture
         return level < if self.photo.is_some() { self.coarsest() } else { ENLARGED_LEVELS };
     }
 
+    /// Whether reading a stored tile of this level can take long enough to hold a frame: a
+    /// picture of the world that was painted already keeps its tiles in files, one image
+    /// each, and each is read when it is shown. The coarsest one is kept in memory.
+    pub(crate) fn reads_tile_beside(&self, level: usize) -> bool
+    {
+        return self.photo.is_some() && level != self.coarsest();
+    }
+
     /// The finest level that is quickly there while a finer tile is painted, for a picture
     /// whose finer ones take long.
     pub(crate) fn ready_level(&self) -> Option<usize>
