@@ -21,7 +21,7 @@ const DRAWING: f64 = 0.8;
 
 /// Where every item was drawn, on the picture from 0 to 1, by its place in the
 /// model's list.
-type Homes = HashMap<usize, Pos2>;
+pub(super) type Homes = HashMap<usize, Pos2>;
 
 /// What is kept from one frame to the next.
 #[derive(Default)]
@@ -29,7 +29,7 @@ struct Kept
 {
     /// Which map the items belong to.
     map: usize,
-    homes: Homes,
+    homes: Arc<Homes>,
     from: Arc<Homes>,
     began: Option<f64>,
 }
@@ -70,7 +70,7 @@ impl Travel
 
     /// Follow the marks of `map` to their `homes`. The first time a map is
     /// drawn its marks are there already.
-    pub(super) fn follow(context: &egui::Context, map: usize, homes: Homes) -> Self
+    pub(super) fn follow(context: &egui::Context, map: usize, homes: Arc<Homes>) -> Self
     {
         if context.style().animation_time <= 0.0
         {
@@ -84,7 +84,7 @@ impl Travel
             *kept = Kept { map, homes, ..Kept::default() };
             return Self::default();
         }
-        if kept.homes != homes
+        if !Arc::ptr_eq(&kept.homes, &homes) && kept.homes != homes
         {
             let earlier = kept.travel(now);
             let shown = kept.homes.iter().map(|(item, home)| return (*item, earlier.now(*item, *home).0)).collect();
@@ -181,7 +181,7 @@ mod tests
     {
         let mut travel = Travel::default();
         let input = egui::RawInput { time: Some(time), ..Default::default() };
-        let _ = context.run(input, |context| travel = Travel::follow(context, map, homes.iter().copied().collect()));
+        let _ = context.run(input, |context| travel = Travel::follow(context, map, Arc::new(homes.iter().copied().collect())));
         return travel;
     }
 

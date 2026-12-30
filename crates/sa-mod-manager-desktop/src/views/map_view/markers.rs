@@ -11,7 +11,7 @@ use super::category_spotlight::Spotlight;
 use super::found_places::{self, are_few, draw_rings};
 use super::canvas::PLAYER_MARK;
 use super::making_room::{Asides, beside_the_player};
-use super::mark_motion::{Travel, beat};
+use super::mark_motion::{Homes, Travel, beat};
 use super::next_places::next_on_map;
 use super::next_tag::NEXT_COLOR;
 use super::person_names::PersonNames;
@@ -258,6 +258,8 @@ pub(super) struct Marks
     pub(super) bubbles: Vec<Bubble>,
     /// The categories that have a place on the map, for the list to bring them out.
     drawn_categories: Arc<BTreeSet<String>>,
+    /// Where each item is drawn, for the marks to go on from there when the layout changes.
+    homes: Arc<Homes>,
     placed: Rect,
     radius: f32,
     /// How near the map is, from 0 with all of it in sight to 1.
@@ -416,10 +418,14 @@ impl Marks
         // The way of a route leads to the places themselves, and so does a mark that is moved.
         let asides = if panel.route.is_some() || panel.calibrating { Asides::default() } else { asides_of(&spots, &bubbles, (placed, radius), (&standing_out, &players)) };
         let drawn_categories = drawn_categories_of(&spots, &bubbles, map);
+        let single = spots.iter().flat_map(|spot| return spot.items.iter().map(|item| return (*item, spot.at)));
+        let together = bubbles.iter().flat_map(|bubble| return bubble.items().map(|item| return (item, bubble.middle)));
+        let homes: Homes = single.chain(together).collect();
         return Self {
             spots,
             bubbles,
             drawn_categories: Arc::new(drawn_categories),
+            homes: Arc::new(homes),
             placed,
             radius,
             closeness,
@@ -436,11 +442,8 @@ impl Marks
     /// Let the marks come to their places from where they were drawn before.
     pub(super) fn moving(mut self, context: &egui::Context, map: &ShownMap) -> Self
     {
-        let single = self.spots.iter().flat_map(|spot| return spot.items.iter().map(|item| return (*item, spot.at)));
-        let together = self.bubbles.iter().flat_map(|bubble| return bubble.items().map(|item| return (item, bubble.middle)));
-        let homes = single.chain(together).collect();
         let picture = map.picture.as_ref().map_or(0, |picture| return Arc::as_ptr(picture).addr());
-        self.travel = Travel::follow(context, picture, homes);
+        self.travel = Travel::follow(context, picture, Arc::clone(&self.homes));
         self.asides = self.asides.eased(context, (egui::Id::new("map_marks_aside"), picture));
         self.radius = context.animate_value_with_time(egui::Id::new("map_marker_radius"), self.radius, time_for(context, RESIZE_SECONDS));
         return self;
