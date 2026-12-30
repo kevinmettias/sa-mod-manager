@@ -3,6 +3,7 @@
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
 use super::{ProfileModEntry, BTreeMap, BTreeSet, EffectiveDisplay, PathBuf};
+use crate::prelude::{effective_display, state_directory};
 
 impl ManagerWindow
 {
@@ -19,12 +20,19 @@ impl ManagerWindow
         folded: &BTreeSet<usize>,
     ) -> BTreeMap<String, (EffectiveDisplay, Option<egui::TextureId>, Option<PathBuf>)>
     {
+        // Looked at once for the whole list, not a linear search of the mods for each row.
+        let state_root = state_directory(&self.game_root());
+        let by_id: std::collections::HashMap<&str, usize> = self.state.mods.iter().enumerate().map(|(index, item)| return (item.config.id.as_str(), index)).collect();
         return entries
             .iter()
             .enumerate()
             .filter(|(rank, entry)| return !folded.contains(rank) && visible.is_none_or(|visible| return visible.contains(&entry.id)))
             .map(|(_, entry)| {
-                let display = self.mod_display(&entry.id);
+                let display = match by_id.get(entry.id.as_str()).and_then(|index| return self.state.mods.get(*index))
+                {
+                    Some(item) => effective_display(&state_root, &item.config, self.display_records.get(&entry.id), self.mod_meta.get(&entry.id)),
+                    None => EffectiveDisplay::default(),
+                };
                 let path = display.thumbnail_path.clone();
                 let texture = path
                     .as_deref()

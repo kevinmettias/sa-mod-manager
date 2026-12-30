@@ -11,7 +11,10 @@ pub fn effective_display(
     meta: Option<&ModMeta>,
 ) -> EffectiveDisplay
 {
-    let record = record.cloned().unwrap_or_default();
+    // The record is only read, so it is borrowed: copying it for every frame of a list
+    // would copy all of its text for nothing.
+    let unset = ModDisplayRecord::default();
+    let record = record.unwrap_or(&unset);
     let manual_title = meta
         .and_then(|meta| meta.display_name.as_deref())
         .map(str::trim)
