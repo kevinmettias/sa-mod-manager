@@ -6474,3 +6474,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - GTA V texture choice: when no texture of a model's own district fits, a texture of any district whose name
   shares at least two words with the model's is taken (`zz_forest_01` -> `cs_forest_01_lod`). Module rebuilt and
   pushed (1715c97fb); the next paint shows its effect on the remaining white/dark patches.
+
+- The repaint with the anywhere texture fallback (8 min 50 s, cached) filled the eastern white area: it is now textured
+  hills and buildings, and the HW1 city block picked up more colour; the dark-brown rectangular patches and the flat
+  grey square in the south-west remain. README now describes "Side by side", "Look inside" and the street-level keys.
