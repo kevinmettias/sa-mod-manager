@@ -9,6 +9,7 @@ use super::super::hints;
 use super::flight_canvas::Sight;
 use super::markers::look_of;
 use super::painted_sign::PaintedSign;
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 /// A way shorter than this on the screen would lie under the mark it starts at.
@@ -51,6 +52,8 @@ impl<'m> Landings<'m>
     pub(super) fn lay_out(canvas: Rect, panel: &MapPanelState, map: &'m ShownMap, point_of: impl Fn(Pos2) -> Option<Pos2>, radius: f32) -> Self
     {
         let is_asked = |marker: &MapMarker| return [&panel.selected, &panel.pointed].into_iter().flatten().any(|key| return key.is(marker));
+        let search = panel.search.trim();
+        let words = (!search.is_empty()).then(|| return SearchWords::new(search));
         let mut ways = Vec::new();
         for (index, marker) in map.model.markers.iter().enumerate()
         {
@@ -70,7 +73,7 @@ impl<'m> Landings<'m>
             if canvas.intersects(Rect::from_two_pos(from, to))
             {
                 let is_long_enough = from.distance(to) >= SHORTEST_WAY.max(radius * 2.5);
-                let is_shown = is_long_enough && marker.state != MarkerState::Done && panel.shows(map, marker);
+                let is_shown = is_long_enough && marker.state != MarkerState::Done && panel.shows_with(map, marker, words.as_ref());
                 ways.push(Way { index, marker, from, to, is_shown, is_asked: is_asked(marker) });
             }
         }

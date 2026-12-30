@@ -15,6 +15,7 @@ use super::super::hint::Explained;
 use super::super::hints;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapLook, MapPanelState, News, ShownMap};
+use crate::capabilities::search_words::SearchWords;
 
 /// It comes when less than this share of the land is in sight.
 const LITTLE: f32 = 0.45;
@@ -221,7 +222,9 @@ impl SmallMap
             painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(3.5_f32, FRAME_EDGE)));
             painter.add(egui::Shape::line(points_of(map, leg, self.placed), Stroke::new(1.5_f32, LINE_COLOR)));
         }
-        let looked_for = map.model.markers.iter().filter(|marker| return marker.is_open() && panel.shows(map, marker));
+        let search = panel.search.trim();
+        let words = (!search.is_empty()).then(|| return SearchWords::new(search));
+        let looked_for = map.model.markers.iter().filter(|marker| return marker.is_open() && panel.shows_with(map, marker, words.as_ref()));
         let looked_for = looked_for.filter(|marker| return panel.pins.hiding(marker).is_none());
         let mut dots: Vec<(Pos2, Color32)> = looked_for.filter_map(|marker| return Some((on_it(map.place(marker)?), look_of_marker(map, marker).color))).collect();
         if panel.session.is_some()

@@ -114,7 +114,9 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
 /// The places of the shown markers in the model's list, in the order of the list.
 fn listed_markers(panel: &MapPanelState, map: &ShownMap) -> Vec<usize>
 {
-    let shown = map.model.markers.iter().enumerate().filter(|(_, marker)| return panel.shows(map, marker));
+    let search = panel.search.trim();
+    let words = (!search.is_empty()).then(|| return SearchWords::new(search));
+    let shown = map.model.markers.iter().enumerate().filter(|(_, marker)| return panel.shows_with(map, marker, words.as_ref()));
     let mut listed: Vec<usize> = shown.map(|(index, _)| return index).collect();
     if panel.nearest_first
     {

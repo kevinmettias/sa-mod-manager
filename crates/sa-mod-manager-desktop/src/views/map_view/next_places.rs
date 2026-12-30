@@ -17,6 +17,7 @@ use super::super::icons::Icon;
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, MarkerKey, ShownMap};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::MapMarker;
 
 /// The gap above the heading.
@@ -52,8 +53,10 @@ impl NextPlaces
     /// places follow each other, whatever kind they are.
     fn of(panel: &MapPanelState, map: &ShownMap) -> Self
     {
+        let search = panel.search.trim();
+        let words = (!search.is_empty()).then(|| return SearchWords::new(search));
         let open = map.model.markers.iter().enumerate().filter(|(_, marker)| {
-            return marker.can_be_done_now() && panel.shows(map, marker);
+            return marker.can_be_done_now() && panel.shows_with(map, marker, words.as_ref());
         });
         let mut nearest: Vec<usize> = open.map(|(index, _)| return index).collect();
         let all = nearest.len();

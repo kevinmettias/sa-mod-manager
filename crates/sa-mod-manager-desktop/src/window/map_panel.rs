@@ -1210,7 +1210,13 @@ impl MapPanelState
     /// Whether a marker is seen: its category is shown and the filters let it through.
     pub(crate) fn shows(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
-        return !self.hidden_categories.contains(&marker.category) && self.lets_through(map, marker);
+        return self.shows_with(map, marker, None);
+    }
+
+    /// The same, with the search words worked out once for a row of markers.
+    pub(crate) fn shows_with(&self, map: &ShownMap, marker: &MapMarker, words: Option<&SearchWords>) -> bool
+    {
+        return !self.hidden_categories.contains(&marker.category) && self.lets_through_with(map, marker, words);
     }
 
     /// What the list is about, in a few words.

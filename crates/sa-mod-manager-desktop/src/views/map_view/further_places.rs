@@ -7,6 +7,7 @@ use eframe::egui::{self, Pos2, Rect, Vec2};
 use super::super::super::window::{MapPanelState, ShownMap};
 use super::super::state_marks::Standing;
 use super::markers::{look_of_marker, urgency_of};
+use crate::capabilities::search_words::SearchWords;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 /// From this zoom on they are all shown, before only those of the item in question.
@@ -44,7 +45,9 @@ impl FurtherPlaces
     {
         let key = |world: [f64; 2]| return world.map(f64::to_bits);
         let is_asked = |marker: &MapMarker| return [&panel.selected, &panel.pointed].into_iter().flatten().any(|key| return key.is(marker));
-        let shown = || return map.model.markers.iter().enumerate().filter(|(_, marker)| return is_asked(marker) || panel.shows(map, marker));
+        let search = panel.search.trim();
+        let words = (!search.is_empty()).then(|| return SearchWords::new(search));
+        let shown = || return map.model.markers.iter().enumerate().filter(|(_, marker)| return is_asked(marker) || panel.shows_with(map, marker, words.as_ref()));
         let marked: BTreeSet<[u64; 2]> = shown().filter_map(|(_, marker)| return marker.world.map(key)).collect();
         let mut places: BTreeMap<[u64; 2], FurtherPlace> = BTreeMap::new();
         let told = shown().filter(|(_, marker)| return is_asked(marker) || (zoom >= SHOWN_ZOOM && marker.state != MarkerState::Done));
