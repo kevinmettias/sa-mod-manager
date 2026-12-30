@@ -13,6 +13,11 @@ const CHECK_EVERY: Duration = Duration::from_secs(2);
 /// can be running beside the window.
 const WORKERS: usize = 2;
 
+/// How many thumbnails wait for the workers at most. A long list asks for every picture at
+/// once; holding the requests to a few means a game that starts keeps the processors, as
+/// only a handful are left to do.
+const MOST_PENDING: usize = 4;
+
 /// How the decoded thumbnails are kept on the graphics card. The scaled ones are lossy, like
 /// the compressed map tiles, and chosen by `SA_MOD_MANAGER_THUMBNAIL_STORAGE` or by
 /// `--view thumbnails=<name>` so their quality and memory can be compared.
@@ -180,6 +185,8 @@ pub(crate) struct ThumbnailCache
     entries: BTreeMap<PathBuf, ThumbnailEntry>,
     workers: Option<ThumbWorkers>,
     finished: Option<Receiver<LoadedThumb>>,
+    /// How many thumbnails are with the workers, or waiting for them.
+    pending: usize,
     strategy: Arc<dyn ThumbnailStorageStrategy>,
 }
 
@@ -187,7 +194,7 @@ impl Default for ThumbnailCache
 {
     fn default() -> Self
     {
-        return Self { entries: BTreeMap::new(), workers: None, finished: None, strategy: thumbnail_strategy_from_environment() };
+        return Self { entries: BTreeMap::new(), workers: None, finished: None, pending: 0, strategy: thumbnail_strategy_from_environment() };
     }
 }
 
@@ -220,6 +227,12 @@ impl ThumbnailCache
         };
         if is_due
         {
+            // A thumbnail not seen before waits for a worker to have room rather than taking
+            // a place in a long queue; the caller asks again next frame.
+            if !self.entries.contains_key(path) && self.pending >= MOST_PENDING
+            {
+                return None;
+            }
             let modified = fs::metadata(path).ok().and_then(|metadata| return metadata.modified().ok());
             let is_same = self.entries.get(path).is_some_and(|entry| return entry.modified == modified);
             if is_same
@@ -229,7 +242,7 @@ impl ThumbnailCache
                     entry.checked = Some(now);
                 }
             }
-            else
+            else if self.pending < MOST_PENDING
             {
                 self.start_load(ctx, path, modified);
             }
@@ -283,6 +296,7 @@ impl ThumbnailCache
         let job = ThumbJob { path: path.to_path_buf(), modified, context: ctx.clone(), strategy: Arc::clone(&self.strategy) };
         if let Some(workers) = &self.workers && workers.jobs.send(job).is_ok()
         {
+            self.pending = self.pending.saturating_add(1);
             return;
         }
         // No worker took it: the picture is read here rather than never.
@@ -303,6 +317,7 @@ impl ThumbnailCache
         };
         while let Ok(loaded) = finished.try_recv()
         {
+            self.pending = self.pending.saturating_sub(1);
             let Some(entry) = self.entries.get_mut(&loaded.path) else
             {
                 continue;
