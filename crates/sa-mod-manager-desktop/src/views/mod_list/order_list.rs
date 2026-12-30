@@ -10,7 +10,7 @@ use super::super::hints;
 use super::flags::FlagSources;
 use super::row::{ModRow, ROW_GAP, RowAsk};
 use super::separators::{Divider, DividerAsk, folded_places, group_of};
-use super::{BTreeMap, BTreeSet, ProfileModActivation, ProfileModEntry, meta_color};
+use super::{BTreeSet, ProfileModActivation, ProfileModEntry, meta_color};
 use crate::actions::ContentFocus;
 use crate::theme;
 
@@ -62,11 +62,6 @@ impl ManagerWindow
             compatibility: self.content.game_compat.as_ref(),
             updates: self.content.updates.as_ref(),
         };
-        let marks: BTreeMap<&String, (Option<Color32>, bool)> = self
-            .mod_meta
-            .iter()
-            .map(|(id, meta)| return (id, (meta.color.as_deref().and_then(meta_color), !meta.note.trim().is_empty())))
-            .collect();
         let enabled: Vec<bool> = entries.iter().map(|entry| return entry.enabled).collect();
         let mut renaming = self.separator_edit.clone();
         let mut landed = None;
@@ -95,7 +90,7 @@ impl ManagerWindow
                 {
                     continue;
                 };
-                let (label, has_note) = marks.get(&entry.id).copied().unwrap_or_default();
+                let (label, has_note) = self.mod_meta.get(&entry.id).map(|meta| return (meta.color.as_deref().and_then(meta_color), !meta.note.trim().is_empty())).unwrap_or_default();
                 let row = ModRow { entry, display, picture: *picture, label, has_note, flags, rank, count: entries.len(), can_move };
                 let (response, ask) = row.show(ui, list_top);
                 if let Some(ask) = ask
