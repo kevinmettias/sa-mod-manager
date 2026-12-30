@@ -213,10 +213,12 @@ would want it. The search finds these explanations as well, under "What things d
   card also takes a note. Its small buttons start a route there, change the note and fade or hide the place, and the last
   one has what is seldom asked for: the save editor, the position, and why something cannot be marked in the save. The button in the corner of the map folds the list away. Closer than the game's own
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth.
-  "Satellite" in the corner, or `V`, shows the world of San Andreas, GTA IV, Saints Row 2 or Saints Row: The Third Remastered itself from above instead: every house, road and
+  "Satellite" in the corner, or `V`, shows the world of San Andreas, GTA IV, GTA V, Saints Row 2 or Saints Row: The Third Remastered itself from above instead: every house, road and
   tree of your own game files, down to about 10 cm a point, with shadows and water, and your markers, routes and areas
   where they were. The first time it is painted, which takes a little while and shows how far it is; after that it is there at
-  once, until the game's files change. "Save as a picture" under the button with the layers writes what you see, the drawn map, the
+  once, until the game's files change. GTA V's world is read from the archives without their index, so its first painting takes several
+  minutes (about twelve on a fast PC); a few of its terrain models still show in a plain colour where the right texture was not known yet.
+  `[` and `]` move the time of day by an hour (with Shift, by three) and `W` goes from clear to overcast and fog. "Save as a picture" under the button with the layers writes what you see, the drawn map, the
   world from above or the 3D view from where the camera stands, to a PNG or JPEG file in 4K, 8K or 16K.
   The button with the block, or `T`, shows the same world in three dimensions, with your markers and pins, the names, a planned
   route and the edges of picked districts in it, and the colours of gang territory, closed areas and unexplored parts on its
