@@ -401,17 +401,18 @@ impl MapTextures
     /// drawn in this frame; the picture before first, whose tiles only stand in.
     fn free_layer(&mut self) -> Option<u32>
     {
-        let layer_count = usize::try_from(LAYERS).unwrap_or(0);
-        let mut used = vec![false; layer_count];
+        let layer_count = usize::try_from(LAYERS).unwrap_or(0).min(64);
+        // One bit for each layer: no list to build for every tile that is stored.
+        let mut used = 0_u64;
         let tiles = self.tiles.values().chain(self.before.iter().flat_map(|before| return before.tiles.values()));
-        for layer in tiles.map(|tile| return tile.layer)
+        for layer in tiles.map(|tile| return tile.layer).filter(|layer| return usize::try_from(*layer).is_ok_and(|slot| return slot < 64))
         {
-            if let Ok(slot) = usize::try_from(layer) && let Some(is_used) = used.get_mut(slot)
+            if let Ok(slot) = usize::try_from(layer)
             {
-                *is_used = true;
+                used |= 1_u64 << slot;
             }
         }
-        if let Some(free) = used.iter().position(|is_used| return !*is_used)
+        if let Some(free) = (0..layer_count).find(|slot| return used & (1_u64 << slot) == 0)
         {
             return u32::try_from(free).ok();
         }
