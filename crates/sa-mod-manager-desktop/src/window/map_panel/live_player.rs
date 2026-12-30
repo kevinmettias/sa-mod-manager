@@ -372,6 +372,12 @@ impl MapPanelState
         let stands = map.model.players.first().filter(|player| return player.is_live).map(|player| return player.world);
         if stands != stand
         {
+            // The last read kept for the next reload holds the same map; let it go for a
+            // moment so the map is held once and changes where it is.
+            if self.last_read.as_ref().is_some_and(|last| return Arc::ptr_eq(last, &map))
+            {
+                self.last_read = None;
+            }
             if let Some(shown) = Arc::get_mut(&mut map)
             {
                 shown.set_player_at(stand);
