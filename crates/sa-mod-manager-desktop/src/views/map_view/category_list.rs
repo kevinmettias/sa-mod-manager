@@ -20,7 +20,6 @@ use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::progress::{Availability, CategoryProgress, GameGain, ItemStanding};
-use crate::capabilities::world_map::MapMarker;
 use crate::capabilities::world_map::regions::Tally;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -70,27 +69,52 @@ pub(super) enum Beside<'w>
     Lock,
 }
 
-/// Of each category of which nothing that is left can be done yet, what opens first.
-fn closed_categories(map: &ShownMap) -> HashMap<&str, &ItemStanding>
+/// What one look over the markers tells the list beside the map: which categories still
+/// have something that can be done now, what opens first in those where nothing can, and
+/// whether the package says anything about when a place can be done.
+struct MarkerConditions<'m>
 {
-    let away = |standing: &ItemStanding| return if let Availability::Later(waiting) = &standing.availability { waiting.away } else { usize::MAX };
-    let mut first: HashMap<&str, Option<&ItemStanding>> = HashMap::new();
-    for marker in &map.model.markers
+    lasting: HashSet<&'m str>,
+    closed: HashMap<&'m str, &'m ItemStanding>,
+    tells_when: bool,
+}
+
+impl<'m> MarkerConditions<'m>
+{
+    fn of(map: &'m ShownMap, needs_closed: bool) -> Self
     {
-        let opening = match Standing::of(marker)
+        let away = |standing: &ItemStanding| return if let Availability::Later(waiting) = &standing.availability { waiting.away } else { usize::MAX };
+        let mut lasting = HashSet::new();
+        let mut first: HashMap<&str, Option<&ItemStanding>> = HashMap::new();
+        let mut tells_when = false;
+        for marker in &map.model.markers
         {
-            Standing::Done | Standing::Missed => continue,
-            Standing::Open | Standing::Unknown | Standing::InVain => None,
-            Standing::Later => marker.standing.as_ref(),
-        };
-        let nearer = |known: Option<&'_ ItemStanding>| return known.is_some_and(|known| return opening.is_some_and(|opening| return away(known) <= away(opening)));
-        let entry = first.entry(marker.category.as_str()).or_insert(opening);
-        if !nearer(*entry) && entry.is_some()
-        {
-            *entry = opening;
+            tells_when |= marker.standing.is_some();
+            let standing = Standing::of(marker);
+            if marker.can_be_done_now() && standing != Standing::InVain
+            {
+                lasting.insert(marker.category.as_str());
+            }
+            if !needs_closed
+            {
+                continue;
+            }
+            let opening = match standing
+            {
+                Standing::Done | Standing::Missed => continue,
+                Standing::Open | Standing::Unknown | Standing::InVain => None,
+                Standing::Later => marker.standing.as_ref(),
+            };
+            let nearer = |known: Option<&'_ ItemStanding>| return known.is_some_and(|known| return opening.is_some_and(|opening| return away(known) <= away(opening)));
+            let entry = first.entry(marker.category.as_str()).or_insert(opening);
+            if !nearer(*entry) && entry.is_some()
+            {
+                *entry = opening;
+            }
         }
+        let closed = first.into_iter().filter_map(|(category, opening)| return Some((category, opening?))).collect();
+        return Self { lasting, closed, tells_when };
     }
-    return first.into_iter().filter_map(|(category, opening)| return Some((category, opening?))).collect();
 }
 
 /// The categories to list. In a region these are the ones it has something of.
@@ -108,14 +132,14 @@ impl<'m> ListedCategories<'m>
 {
     pub(super) fn of(panel: &MapPanelState, map: &'m ShownMap) -> Self
     {
-        let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
-        let now = counts_now(panel, map).then(|| return panel.let_through_now(map));
-        let lasts = |marker: &&MapMarker| return marker.can_be_done_now() && Standing::of(marker) != Standing::InVain;
-        let lasting: HashSet<&str> = map.model.markers.iter().filter(lasts).map(|marker| return marker.category.as_str()).collect();
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         // In one region something else may open first.
-        let closed = if tallies.is_some() { HashMap::new() } else { closed_categories(map) };
+        let conditions = MarkerConditions::of(map, tallies.is_none());
+        let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
+        let now = counts_now(panel, conditions.tells_when).then(|| return panel.let_through_now(map));
+        let lasting = conditions.lasting;
+        let closed = conditions.closed;
         let mut listed = Self { fitting: Vec::new(), goals: 0, idle: Vec::new() };
         for layer in &map.model.layout.layers
         {
@@ -165,10 +189,10 @@ impl<'m> ListedCategories<'m>
 
 /// Whether the list counts what can be done now. What is left is told by the figures
 /// of a category, so the filter "Missing" alone does not count that once more.
-fn counts_now(panel: &MapPanelState, map: &ShownMap) -> bool
+fn counts_now(panel: &MapPanelState, tells_when: bool) -> bool
 {
     let looks_for_some = panel.person.is_some() || !panel.search.trim().is_empty();
-    return !panel.only_now && !looks_for_some && tells_when(map);
+    return !panel.only_now && !looks_for_some && tells_when;
 }
 
 /// How much is left of `items` items that the filters let through. Where the save
