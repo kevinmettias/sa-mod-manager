@@ -58,12 +58,54 @@ pub struct DrawableMesh
 }
 
 /// A drawable that was read: its name without the `.#dr` ending, which the model's hash is over,
-/// and its geometries in order.
+/// its geometries in order, and the texture names its shaders point at.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drawable
 {
     pub name: String,
     pub meshes: Vec<DrawableMesh>,
+    pub textures: Vec<String>,
+}
+
+/// The tag of a texture reference inside a drawable, which holds the pointer to its name.
+const TEXTURE_OBJECT: u32 = 0x406b_7940;
+const TEXTURE_OBJECT_NAME: usize = 0x28;
+const MOST_NAME: usize = 64;
+
+/// The texture names a drawable's texture references point at, between `from` and the next
+/// drawable in the same dictionary. A name is plain text of 1 to 64 printable bytes; the
+/// drawable's own name and its `.#dr` ending are left out, and a name seen twice is kept once.
+fn texture_names_in(bytes: &[u8], from: usize, own: &str) -> Vec<String>
+{
+    let mut names: Vec<String> = Vec::new();
+    let full = format!("{own}.#dr");
+    let mut at = from;
+    while at.saturating_add(4) <= bytes.len()
+    {
+        if at > from && read_u32_le(bytes, at) == Some(DRAWABLE) && read_u32_le(bytes, at.saturating_add(4)) == Some(1)
+        {
+            break;
+        }
+        if read_u32_le(bytes, at) == Some(TEXTURE_OBJECT)
+            && let Some(pointer_at) = at.checked_add(TEXTURE_OBJECT_NAME)
+            && let Some(name_at) = system_offset(bytes, pointer_at)
+            && let Some(raw) = bytes.get(name_at..)
+        {
+            let length = raw.iter().position(|byte| return *byte == 0).unwrap_or(raw.len()).min(MOST_NAME);
+            let text = &raw[..length];
+            if !text.is_empty()
+                && text.iter().all(|byte| return (0x21..=0x7e).contains(byte))
+            {
+                let name = String::from_utf8_lossy(text).to_string();
+                if !name.eq_ignore_ascii_case(own) && !name.eq_ignore_ascii_case(&full) && !names.contains(&name)
+                {
+                    names.push(name);
+                }
+            }
+        }
+        at = at.saturating_add(4);
+    }
+    return names;
 }
 
 /// Read one unpacked drawable that begins at the start of `bytes`. Anything that does not read
@@ -102,7 +144,8 @@ pub fn read_drawable_at(bytes: &[u8], at: usize) -> Option<Drawable>
             }
         }
     }
-    return Some(Drawable { name, meshes });
+    let textures = texture_names_in(bytes, at, &name);
+    return Some(Drawable { name, meshes, textures });
 }
 
 /// The drawables inside one unpacked drawable dictionary (type 0x4068e798). Each embedded
@@ -447,5 +490,20 @@ mod tests
         let mut other = bytes.clone();
         other[0..4].copy_from_slice(&0_u32.to_le_bytes());
         assert!(read_dictionary_drawables(&other).is_empty());
+    }
+
+    #[test]
+    fn the_texture_names_of_a_drawable_are_read_from_its_texture_references()
+    {
+        let mut bytes = vec![0u8; 0x80];
+        bytes[0..4].copy_from_slice(&DRAWABLE.to_le_bytes());
+        bytes[4..8].copy_from_slice(&1_u32.to_le_bytes());
+        bytes[0x10..0x14].copy_from_slice(&TEXTURE_OBJECT.to_le_bytes());
+        let name_at = 0x40_u32;
+        bytes[0x10 + TEXTURE_OBJECT_NAME..0x14 + TEXTURE_OBJECT_NAME].copy_from_slice(&(0x5000_0000_u32 + name_at).to_le_bytes());
+        bytes[0x40..0x4b].copy_from_slice(b"wall_tex   ");
+        bytes[0x30..0x34].copy_from_slice(&TEXTURE_OBJECT.to_le_bytes());
+        bytes[0x30 + TEXTURE_OBJECT_NAME..0x34 + TEXTURE_OBJECT_NAME].copy_from_slice(&(0x5000_0000_u32 + name_at).to_le_bytes());
+        assert_eq!(texture_names_in(&bytes, 0, "own"), vec!["wall_tex".to_string()], "read once and without NULs");
     }
 }

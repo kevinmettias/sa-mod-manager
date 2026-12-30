@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sa_mod_manager_world_scene::{Model, PackedTexture, Placed, Shape, World};
 
 use super::drawables::Drawable;
-use super::model_textures::{best_texture, packed_texture, shape_of};
+use super::model_textures::{best_texture_for, packed_texture, shape_of};
 use super::placements::Placement;
 use super::world_textures::WorldTexture;
 use crate::jooat::stat_hash;
@@ -65,7 +65,7 @@ pub fn build_world(placements: &[Placement], drawables: &[Drawable], textures: &
                     continue;
                 };
                 let named: Vec<&WorldTexture> = textures.iter().collect();
-                let texture_name = best_texture(&drawable.name, &named).map_or_else(String::new, |texture| return texture.name.clone());
+                let texture_name = best_texture_for(&drawable.name, &drawable.textures, &named).map_or_else(String::new, |texture| return texture.name.clone());
                 let shape = shape_of(drawable, &texture_name);
                 let (middle, reach) = bounds(&shape);
                 let number = u32::try_from(world.models.len()).unwrap_or(u32::MAX);
@@ -109,6 +109,7 @@ mod tests
         let corner = DrawableCorner { place: [0.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 1.0] };
         return Drawable {
             name: name.to_string(),
+            textures: Vec::new(),
             meshes: vec![DrawableMesh { corners: vec![corner, DrawableCorner { place: [2.0, 0.0, 0.0], ..corner }, DrawableCorner { place: [0.0, 2.0, 0.0], ..corner }], triangles: vec![[0, 1, 2]] }],
         };
     }

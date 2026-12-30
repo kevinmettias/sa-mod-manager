@@ -22,6 +22,14 @@ use super::world_textures::{BlockForm, WorldTexture};
 #[must_use]
 pub fn best_texture<'a>(model: &str, textures: &[&'a WorldTexture]) -> Option<&'a WorldTexture>
 {
+    return best_texture_for(model, &[], textures);
+}
+
+/// The same as [`best_texture`], told the texture names the drawable itself points at: one of
+/// those that the scan found comes before anything the model's name alone would guess.
+#[must_use]
+pub fn best_texture_for<'a>(model: &str, referenced: &[String], textures: &[&'a WorldTexture]) -> Option<&'a WorldTexture>
+{
     let lower = model.to_ascii_lowercase();
     let find = |wanted: &str| return textures.iter().find(|texture| return texture.name.to_ascii_lowercase() == wanted).copied();
     for candidate in [lower.clone(), format!("{lower}_s"), format!("{lower}_lod"), format!("{lower}_shell")]
@@ -30,6 +38,10 @@ pub fn best_texture<'a>(model: &str, textures: &[&'a WorldTexture]) -> Option<&'
         {
             return Some(found);
         }
+    }
+    if let Some(name) = choose_referenced(&lower, referenced, textures.iter().map(|texture| return texture.name.as_str()))
+    {
+        return textures.iter().find(|texture| return texture.name == name).copied();
     }
     let district: String = lower.split('_').take(2).collect::<Vec<&str>>().join("_");
     if district.is_empty()
@@ -85,6 +97,35 @@ fn common_words(model: &str, texture: &str) -> usize
 fn is_palette(name: &str) -> bool
 {
     return name.to_ascii_lowercase().ends_with("_pal");
+}
+
+/// Whether a texture is an auxiliary map (a normal or reflection sheet), never the surface's own.
+fn is_auxiliary(name: &str) -> bool
+{
+    let lower = name.to_ascii_lowercase();
+    return lower.ends_with("_n") || lower.ends_with("_nm") || lower.ends_with("_nrm") || lower.ends_with("_spec");
+}
+
+/// The texture the drawable points at that suits the model best: the one sharing the most words
+/// with the model's name, the better ranked one of the ties. Palettes and auxiliary maps are
+/// left out.
+fn choose_referenced<'a>(model: &str, referenced: &[String], names: impl Iterator<Item = &'a str>) -> Option<&'a str>
+{
+    let wanted: Vec<String> = referenced.iter().map(|name| return name.to_ascii_lowercase()).filter(|name| return !is_palette(name) && !is_auxiliary(name)).collect();
+    let mut best: Option<(&'a str, (usize, u8))> = None;
+    for name in names
+    {
+        if !wanted.contains(&name.to_ascii_lowercase())
+        {
+            continue;
+        }
+        let key = (common_words(model, &name.to_ascii_lowercase()), 255_u8.saturating_sub(rank(name)));
+        if best.is_none_or(|(_, held)| return key > held)
+        {
+            best = Some((name, key));
+        }
+    }
+    return best.map(|(name, _)| return name);
 }
 
 /// A texture anywhere in the archive that shares at least two words with the model's name.
@@ -157,6 +198,14 @@ fn rank(name: &str) -> u8
 #[must_use]
 pub fn best_texture_name<'a>(model: &str, names: &[&'a str]) -> Option<&'a str>
 {
+    return best_texture_name_for(model, &[], names);
+}
+
+/// The same as [`best_texture_name`], told the texture names the drawable itself points at:
+/// one of those comes before anything the model's name alone would guess.
+#[must_use]
+pub fn best_texture_name_for<'a>(model: &str, referenced: &[String], names: &[&'a str]) -> Option<&'a str>
+{
     let lower = model.to_ascii_lowercase();
     let find = |wanted: &str| return names.iter().find(|name| return name.eq_ignore_ascii_case(wanted)).copied();
     for candidate in [lower.clone(), format!("{lower}_s"), format!("{lower}_lod"), format!("{lower}_shell")]
@@ -165,6 +214,10 @@ pub fn best_texture_name<'a>(model: &str, names: &[&'a str]) -> Option<&'a str>
         {
             return Some(found);
         }
+    }
+    if let Some(name) = choose_referenced(&lower, referenced, names.iter().copied())
+    {
+        return Some(name);
     }
     let district: String = lower.split('_').take(2).collect::<Vec<&str>>().join("_");
     if district.is_empty()
@@ -240,6 +293,10 @@ mod tests
         assert_eq!(name("hw1_01_wall_001"), Some("hw1_01_wall_lod_001"), "a model with a word of its own takes the texture sharing it");
         assert_eq!(name("zz_forest_01"), Some("cs_forest_01_lod"), "a model of another district takes a texture sharing its words");
         assert_eq!(name("zz9_99_thing"), None, "nothing of another district is taken");
+        let named = [texture("hw1_01_ground_lod"), texture("hw1_1_decal2_combi"), texture("os_rnbj_bvwalloverlay_0002_lod"), texture("hw1_1_decal2_combi_n"), texture("hw1_01_decalsa_pal")];
+        let named_refs: Vec<&WorldTexture> = named.iter().collect();
+        let pointed = vec!["hw1_1_decal2_combi".to_string(), "hw1_1_decal2_combi_n".to_string(), "hw1_01_decalsa_pal".to_string(), "os_rnbj_bvwalloverlay_0002".to_string()];
+        assert_eq!(best_texture_for("hw1_01_decalsa", &pointed, &named_refs).map(|texture| return texture.name.as_str()), Some("hw1_1_decal2_combi"), "a texture the drawable points at stands before the district's guess");
         let none: [&WorldTexture; 0] = [];
         assert!(best_texture("hw1_01_emissive_a", &none).is_none());
     }
@@ -312,6 +369,7 @@ mod shape_tests
     {
         let drawable = Drawable {
             name: "prop".to_string(),
+            textures: Vec::new(),
             meshes: vec![super::super::drawables::DrawableMesh {
                 corners: vec![DrawableCorner { place: [0.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 1.0] }, DrawableCorner { place: [1.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [1.0, 1.0] }, DrawableCorner { place: [0.0, 1.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 0.0] }],
                 triangles: vec![[0, 1, 2]],
