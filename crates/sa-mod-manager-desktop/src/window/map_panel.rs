@@ -1363,6 +1363,11 @@ impl MapPanelState
         {
             return false;
         }
+        // Without words every marker fits, so none of the names below has to be put together.
+        if self.search.trim().is_empty()
+        {
+            return true;
+        }
         let words = SearchWords::new(&self.search);
         return map.model.fits_search(marker, &words)
             || self.pins.note(&marker.category, &marker.item_id).is_some_and(|note| return words.are_in(note));
