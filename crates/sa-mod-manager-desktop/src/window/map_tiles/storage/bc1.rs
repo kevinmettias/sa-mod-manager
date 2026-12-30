@@ -7,8 +7,9 @@
 /// One pixel as the bytes of its colour: red, green, blue and alpha.
 pub(super) type Rgba = [u8; 4];
 
-/// How far along the line the two-bit index of a pixel takes it, of 64.
-const WEIGHTS: [u32; 4] = [0, 21, 43, 64];
+/// How far along the line the two-bit index of a pixel takes it, of 64: the first colour,
+/// the second, a third of the way, and two thirds of the way.
+const WEIGHTS: [u32; 4] = [0, 64, 21, 43];
 
 fn pack(colour: [u8; 3]) -> u16
 {
