@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
-use super::{ProfileModEntry, BTreeMap, BTreeSet, EffectiveDisplay, PathBuf};
+use super::{ProfileModEntry, BTreeSet, EffectiveDisplay, PathBuf};
 use crate::prelude::{effective_display, state_directory};
 
 impl ManagerWindow
@@ -18,7 +18,7 @@ impl ManagerWindow
         entries: &[ProfileModEntry],
         visible: Option<&BTreeSet<String>>,
         folded: &BTreeSet<usize>,
-    ) -> BTreeMap<String, (EffectiveDisplay, Option<egui::TextureId>, Option<PathBuf>)>
+    ) -> Vec<Option<(EffectiveDisplay, Option<egui::TextureId>, Option<PathBuf>)>>
     {
         // Looked at once for the whole list, not a linear search of the mods for each row.
         let state_root = state_directory(&self.game_root());
@@ -26,8 +26,11 @@ impl ManagerWindow
         return entries
             .iter()
             .enumerate()
-            .filter(|(rank, entry)| return !folded.contains(rank) && visible.is_none_or(|visible| return visible.contains(&entry.id)))
-            .map(|(_, entry)| {
+            .map(|(rank, entry)| {
+                if folded.contains(&rank) || visible.is_some_and(|visible| return !visible.contains(&entry.id))
+                {
+                    return None;
+                }
                 let display = match by_id.get(entry.id.as_str()).and_then(|index| return self.state.mods.get(*index))
                 {
                     Some(item) => effective_display(&state_root, &item.config, self.display_records.get(&entry.id), self.mod_meta.get(&entry.id)),
@@ -38,7 +41,7 @@ impl ManagerWindow
                     .as_deref()
                     .and_then(|path| self.thumbnails.get_or_load(ctx, path))
                     .map(|texture| texture.id());
-                (entry.id.clone(), (display, texture, path))
+                return Some((display, texture, path));
             })
             .collect();
     }

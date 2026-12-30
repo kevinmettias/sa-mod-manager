@@ -91,9 +91,7 @@ impl ManagerWindow
             for (rank, entry) in entries.iter().enumerate()
             {
                 dividers_at(ui, &mut asks, &|position| return position == rank);
-                let is_left_out = visible.is_some_and(|visible| return !visible.contains(&entry.id));
-                let shown = presentations.get(&entry.id).filter(|_| return !is_left_out && !folded.contains(&rank));
-                let Some((display, picture, _)) = shown else
+                let Some((display, picture, _)) = presentations.get(rank).and_then(Option::as_ref) else
                 {
                     continue;
                 };
@@ -108,7 +106,7 @@ impl ManagerWindow
             }
             dividers_at(ui, &mut asks, &|position| return position >= entries.len());
             if let Some(carried) = egui::DragAndDrop::payload::<CarriedMod>(ui.ctx())
-                && let Some((display, _, _)) = entries.get(carried.0).and_then(|entry| return presentations.get(&entry.id))
+                && let Some((display, _, _)) = presentations.get(carried.0).and_then(Option::as_ref)
             {
                 draw_carried(ui, &display.title);
             }
