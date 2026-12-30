@@ -682,18 +682,19 @@ impl Marks
 
     /// The places with nothing left, which the names on the map may cover. One that
     /// the pointer is on, or whose category is brought out, waits for [`Self::draw`].
-    pub(super) fn draw_done(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, hovered: Option<Hit>)
+    pub(super) fn draw_done(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, hovered: Option<Hit>) -> Spotlight
     {
         let spotlight = self.spotlight(painter.ctx(), panel, map);
         self.draw_places(painter, panel, map, (&spotlight, hovered), true);
+        return spotlight;
     }
 
     /// Bubbles lie below single places, done places below those with something
-    /// left, and the selected marker on top of all.
-    pub(super) fn draw(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, people: &PersonNames<'_>, hovered: Option<Hit>)
+    /// left, and the selected marker on top of all. `spotlight` is the one of the
+    /// done places drawn before, worked out once for the frame.
+    pub(super) fn draw(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, people: &PersonNames<'_>, hovered: Option<Hit>, spotlight: &Spotlight)
     {
         let area = painter.clip_rect().expand(LARGEST_BUBBLE);
-        let spotlight = self.spotlight(painter.ctx(), panel, map);
         let near = |mark: (&str, usize), is_hovered: bool| return painter.ctx().animate_bool(egui::Id::new(("map_mark", mark)), is_hovered);
         for (index, bubble) in self.bubbles.iter().enumerate()
         {
@@ -711,9 +712,9 @@ impl Marks
         {
             draw_rings(painter, self, map, &spotlight);
         }
-        self.draw_places(painter, panel, map, (&spotlight, hovered), false);
-        self.draw_next(painter, map, &spotlight);
-        people.draw(painter, self, &spotlight);
+        self.draw_places(painter, panel, map, (spotlight, hovered), false);
+        self.draw_next(painter, map, spotlight);
+        people.draw(painter, self, spotlight);
         if let Some((marker, at)) = panel.selected_marker(map).zip(self.chosen)
         {
             let (point, radius) = (self.point_of(at), self.chosen_radius());

@@ -241,7 +241,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         only_outlined: panel.names_hidden,
         figures: Some(&shares.figures),
     };
-    marks.draw_done(&painter, panel, map, hovered);
+    let spotlight = marks.draw_done(&painter, panel, map, hovered);
     if are_closed_shown
     {
         draw_barriers(&painter, &map.closed, placed);
@@ -302,12 +302,11 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     further.draw(&behind, map);
     let venue = if let Some(Under::Venue(venue)) = &under { Some(*venue) } else { None };
-    let spotlight = marks.spotlight(ui.ctx(), panel, map);
     if !shares.is_instead_of_marks()
     {
         venues.draw(&painter, map, (&spotlight, venue), false);
     }
-    marks.draw(&painter, panel, map, &people, hovered);
+    marks.draw(&painter, panel, map, &people, hovered, &spotlight);
     if useful.are_few()
     {
         useful.draw(&behind, useful_spot);

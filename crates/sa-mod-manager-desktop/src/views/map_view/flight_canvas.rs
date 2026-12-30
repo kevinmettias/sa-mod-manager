@@ -339,7 +339,7 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
     landings.draw_over_world(if asked.is_some() { &painter } else { &behind }, map, asked, &sight);
     // Below the names, as on the map.
-    marks.draw_done(&painter, panel, map, hovered);
+    let spotlight = marks.draw_done(&painter, panel, map, hovered);
     let names = names_in_sight(map, &sight);
     let picked: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     let choice = NameChoice {
@@ -364,12 +364,11 @@ fn seen_world(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (flo
         useful.draw(&behind, useful_spot);
     }
     further.draw(&behind, map);
-    let spotlight = marks.spotlight(ui.ctx(), panel, map);
     if are_marks_seen
     {
         venues.draw(&painter, map, (&spotlight, venue), false);
     }
-    marks.draw(&painter, panel, map, &people, hovered);
+    marks.draw(&painter, panel, map, &people, hovered, &spotlight);
     if useful.are_few()
     {
         useful.draw(&behind, useful_spot);
