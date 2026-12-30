@@ -3,9 +3,10 @@
 //! as it is and says how far that is.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 
@@ -13,6 +14,13 @@ use super::map_panel::ShownMap;
 use super::map_picture::MapPicture;
 use sa_mod_manager_world_flight::Sky;
 use crate::capabilities::world_map::satellite::{Satellite, SatelliteSource};
+use crate::game_launch::RunningGame;
+
+/// How often the world being painted looks whether the game is running, and how long it
+/// rests between two looks while it is. Painting the whole world uses several threads;
+/// while somebody plays, those belong to the game.
+const GAME_CHECK: Duration = Duration::from_secs(2);
+const PAUSE_STEP: Duration = Duration::from_millis(400);
 
 /// The world that is shown: of which package, out of which files, under how large a picture.
 #[derive(Clone, Debug, PartialEq)]
@@ -187,13 +195,40 @@ impl Coming
     }
 }
 
+struct GamePause
+{
+    checked: Instant,
+    is_game_running: bool,
+}
+
 fn made(asked: &WorldAsked, game_root: &Path, context: &egui::Context, told: &Told, sky: Sky) -> Result<MapPicture, String>
 {
+    let pause = Mutex::new(GamePause { checked: Instant::now(), is_game_running: false });
     let tell = |share: f32| {
         // cast: allow a share is between 0 and 1
         told.thousandths.fetch_max((share * 1000.0) as u32, Ordering::Relaxed);
         context.request_repaint();
-        return !told.is_dropped.load(Ordering::Relaxed);
+        loop
+        {
+            if told.is_dropped.load(Ordering::Relaxed)
+            {
+                return false;
+            }
+            let is_game_running = {
+                let mut pause = pause.lock().unwrap_or_else(PoisonError::into_inner);
+                if pause.checked.elapsed() >= GAME_CHECK
+                {
+                    pause.checked = Instant::now();
+                    pause.is_game_running = !RunningGame::all_of(game_root).is_empty();
+                }
+                pause.is_game_running
+            };
+            if !is_game_running
+            {
+                return true;
+            }
+            std::thread::sleep(PAUSE_STEP);
+        }
     };
     return painted_world_in(asked, game_root, &tell, sky);
 }
