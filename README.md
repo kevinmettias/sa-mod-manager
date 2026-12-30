@@ -226,6 +226,8 @@ would want it. The search finds these explanations as well, under "What things d
   lean, scroll to come closer to what the pointer is on, and turn with `Q` and `E`; the needle turns north up again. A small
   map in the corner shows which way you look and how much of the ground you see. "Done in each district" shades the streets
   and houses themselves, "Land area" lays another game over the hills, and a click on a name picks that place, as on the map.
+  `G` looks at a place from the street, low and toward the horizon; `Home` turns north up and Page Up and Page Down lean the view.
+  "Look inside" on the card of a shop or a building to enter opens that place in the 3D view, low and close, cutting open what stands in front.
   "See the place in 3D", the block on the card of a marker and a line in the menu of an item on the checklist, goes close to
   where something is and around it once, and cuts open what stands in front of it. The map stays until there is something
   to see, and then leans over into the world, which
@@ -240,6 +242,8 @@ would want it. The search finds these explanations as well, under "What things d
   how large the rest is beside them; "Take the others" turns the choice around. Water, bridges and piers do not count.
   "Other games" there lists the land of your other games with their cities. Click one, and its outline lies over the open
   map at the same scale while you move the map beneath it: Los Santos over Stilwater, or Liberty City over San Fierro.
+  "Side by side" there picks any districts or islands of this map or of the other games and shows them next to each other at
+  the same scale with their sizes in square kilometres: Algonquin beside Downtown Los Santos, or an island of Steelport.
   While San Andreas (version 1.0 US), GTA IV (1.2.0.59) or Saints Row 2 runs, the map shows where you are at that
   moment and which way you face, and "Next up" and the distances count from there. A route leads on from where you
   are: it gets shorter as you follow it, finds another way when you leave it, and goes on to the next stop once you
