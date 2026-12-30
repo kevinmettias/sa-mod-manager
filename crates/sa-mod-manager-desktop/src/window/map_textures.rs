@@ -250,6 +250,8 @@ impl MapTextures
         self.is_waiting = false;
         self.is_rough = false;
         self.drawn_at = Some(Instant::now());
+        // Take what the painters finished once for the frame, not once for each tile in sight.
+        self.take_painted();
     }
 
     /// Show the new picture at once, for somebody who wants nothing to move.
@@ -303,7 +305,6 @@ impl MapTextures
     /// while the tile waits for its turn.
     pub(crate) fn part(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey) -> Option<TilePlacement>
     {
-        self.take_painted();
         // What is there already comes long before what has to be painted.
         let ready = picture.ready_level().unwrap_or(0).max(key.0);
         for (place, square) in stand_ins(key, picture.coarsest())
