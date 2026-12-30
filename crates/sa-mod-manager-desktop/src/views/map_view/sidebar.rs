@@ -358,9 +358,9 @@ fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
 /// where those are listed.
 fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, categories: &ListedCategories<'_>, is_picking: bool)
 {
-    let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker)).count();
+    let shown = categories.shown;
     let pins = panel.pins.pins().len();
-    let hidden = hidden_markers(panel, map).len();
+    let hidden = if panel.pins.has_hidden() { hidden_markers(panel, map).len() } else { 0 };
     let stops = panel.route.as_ref().map(|route| return route.stops().len());
     // In a narrow list only the chosen one tells its number: the buttons need the room.
     let is_wide = ui.available_width() >= ALL_COUNTS_ROOM;

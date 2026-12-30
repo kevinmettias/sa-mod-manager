@@ -139,6 +139,13 @@ impl OwnPins
         }
     }
 
+    /// Whether anything is hidden at all, without reading the keys.
+    #[must_use]
+    pub fn has_hidden(&self) -> bool
+    {
+        return !self.hidden.is_empty();
+    }
+
     /// Every hidden item: its category, its id, and how it is hidden.
     pub fn hidden(&self) -> impl Iterator<Item = (&str, &str, Hiding)>
     {

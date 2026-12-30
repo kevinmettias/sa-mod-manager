@@ -138,6 +138,12 @@ impl PinBoard
         return self.own.hiding(&marker.category, &marker.item_id);
     }
 
+    /// Whether the user hid anything at all.
+    pub(crate) fn has_hidden(&self) -> bool
+    {
+        return self.own.has_hidden();
+    }
+
     /// Everything the user hid.
     pub(crate) fn hidden(&self) -> impl Iterator<Item = (MarkerKey, Hiding)>
     {

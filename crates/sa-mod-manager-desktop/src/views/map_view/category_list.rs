@@ -81,6 +81,8 @@ struct MarkerConditions<'m>
     wanted: BTreeMap<&'m str, usize>,
     /// How many of each category can be done now, among those the filters let through.
     now: BTreeMap<&'m str, usize>,
+    /// How many markers the map shows, in categories that are shown.
+    shown: usize,
 }
 
 impl<'m> MarkerConditions<'m>
@@ -95,12 +97,17 @@ impl<'m> MarkerConditions<'m>
         let mut tells_when = false;
         let mut wanted: BTreeMap<&str, usize> = BTreeMap::new();
         let mut now: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut shown = 0_usize;
         for marker in &map.model.markers
         {
             tells_when |= marker.standing.is_some();
             let standing = Standing::of(marker);
             let can_be_done_now = marker.can_be_done_now();
-            let is_through = (wants_wanted || (wants_now && can_be_done_now)) && panel.lets_through(map, marker);
+            let is_through = panel.lets_through(map, marker);
+            if is_through && panel.shows_category(marker.category.as_str())
+            {
+                shown = shown.saturating_add(1);
+            }
             if wants_wanted && is_through
             {
                 let count = wanted.entry(marker.category.as_str()).or_default();
@@ -136,7 +143,7 @@ impl<'m> MarkerConditions<'m>
             }
         }
         let closed = first.into_iter().filter_map(|(category, opening)| return Some((category, opening?))).collect();
-        return Self { lasting, closed, tells_when, wanted, now };
+        return Self { lasting, closed, tells_when, wanted, now, shown };
     }
 }
 
@@ -149,6 +156,8 @@ pub(super) struct ListedCategories<'m>
     pub(super) goals: usize,
     /// The filters let nothing of these through.
     pub(super) idle: Vec<ListedCategory<'m>>,
+    /// How many markers the map shows, in categories that are shown.
+    pub(super) shown: usize,
 }
 
 impl<'m> ListedCategories<'m>
@@ -163,7 +172,7 @@ impl<'m> ListedCategories<'m>
         let now = counts_now(panel, conditions.tells_when).then_some(conditions.now);
         let lasting = conditions.lasting;
         let closed = conditions.closed;
-        let mut listed = Self { fitting: Vec::new(), goals: 0, idle: Vec::new() };
+        let mut listed = Self { fitting: Vec::new(), goals: 0, idle: Vec::new(), shown: conditions.shown };
         for layer in &map.model.layout.layers
         {
             let Some(report) = map.model.progress.categories.iter().find(|report| return report.id == layer.category) else
