@@ -6465,3 +6465,8 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - GTA V material probe: `hw1_01_decalsa` holds the hash of `decal` at 0x19450, as the emissive drawables hold the hash
   of `emissive`: drawables name their shader or material, not their texture, which is why no texture-name hash is
   found in them. The full workspace test suite (`cargo test --locked --workspace --all-targets`) passes.
+
+- GTA V texture choice now matches by shared name words: a model and a texture whose names share three or more
+  underscore words belong together (`hw1_01_wall_001` takes `hw1_01_wall_lod_001`); the repaint (8 min 40 s,
+  cached) shows a new dark-green forest area in the north-west that was brown before; the other residual patches
+  and the white east area are unchanged. Pushed as 1d7a69c13.
