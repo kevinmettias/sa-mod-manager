@@ -6596,3 +6596,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   with values in their names. The package has a `no_positions` map layer; the Enhanced install's own `map.toml` supplies
   all 15 places from `underwaterpickups.c` and `altruist_cult.c` (the $3,000 twelfth wreck is not one of them), so all 15
   markers show on the PC and phone maps.
+
+### 2026-12-31 — Map beside the game without mods, and the phone map without a window
+- Steam launch prompt: added "Play without mods, with the map" (and "Play with the map on your phone" / "Play without
+  mods, map on your phone"): the no-mods map choice opens the manager's map beside the unmodded game without an active
+  profile, so GTA V can be played as installed with the map beside it; the phone choices start only a console phone-map
+  server (no manager window). `--choice no-mods-with-map` / `no-mods-with-phone` / `last-profile-with-phone` added.
+- Phone map: new headless `sa-mod-manager phone [--game] [--profile] [--save] [--local] [--stop-with]` command serves
+  the phone page without the manager window, prints address + QR (ANSI), follows saves via the save watcher, reads live
+  position/counts for SA and SR2 (never GTA V memory), and exits with Ctrl+C or when the launching shim ends. Reuses
+  `ShownMap::read`, `phone_places`, map picture/icons and `PhoneMap`; route/GPS way is null in headless mode.
