@@ -6588,3 +6588,11 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Phone map ergonomics: on narrow screens the kinds sheet rises from the bottom as a sheet with a grab bar and
   closes when the map is tapped; the control column gained closer/farther buttons beside turn/follow/kinds; buttons are
   52 px and a tap picks the nearest marker within a wider finger radius (34 px).
+
+### 2026-12-31 — GTA V hidden packages tracked by hand
+- A `progress.toml` category can say `state = { by_hand = true }` when the save does not record its items (contract 1.12):
+  every item is unknown in every save and the user's own marks tick them in the checklist and on the map.
+- GTA V lists the 15 hidden packages (11 money briefcases under water, $143,500; 4 at the Altruist Camp, $25,000 each)
+  with values in their names. The package has a `no_positions` map layer; the Enhanced install's own `map.toml` supplies
+  all 15 places from `underwaterpickups.c` and `altruist_cult.c` (the $3,000 twelfth wreck is not one of them), so all 15
+  markers show on the PC and phone maps.
