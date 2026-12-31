@@ -59,10 +59,17 @@ cd android
 ./gradlew bundleRelease            # the .aab for Google Play
 ```
 
-For Play: create a keystore (`keytool -genkeypair ...`), configure `signingConfigs` in
-`android/app/build.gradle` (or Play App Signing), set `versionCode`/`versionName`, and upload the
-signed `.aab` to Play Console (one-time 25 USD registration). Required Play Console items are in
-`store/`.
+For Play the release is signed from environment variables, so no key is kept in the repository:
+`SA_MAP_KEYSTORE` (path to the upload keystore), `SA_MAP_KEYSTORE_PASSWORD`, `SA_MAP_KEY_ALIAS`,
+`SA_MAP_KEY_PASSWORD`. Without `SA_MAP_KEYSTORE` a release build stays unsigned. The upload
+keystore generated for this project is outside the repository at
+`F:\build\app-release-key\sa-map-upload.jks` with its passwords in
+`F:\build\app-release-key\keystore.properties` — back both up somewhere safe; Google Play
+needs this same upload key for every later update (or enrol in Play App Signing and let Google
+hold the app signing key). Signed artifacts from the last build are in `F:\build\sa-map-dist`:
+`app-release.aab` (13 MB, upload this to Play Console) and `app-release.apk` (23 MB, can be
+installed directly on a phone). Bump `versionCode` in `android/app/build.gradle` for each new
+upload. A Play Console account costs 25 USD once; required listing items are in `store/`.
 
 ### iOS (App Store)
 

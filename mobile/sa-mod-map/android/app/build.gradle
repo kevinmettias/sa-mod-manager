@@ -22,10 +22,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        // The upload key for Google Play is kept outside the repository; without these
+        // environment variables a release build stays unsigned.
+        release {
+            def path = System.getenv('SA_MAP_KEYSTORE')
+            if (path) {
+                storeFile file(path)
+                storePassword System.getenv('SA_MAP_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SA_MAP_KEY_ALIAS')
+                keyPassword System.getenv('SA_MAP_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('SA_MAP_KEYSTORE')) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
