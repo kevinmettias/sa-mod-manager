@@ -623,7 +623,7 @@ hints! {
     }
     PHONE_SWITCH = "Show the map on a phone" {
         what: "Opens a page of this PC in your home network, or closes it. Whoever is in the same network and has its address can see the map. It has a new address each time, and it closes with the manager.",
-        why: "The phone needs no app for it: its browser opens the page.",
+        why: "The phone needs no app for it: its browser opens the page, and the page can be added to the home screen as an icon.",
         when: "Before you start to play. Windows may ask once whether the manager can be reached in private networks.",
     }
     PHONE_ADDRESS = "The address for your phone" {

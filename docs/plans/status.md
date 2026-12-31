@@ -6550,3 +6550,6 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Phone map: the map canvas tells a screen reader the game's name and the next place with how far it is, kept up to
   date as the next place changes; iOS no longer turns numbers in the page into phone-number links.
+
+- Phone map: README now tells how to open it ("Map on your phone", the address and QR code, "Show the map on a phone")
+  and that the page can be added to the home screen as an app of its own; the phone switch's hint says so too.

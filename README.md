@@ -221,6 +221,10 @@ would want it. The search finds these explanations as well, under "What things d
   game's own texture for it is not read yet, so a few models wear the nearest texture of their district and some patches look brighter or plainer than in the game.
   `[` and `]` move the time of day by an hour (with Shift, by three) and `W` goes from clear to overcast and fog. "Save as a picture" under the button with the layers writes what you see, the drawn map, the
   world from above or the 3D view from where the camera stands, to a PNG or JPEG file in 4K, 8K or 16K.
+  "Map on your phone" under the button with the layers opens a card with the address of this map in your home network and a
+  QR code for the camera of the phone; while "Show the map on a phone" is on, the phone's or tablet's browser shows the
+  map, where you are, what is left and the way there. Add it to the home screen from the browser's menu or share button
+  and it opens as an app of its own with its icon; nothing can be changed from the phone.
   The button with the block, or `T`, shows the same world in three dimensions, with your markers and pins, the names, a planned
   route and the edges of picked districts in it, and the colours of gang territory, closed areas and unexplored parts on its
   streets and roofs. Drag to go somewhere, drag with the right button or with Shift held to turn and
