@@ -93,6 +93,13 @@ system). Required App Store Connect items are in `store/`. Apple may ask for a d
 - [ ] Screenshots for both stores (taken from a phone connected to a running manager).
 - [ ] Age rating questionnaires (both stores): utility, no user content, no ads.
 
+## Continuous integration
+
+`.github/workflows/mobile.yml` builds the app on every change under `mobile/sa-mod-map`: the Android
+debug APK on Ubuntu (and the signed release when the keystore secrets are set), and the iOS app for the
+simulator on a macOS runner. The first run confirmed the iOS project compiles with Xcode
+(`xcodebuild ... ** BUILD SUCCEEDED **`, run 52902797249).
+
 ## Testing the shell without a phone
 
 Serve `www/` with any static server (`npx http-server www`) and open it in a desktop browser; the
