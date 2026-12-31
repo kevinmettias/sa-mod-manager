@@ -631,7 +631,6 @@ impl Flight
         let is_moving = (street - level).abs() > high * 1e-3;
         self.level = Some(if is_moving { level } else { street });
         let above = Camera::above([place[0], place[1], self.level.unwrap_or(street)], high);
-        if !ONCE.swap(true, std::sync::atomic::Ordering::Relaxed) { eprintln!("FLIGHTDBG middle {:?} world {:?} street {} level {:?} high {} above {:?} tilt {} heading {}", middle, [x, y], street, self.level, high, above, self.shown.tilt, self.shown.heading); }
         // From close behind them houses would stand in the way.
         let visited = visited.map(|(_, [x, y, height])| return ([x, y, height + CHEST], OPEN_AROUND_PLACE));
         let open_to = if self.is_along { Some(([x, y, street + CHEST], OPEN_AROUND_PLAYER)) } else { visited };
