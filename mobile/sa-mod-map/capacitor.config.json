@@ -1,0 +1,24 @@
+{
+  "appId": "com.kevinmettias.samodmap",
+  "appName": "SA Map",
+  "webDir": "www",
+  "backgroundColor": "#0d1015",
+  "server": {
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "backgroundColor": "#0d1015",
+    "allowMixedContent": true
+  },
+  "ios": {
+    "backgroundColor": "#0d1015",
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "BarcodeScanner": {
+      "cameraPermission": "The camera reads the QR code that SA Mod Manager shows on your PC."
+    }
+  }
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1015">
+<meta name="format-detection" content="telephone=no">
+<title>SA Map</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <img class="mark" src="icon.svg" alt="">
+  <h1>SA Map</h1>
+  <p class="lead">The map, where you are and what is next, from SA Mod Manager on your PC. The PC and this phone have to be on the same Wi-Fi.</p>
+
+  <section id="error" class="notice" role="alert" hidden></section>
+
+  <button id="scan" class="big accent" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/></svg>
+    Scan the code on your PC
+  </button>
+
+  <form id="form" autocomplete="off">
+    <label for="address">Or type the address the PC shows</label>
+    <div class="line">
+      <input id="address" name="address" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="192.168.1.20:8080/…">
+      <button type="submit">Open</button>
+    </div>
+  </form>
+
+  <section id="recent" hidden>
+    <h2>Recently opened</h2>
+    <div id="list"></div>
+  </section>
+
+  <p class="small">On the PC: the Map tab, the phone icon ("Map on your phone"), then "Show the map on a phone". Nothing is sent anywhere but your PC.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

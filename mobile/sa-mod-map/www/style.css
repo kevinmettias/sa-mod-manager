@@ -1,0 +1,91 @@
+:root {
+  --window: rgb(13, 16, 21);
+  --surface: rgba(19, 23, 30, 0.94);
+  --raised: rgb(37, 45, 57);
+  --line: rgb(40, 48, 60);
+  --text: rgb(230, 235, 242);
+  --muted: rgb(160, 172, 188);
+  --accent: rgb(90, 169, 255);
+  --warning: rgb(245, 185, 80);
+  --side: 20px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+html, body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--window);
+  color: var(--text);
+  font: 16px/1.4 system-ui, -apple-system, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(28px + env(safe-area-inset-top)) calc(var(--side) + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(var(--side) + env(safe-area-inset-left));
+}
+
+.mark { width: 84px; height: 84px; display: block; margin: 0 auto 10px; }
+h1 { font-size: 26px; text-align: center; margin: 0 0 6px; }
+h2 { font-size: 15px; color: var(--muted); font-weight: 600; margin: 26px 0 8px; }
+.lead { color: var(--muted); text-align: center; margin: 0 auto 22px; max-width: 400px; }
+.small { color: var(--muted); font-size: 13px; margin-top: 26px; text-align: center; }
+
+.notice { background: rgba(245, 185, 80, 0.12); border: 1px solid var(--warning); color: var(--warning); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 15px; }
+
+button, input { font: inherit; color: inherit; }
+button {
+  border: 0;
+  background: var(--raised);
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:active { opacity: 0.74; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.accent { background: var(--accent); color: rgb(8, 18, 30); font-weight: 650; }
+.big { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; font-size: 17px; }
+.big svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+form { margin-top: 22px; }
+form label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+.line { display: flex; gap: 10px; }
+.line input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#list { display: flex; flex-direction: column; gap: 8px; }
+.recent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 10px 10px 14px;
+}
+.recent .grow { flex: 1; min-width: 0; }
+.recent b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.recent span { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent button { min-height: 44px; padding: 8px 12px; }
+.recent button.remove { background: transparent; color: var(--muted); }
+
+/* The scanner covers the screen while it looks. */
+.scanner { position: fixed; inset: 0; background: #000; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; }
+.scanner .frame { width: min(72vw, 300px); aspect-ratio: 1; border: 3px solid var(--accent); border-radius: 22px; }
+.scanner p { color: var(--text); text-align: center; margin: 0; }
