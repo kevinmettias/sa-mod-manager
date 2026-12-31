@@ -20,14 +20,28 @@ pub enum LaunchChoice
     Play,
     /// The same, with the manager's map open beside the game.
     PlayWithMap,
+    /// The same, with only the phone map running on this PC.
+    PlayWithPhone,
     /// Open the manager window.
     Manager,
     /// Start Steam's own command, with no mods.
     NoMods,
+    /// The same, with the manager's map open beside the game.
+    NoModsWithMap,
+    /// The same, with only the phone map running on this PC.
+    NoModsWithPhone,
 }
 
 /// The choices, from above.
-const CHOICES: [LaunchChoice; 4] = [LaunchChoice::Play, LaunchChoice::PlayWithMap, LaunchChoice::Manager, LaunchChoice::NoMods];
+const CHOICES: [LaunchChoice; 7] = [
+    LaunchChoice::Play,
+    LaunchChoice::PlayWithMap,
+    LaunchChoice::PlayWithPhone,
+    LaunchChoice::Manager,
+    LaunchChoice::NoMods,
+    LaunchChoice::NoModsWithMap,
+    LaunchChoice::NoModsWithPhone,
+];
 
 impl LaunchChoice
 {
@@ -38,8 +52,11 @@ impl LaunchChoice
         {
             Self::Play => "last-profile",
             Self::PlayWithMap => "last-profile-with-map",
+            Self::PlayWithPhone => "last-profile-with-phone",
             Self::Manager => "manager",
             Self::NoMods => "no-mods",
+            Self::NoModsWithMap => "no-mods-with-map",
+            Self::NoModsWithPhone => "no-mods-with-phone",
         };
     }
 
@@ -48,7 +65,8 @@ impl LaunchChoice
         return match self
         {
             Self::Play => Icon::Play,
-            Self::PlayWithMap => Icon::Map,
+            Self::PlayWithMap | Self::NoModsWithMap => Icon::Map,
+            Self::PlayWithPhone | Self::NoModsWithPhone => Icon::Phone,
             Self::Manager => Icon::Content,
             Self::NoMods => Icon::Game,
         };
@@ -56,7 +74,7 @@ impl LaunchChoice
 
     const fn needs_profile(self) -> bool
     {
-        return matches!(self, Self::Play | Self::PlayWithMap);
+        return matches!(self, Self::Play | Self::PlayWithMap | Self::PlayWithPhone);
     }
 
     /// What it does, what it is good for, and when it is the right one.
@@ -66,8 +84,11 @@ impl LaunchChoice
         {
             Self::Play => &hints::CHOICE_PLAY,
             Self::PlayWithMap => &hints::CHOICE_MAP,
+            Self::PlayWithPhone => &hints::CHOICE_MAP_PHONE,
             Self::Manager => &hints::CHOICE_MANAGER,
             Self::NoMods => &hints::CHOICE_NO_MODS,
+            Self::NoModsWithMap => &hints::CHOICE_NO_MODS_MAP,
+            Self::NoModsWithPhone => &hints::CHOICE_NO_MODS_PHONE,
         };
     }
 
@@ -78,9 +99,12 @@ impl LaunchChoice
         {
             Self::Play => ["Play", ""],
             Self::PlayWithMap => ["Play with the map beside the game", "Where you are, and what is left around you"],
+            Self::PlayWithPhone => ["Play with the map on your phone", "The game alone on the PC; the phone follows your save"],
             Self::Manager => ["Open the mod manager", "Look at mods, profiles, saves or the map first"],
             Self::NoMods if is_run_pending => ["Play without mods", "Mods of an earlier run are taken out of the game's folder first"],
             Self::NoMods => ["Play without mods", "The game as Steam installed it"],
+            Self::NoModsWithMap => ["Play without mods, with the map", "The game as Steam installed it, and the map beside it"],
+            Self::NoModsWithPhone => ["Play without mods, map on your phone", "The game alone on the PC; the phone follows your save"],
         };
     }
 }
@@ -116,7 +140,7 @@ pub fn run_launch_choice(request: LaunchChoiceRequest) -> Result<Option<LaunchCh
 }
 
 const WINDOW_WIDTH: f32 = 540.0;
-const WINDOW_HEIGHT: f32 = 500.0;
+const WINDOW_HEIGHT: f32 = 662.0;
 const BANNER_HEIGHT: f32 = 174.0;
 
 const MAIN_HEIGHT: f32 = 50.0;
@@ -470,8 +494,11 @@ mod tests
     {
         assert_eq!(LaunchChoice::Play.word(), "last-profile");
         assert_eq!(LaunchChoice::PlayWithMap.word(), "last-profile-with-map");
+        assert_eq!(LaunchChoice::PlayWithPhone.word(), "last-profile-with-phone");
         assert_eq!(LaunchChoice::Manager.word(), "manager");
         assert_eq!(LaunchChoice::NoMods.word(), "no-mods");
+        assert_eq!(LaunchChoice::NoModsWithMap.word(), "no-mods-with-map");
+        assert_eq!(LaunchChoice::NoModsWithPhone.word(), "no-mods-with-phone");
     }
 
     #[test]
@@ -486,7 +513,7 @@ mod tests
         {
             press(&mut manages, &context, key);
         }
-        assert_eq!(manages.chosen.get(), Some(&LaunchChoice::Manager));
+        assert_eq!(manages.chosen.get(), Some(&LaunchChoice::PlayWithPhone));
     }
 
     #[test]
@@ -580,7 +607,7 @@ mod tests
         let last_row = pos2(WINDOW_WIDTH / 2.0, WINDOW_HEIGHT - 80.0);
         assert_eq!(lie_at(last_row), LaunchChoice::Play, "the window opened below it");
         assert_eq!(lie_at(pos2(last_row.x + 1.0, last_row.y)), LaunchChoice::Play, "the desk shook");
-        assert_eq!(lie_at(pos2(last_row.x + 30.0, last_row.y)), LaunchChoice::NoMods, "now it was moved there");
+        assert_eq!(lie_at(pos2(last_row.x + 30.0, last_row.y)), LaunchChoice::NoModsWithPhone, "now it was moved there");
     }
 
     #[test]

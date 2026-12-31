@@ -225,6 +225,12 @@ would want it. The search finds these explanations as well, under "What things d
   QR code for the camera of the phone; while "Show the map on a phone" is on, the phone's or tablet's browser shows the
   map, where you are, what is left and the way there. Add it to the home screen from the browser's menu or share button
   and it opens as an app of its own with its icon; nothing can be changed from the phone.
+  `sa-mod-manager phone --game <folder> [--profile <name>] [--save <file>]` runs the same phone page without the
+  manager window on the PC: it prints the address and QR code in the console, follows the newest save of the profile
+  (or the named save) as it changes, reads the player's place from a running San Andreas or Saints Row 2, and stops with
+  Ctrl+C. GTA V stays save-only because its anti-cheat program is left alone. The Steam launch prompt has "Play with the
+  map on your phone" and "Play without mods, map on your phone" choices that start it in a console and nothing else on
+  the desktop; "Play without mods, with the map" opens the map beside an unmodded game (GTA V included).
   The button with the block, or `T`, shows the same world in three dimensions, with your markers and pins, the names, a planned
   route and the edges of picked districts in it, and the colours of gang territory, closed areas and unexplored parts on its
   streets and roofs. Drag to go somewhere, drag with the right button or with Shift held to turn and
@@ -348,6 +354,8 @@ cargo run -- map --install <game> --regions               # how much of each cat
 cargo run -- map --install <game> --places --search duality # what is no item of the checklist: shops, things to do, doors, pickups
 cargo run -- map --install <game> --picture map.png       # the game's map as a picture in 8K, drawn sharp; --side 4k, 16k or a number
 cargo run -- map --install <game> --picture world.jpg --satellite # the world of the game seen from above, in the same sizes
+cargo run -- phone --game <game> [--profile <name>] [--save <file>] # the phone map alone, in the console, no manager window
+cargo run -- phone --game <game> --local                          # the same, answered only on this PC
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
 cargo run -- saves values --game <game>                   # money, skills, weapons and more by name, with their addresses
 cargo run -- saves diff <save> <other-save>              # what differs between two saves, by name; --all lists every field
@@ -554,8 +562,9 @@ cargo run -- steam status                        # read Steam app ids and worksh
 cargo run -- steam workshop 271590 --library "G:\SteamLibrary"  # installed workshop items
 cargo run -- steam game                          # what Steam knows of the selected game; see "What Steam knows"
 
-# Steam launch prompt: a three-choice dialog for every supported Steam game
-# (no mods / open manager / launch the active profile). Close Steam first.
+# Steam launch prompt: a launch dialog for every supported Steam game (play
+# with mods, with the map beside it or on a phone, open the manager, or play
+# without mods, with the map beside it or on a phone). Close Steam first.
 cargo run -- steam intercept status
 cargo run -- steam intercept install --yes        # all discovered supported installs
 cargo run -- steam intercept remove --yes         # restore previous launch options
@@ -703,7 +712,8 @@ enable/disable toggles, load order editing, infrastructure status, ephemeral lau
 the generated journal.
 
 To open the window without Steam and without a console, start the shim with the choice already made:
-`sa-mod-manager-shim.exe --choice manager -- "<game folder>\<game program>"`. A Start-menu shortcut to that
+`sa-mod-manager-shim.exe --choice manager -- "<game folder>\<game program>"` (or `no-mods-with-map`,
+`no-mods-with-phone`, `last-profile-with-map`, `last-profile-with-phone`, `no-mods`, `last-profile`). A Start-menu shortcut to that
 command can be pinned to the taskbar. Give it the window's application id, `SaModManager.Window`, as its
 `System.AppUserModel.ID`: the open window then shows on the pinned button rather than beside it, and pinning the
 window's own button pins the shortcut instead of the bare program.

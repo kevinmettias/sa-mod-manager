@@ -83,7 +83,7 @@ fn arrived<Thing>(coming: &mut Option<Coming<Thing>>) -> Option<Result<Thing, St
     return Some(result);
 }
 
-fn png_of(image: &egui::ColorImage) -> Result<Vec<u8>, String>
+pub(super) fn png_of(image: &egui::ColorImage) -> Result<Vec<u8>, String>
 {
     let [width, height] = image.size.map(|side| return u32::try_from(side).unwrap_or(u32::MAX));
     let mut bytes = Vec::new();

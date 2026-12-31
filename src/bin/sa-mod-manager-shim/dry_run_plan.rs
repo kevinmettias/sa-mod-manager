@@ -11,9 +11,12 @@ pub(super) fn print_plan(
     let choice = match configuration.choice
     {
         Some(Choice::NoMods) => "no-mods",
+        Some(Choice::NoModsWithMap) => "no-mods-with-map",
+        Some(Choice::NoModsWithPhone) => "no-mods-with-phone",
         Some(Choice::Manager) => "manager",
         Some(Choice::LastProfile) => "last",
         Some(Choice::LastProfileWithMap) => "last-with-map",
+        Some(Choice::LastProfileWithPhone) => "last-with-phone",
         None => "prompt",
     };
     println!("choice: {choice}");

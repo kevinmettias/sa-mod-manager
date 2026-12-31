@@ -2,7 +2,7 @@
 
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
-use super::{WS_POPUP, WS_CAPTION, WS_SYSMENU, DS_MODALFRAME, WS_CHILD, WS_VISIBLE, SS_LEFT, WS_TABSTOP, BS_PUSHBUTTON, BUTTON_NO_MODS, BUTTON_MANAGER, BUTTON_LAST};
+use super::{WS_POPUP, WS_CAPTION, WS_SYSMENU, DS_MODALFRAME, WS_CHILD, WS_VISIBLE, SS_LEFT, WS_TABSTOP, BS_PUSHBUTTON, BUTTON_NO_MODS, BUTTON_NO_MODS_MAP, BUTTON_NO_MODS_PHONE, BUTTON_MANAGER, BUTTON_LAST, BUTTON_LAST_PHONE};
 
 /// Build an in-memory `DLGTEMPLATE` with one static line and three buttons.
 /// This avoids an application manifest for ComCtl32 v6 custom task dialogs.
@@ -16,8 +16,8 @@ pub(super) fn dialog_template(title: &str, body: &str, has_profile: bool) -> Vec
     writer.push_u16(4);
     writer.push_i16(10);
     writer.push_i16(10);
-    writer.push_i16(280);
-    writer.push_i16(120);
+    writer.push_i16(320);
+    writer.push_i16(130);
     writer.push_u16(0);
     writer.push_u16(0);
     writer.push_wide_string(title);
@@ -27,8 +27,8 @@ pub(super) fn dialog_template(title: &str, body: &str, has_profile: bool) -> Vec
         style: WS_CHILD | WS_VISIBLE | SS_LEFT,
         x: 10,
         y: 10,
-        width: 260,
-        height: 40,
+        width: 300,
+        height: 44,
         id: 1000,
         class: 0x0082,
         text: body,
@@ -36,8 +36,8 @@ pub(super) fn dialog_template(title: &str, body: &str, has_profile: bool) -> Vec
     writer.push_item(TemplateItem {
         style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         x: 10,
-        y: 88,
-        width: 80,
+        y: 64,
+        width: 90,
         height: 16,
         id: BUTTON_NO_MODS as u16,
         class: 0x0080,
@@ -45,9 +45,9 @@ pub(super) fn dialog_template(title: &str, body: &str, has_profile: bool) -> Vec
     });
     writer.push_item(TemplateItem {
         style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-        x: 96,
-        y: 88,
-        width: 86,
+        x: 108,
+        y: 64,
+        width: 96,
         height: 16,
         id: BUTTON_MANAGER as u16,
         class: 0x0080,
@@ -55,13 +55,43 @@ pub(super) fn dialog_template(title: &str, body: &str, has_profile: bool) -> Vec
     });
     writer.push_item(TemplateItem {
         style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-        x: 188,
-        y: 88,
-        width: 82,
+        x: 210,
+        y: 64,
+        width: 100,
         height: 16,
         id: BUTTON_LAST as u16,
         class: 0x0080,
         text: if has_profile { "Last profile" } else { "No profile" },
+    });
+    writer.push_item(TemplateItem {
+        style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+        x: 10,
+        y: 88,
+        width: 90,
+        height: 16,
+        id: BUTTON_NO_MODS_MAP as u16,
+        class: 0x0080,
+        text: "No mods + map",
+    });
+    writer.push_item(TemplateItem {
+        style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+        x: 108,
+        y: 88,
+        width: 96,
+        height: 16,
+        id: BUTTON_LAST_PHONE as u16,
+        class: 0x0080,
+        text: if has_profile { "Last + phone" } else { "No profile" },
+    });
+    writer.push_item(TemplateItem {
+        style: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+        x: 210,
+        y: 88,
+        width: 100,
+        height: 16,
+        id: BUTTON_NO_MODS_PHONE as u16,
+        class: 0x0080,
+        text: "No mods + phone",
     });
     return writer.words;
 }

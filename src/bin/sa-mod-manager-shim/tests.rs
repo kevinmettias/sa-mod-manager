@@ -133,6 +133,9 @@ fn the_launch_windows_answer_is_read_back()
 {
     assert_eq!(window_choice("manager\r\n"), Ok(Some(Choice::Manager)));
     assert_eq!(window_choice("no-mods"), Ok(Some(Choice::NoMods)));
+    assert_eq!(window_choice("no-mods-with-map"), Ok(Some(Choice::NoModsWithMap)));
+    assert_eq!(window_choice("no-mods-with-phone"), Ok(Some(Choice::NoModsWithPhone)));
+    assert_eq!(window_choice("last-profile-with-phone"), Ok(Some(Choice::LastProfileWithPhone)));
     assert_eq!(window_choice("active profile: night\r\nlast-profile\r\n"), Ok(Some(Choice::LastProfile)), "after another profile was picked");
     assert_eq!(window_choice("  \r\n"), Ok(None), "closed without a choice");
     assert!(window_choice("bogus").is_err());
@@ -373,6 +376,78 @@ fn a_run_cleaned_up_through_another_spelling_of_its_journal_does_not_warn()
 fn accepts_the_three_choices()
 {
     assert_eq!(parse_choice("no-mods"), Ok(Choice::NoMods));
+    assert_eq!(parse_choice("vanilla"), Ok(Choice::NoMods));
     assert_eq!(parse_choice("manager"), Ok(Choice::Manager));
     assert_eq!(parse_choice("last"), Ok(Choice::LastProfile));
+    assert_eq!(parse_choice("last-profile-with-map"), Ok(Choice::LastProfileWithMap));
+    assert_eq!(parse_choice("last-with-phone"), Ok(Choice::LastProfileWithPhone));
+    assert_eq!(parse_choice("last-profile-with-phone"), Ok(Choice::LastProfileWithPhone));
+    assert_eq!(parse_choice("no-mods-with-map"), Ok(Choice::NoModsWithMap));
+    assert_eq!(parse_choice("vanilla-with-map"), Ok(Choice::NoModsWithMap));
+    assert_eq!(parse_choice("no-mods-with-phone"), Ok(Choice::NoModsWithPhone));
+    assert_eq!(parse_choice("vanilla-with-phone"), Ok(Choice::NoModsWithPhone));
+}
+
+/// Wait for the calls of a stand-in that an outsider started.
+fn wait_for_calls(configuration: &Configuration) -> Vec<String>
+{
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    while !configuration.game_root.join("calls.txt").exists()
+    {
+        assert!(std::time::Instant::now() < until, "the stand-in wrote no call");
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    // The line may still be on its way.
+    let mut calls = Vec::new();
+    while calls.is_empty() && std::time::Instant::now() < until
+    {
+        calls = std::fs::read_to_string(configuration.game_root.join("calls.txt"))
+            .map(|text| return text.lines().map(str::to_string).collect())
+            .unwrap_or_default();
+        if calls.is_empty()
+        {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+    return calls;
+}
+
+#[test]
+fn the_map_beside_the_game_opens_without_a_profile()
+{
+    let configuration = scripted_manager("no-mods-map", "@(echo %*)>>\"%~dp0calls.txt\"\r\n");
+    open_map_beside(&configuration);
+    let calls = wait_for_calls(&configuration);
+    let [call] = calls.as_slice() else
+    {
+        panic!("expected one manager call, got {calls:?}");
+    };
+    let own = format!(" --steam-prompt --opened-by {}", std::process::id());
+    assert!(call.starts_with("ui --game ") && call.ends_with(&format!("{own} --map")), "{call}");
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    while let Err(error) = std::fs::remove_dir_all(&configuration.game_root)
+    {
+        assert!(std::time::Instant::now() < until, "remove fixture: {error}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn the_phone_choices_open_it_in_a_console_that_ends_with_the_launcher()
+{
+    let configuration = scripted_manager("phone-only", "@(echo %*)>>\"%~dp0calls.txt\"\r\n");
+    start_phone(&configuration);
+    let calls = wait_for_calls(&configuration);
+    let [call] = calls.as_slice() else
+    {
+        panic!("expected one manager call, got {calls:?}");
+    };
+    let own = format!(" --stop-with {}", std::process::id());
+    assert!(call.starts_with("phone --game ") && call.ends_with(&own), "{call}");
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    while let Err(error) = std::fs::remove_dir_all(&configuration.game_root)
+    {
+        assert!(std::time::Instant::now() < until, "remove fixture: {error}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }

@@ -42,12 +42,39 @@ pub(super) fn run_manager(configuration: &Configuration) -> i32
 /// game starts all the same when the window cannot be opened.
 pub(super) fn run_last_profile_with_map(configuration: &Configuration) -> i32
 {
+    open_map_beside(configuration);
+    return run_last_profile(configuration);
+}
+
+/// Open the manager's window on the map outside of Steam's count. The game
+/// starts all the same when the window cannot be opened.
+pub(super) fn open_map_beside(configuration: &Configuration)
+{
     match start_window(configuration, &["--map"])
     {
         Ok(window) => append_log(&format!("the map opened as process {}", window.id)),
         Err(reason) => append_log(&format!("the map could not be opened beside the game: {reason}")),
     }
-    return run_last_profile(configuration);
+}
+
+/// Open the phone map alone, in a console window of its own that shows its
+/// address and QR code, outside of Steam's count. Nothing of the manager's
+/// window is on the screen. The phone map ends when this launcher ends.
+pub(super) fn start_phone(configuration: &Configuration)
+{
+    let launcher = std::process::id().to_string();
+    let arguments: Vec<&OsStr> = vec![
+        "phone".as_ref(),
+        "--game".as_ref(),
+        configuration.game_root.as_os_str(),
+        "--stop-with".as_ref(),
+        launcher.as_ref(),
+    ];
+    match super::outside_steam::start_outside_steam_in_console(&configuration.manager, &arguments)
+    {
+        Ok(phone) => append_log(&format!("the phone map opened as process {}", phone.id)),
+        Err(reason) => append_log(&format!("the phone map could not be opened: {reason}")),
+    }
 }
 
 /// Start the window outside of Steam's count, with this process as its launcher.

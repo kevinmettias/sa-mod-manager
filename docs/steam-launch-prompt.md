@@ -8,11 +8,26 @@ game still launches from the Steam library, but a small shim asks first:
    - environment: managed isolated environment launch;
    - native: `prepare-run --launch` with the journaled rollback;
    - VFS: the configured VFS provider.
-2. **Play, with the map beside the game** — the same, and opens the manager's
+2. **Play with the map beside the game** — the same, and opens the manager's
    window on the map. The window stays open while you play.
-3. **Open the mod manager** — opens `sa-mod-manager ui` at that game root. Play in
+3. **Play with the map on your phone** — the same, and starts only
+   `sa-mod-manager phone --game <folder>` in a console window of its own, outside
+   Steam's process count. Nothing of the manager's window is on the desktop; the
+   console shows the address and QR code of the phone page and closes when the
+   launcher ends.
+4. **Open the mod manager** — opens `sa-mod-manager ui` at that game root. Play in
    that window starts the game, and the window stays open beside it.
-4. **Play without mods** — starts Steam's exact original command for the game.
+5. **Play without mods** — starts Steam's exact original command for the game.
+6. **Play without mods, with the map** — the same, and opens the manager's window
+   on the map beside it. It works without an active profile and is meant for GTA V
+   and other games played as installed.
+7. **Play without mods, map on your phone** — the same, and starts only the phone
+   map in a console window, with nothing else of the manager on the desktop.
+
+The same choices are available to the shim's `--choice` option: `no-mods`,
+`no-mods-with-map`, `no-mods-with-phone`, `manager`, `last-profile`,
+`last-profile-with-map` and `last-profile-with-phone` (with `last`, `vanilla` and
+`last-with-*` as shorter spellings).
 
 Enter plays the active profile, the arrow keys lead to the other choices, and Esc
 closes the prompt without launching. Below the picture stands the profile, with how
@@ -54,6 +69,14 @@ again. Another game that is chosen in that window starts from the window itself.
 
 When the window cannot be started outside of Steam, it opens as a child of the
 prompt, and closes for Play as it did before.
+
+The window opened on the map (`--map`) stays above the game when it is made the
+small window (`Ctrl+B`). A game that runs fullscreen exclusive covers it; let the
+game run in a window or borderless fullscreen, or put the small window on a second
+screen. The phone choices need no window at all: they only run the headless phone
+map, which follows saves and, for GTA San Andreas and Saints Row 2, the player's
+live position. GTA V has no live position (its anti-cheat program is left alone),
+so its map and phone show where the last save was and the progress of that save.
 
 ## Errors and logs
 

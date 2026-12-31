@@ -15,7 +15,8 @@ mod typed_path;
 mod views;
 mod widgets;
 
-pub use window::{CaptureRequest, MapOpening, UiClosed, UiOpener, WorldAsked, run_ui, run_ui_capture};
+pub use window::{CaptureRequest, MapOpening, PHONE_MAP_STEP, PhoneMapRequest, PhoneMapSession, UiClosed, UiOpener, WorldAsked, run_ui, run_ui_capture};
+pub use sa_mod_manager_phone_map::{own_address, qr_code};
 pub use map_file::{write_map_picture, write_satellite_picture};
 pub use launch_dialog::{BuildProgressRequest, LaunchChoiceRequest, LaunchErrorReport, run_launch_choice, run_launch_error, run_with_build_progress};
 

@@ -6,10 +6,16 @@ use std::path::{Path, PathBuf};
 pub(super) enum Choice
 {
     NoMods,
+    /// The game as Steam installed it, with the manager's map open beside it.
+    NoModsWithMap,
+    /// The same, with the phone map alone on the PC and nothing of the manager on screen.
+    NoModsWithPhone,
     Manager,
     LastProfile,
     /// The same, with the manager's map open beside the game.
     LastProfileWithMap,
+    /// The same, with the phone map alone on the PC and nothing of the manager on screen.
+    LastProfileWithPhone,
 }
 
 pub(super) struct Configuration
@@ -115,9 +121,12 @@ pub(super) fn parse_choice(value: &str) -> Result<Choice, String>
     return match value
     {
         "no-mods" | "vanilla" => Ok(Choice::NoMods),
+        "no-mods-with-map" | "vanilla-with-map" => Ok(Choice::NoModsWithMap),
+        "no-mods-with-phone" | "vanilla-with-phone" => Ok(Choice::NoModsWithPhone),
         "manager" => Ok(Choice::Manager),
         "last" | "last-profile" => Ok(Choice::LastProfile),
         "last-with-map" | "last-profile-with-map" => Ok(Choice::LastProfileWithMap),
+        "last-with-phone" | "last-profile-with-phone" => Ok(Choice::LastProfileWithPhone),
         other => Err(format!("unknown shim choice `{other}`")),
     };
 }

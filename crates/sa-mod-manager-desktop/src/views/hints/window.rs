@@ -170,6 +170,21 @@ hints! {
         why: "You see where to go next without leaving the game.",
         when: "When you play in a window or have a second screen, and collect things.",
     }
+    CHOICE_MAP_PHONE = "Play with the map on your phone" {
+        what: "Starts the game with the profile named above, and opens only the map on a phone in your home network. Nothing of the manager's window is on the screen, just a small console with the address and QR code.",
+        why: "The game has the whole screen to itself, and you still see where you are and what is left on a phone or tablet.",
+        when: "When you track progress on your phone and want the PC free for the game.",
+    }
+    CHOICE_NO_MODS_MAP = "Play without mods, with the map" {
+        what: "Starts the game as it was installed, with the manager's map open beside it. If mods of an earlier run are still in its folder, they are taken out first.",
+        why: "You see the map beside the game and keep the game itself as installed, as GTA V on its anti-cheat needs.",
+        when: "When you play GTA V or another unmodded game and collect things.",
+    }
+    CHOICE_NO_MODS_PHONE = "Play without mods, map on your phone" {
+        what: "Starts the game as it was installed, and opens only the map on a phone in your home network, with a small console showing the address and QR code. Nothing of the manager's window is on the screen.",
+        why: "The game keeps the whole screen and the PC stays free, while the phone follows your save and what is left.",
+        when: "When you play GTA V or another unmodded game and track progress on your phone.",
+    }
     CHOICE_MANAGER = "Open the mod manager" {
         what: "Opens the whole manager instead of the game. The game does not start until you click Play there.",
         why: "You can look at your mods, your saves and your map first.",

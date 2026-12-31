@@ -30,7 +30,7 @@ use self::resolved_command::{ResolvedCommand, resolve_command};
 use self::manager_state::{has_pending_journal, read_active_profile, profile_display_name};
 use self::dry_run_plan::print_plan;
 use self::vanilla_launch::run_vanilla;
-use self::manager_window::{run_last_profile_with_map, run_manager};
+use self::manager_window::{open_map_beside, run_last_profile_with_map, run_manager, start_phone};
 #[cfg(test)]
 use self::manager_window::{PLAY_ACTIVE_PROFILE_EXIT_CODE, ask_manager_window};
 use self::last_profile_launch::run_last_profile;
@@ -40,7 +40,7 @@ use self::error_dialog::{fail, show_error};
 #[cfg(test)]
 use self::error_dialog::is_error_shown_in_manager;
 use self::job_guard::JobGuard;
-use self::choice_dialog::{BUTTON_NO_MODS, BUTTON_MANAGER, BUTTON_LAST, PromptContent, show_dialog};
+use self::choice_dialog::{BUTTON_NO_MODS, BUTTON_NO_MODS_MAP, BUTTON_NO_MODS_PHONE, BUTTON_MANAGER, BUTTON_LAST, BUTTON_LAST_PHONE, PromptContent, show_dialog};
 #[cfg(test)]
 use self::choice_dialog::{choose_in_manager, window_choice};
 use self::dialog_template::dialog_template;
@@ -99,13 +99,28 @@ pub(super) fn run() -> i32
         }
     };
     append_log(&format!("choice: {choice:?}"));
-    let is_noted_by_the_launch = matches!(choice, Choice::LastProfile | Choice::LastProfileWithMap) && active_profile.is_some();
+    let is_noted_by_the_launch = matches!(choice, Choice::LastProfile | Choice::LastProfileWithMap | Choice::LastProfileWithPhone) && active_profile.is_some();
     let code = match choice
     {
         Choice::NoMods => run_vanilla(&configuration, &resolved),
+        Choice::NoModsWithMap =>
+        {
+            open_map_beside(&configuration);
+            run_vanilla(&configuration, &resolved)
+        }
+        Choice::NoModsWithPhone =>
+        {
+            start_phone(&configuration);
+            run_vanilla(&configuration, &resolved)
+        }
         Choice::Manager => run_manager(&configuration),
-        Choice::LastProfile | Choice::LastProfileWithMap if active_profile.is_none() => run_manager(&configuration),
+        Choice::LastProfile | Choice::LastProfileWithMap | Choice::LastProfileWithPhone if active_profile.is_none() => run_manager(&configuration),
         Choice::LastProfileWithMap => run_last_profile_with_map(&configuration),
+        Choice::LastProfileWithPhone =>
+        {
+            start_phone(&configuration);
+            run_last_profile(&configuration)
+        }
         Choice::LastProfile => run_last_profile(&configuration),
     };
     append_log(&format!("exiting with {code}"));

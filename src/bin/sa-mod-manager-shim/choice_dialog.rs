@@ -88,6 +88,12 @@ pub(super) const BUTTON_MANAGER: i32 = 101;
 
 pub(super) const BUTTON_LAST: i32 = 102;
 
+pub(super) const BUTTON_NO_MODS_MAP: i32 = 103;
+
+pub(super) const BUTTON_LAST_PHONE: i32 = 104;
+
+pub(super) const BUTTON_NO_MODS_PHONE: i32 = 105;
+
 pub(super) struct DialogState
 {
     pub(super) has_profile: bool,
@@ -148,6 +154,14 @@ pub(super) fn show_native_dialog(display_name: &str, content: &PromptContent<'_>
     {
         return Some(Choice::NoMods);
     }
+    if result == BUTTON_NO_MODS_MAP as isize
+    {
+        return Some(Choice::NoModsWithMap);
+    }
+    if result == BUTTON_NO_MODS_PHONE as isize
+    {
+        return Some(Choice::NoModsWithPhone);
+    }
     if result == BUTTON_MANAGER as isize
     {
         return Some(Choice::Manager);
@@ -155,6 +169,10 @@ pub(super) fn show_native_dialog(display_name: &str, content: &PromptContent<'_>
     if result == BUTTON_LAST as isize
     {
         return Some(Choice::LastProfile);
+    }
+    if result == BUTTON_LAST_PHONE as isize
+    {
+        return Some(Choice::LastProfileWithPhone);
     }
     return None;
 }
@@ -174,6 +192,7 @@ pub(super) unsafe extern "system" fn dialog_procedure(
             if !state.has_profile
             {
                 unsafe { EnableWindow(GetDlgItem(dialog, BUTTON_LAST), 0) };
+                unsafe { EnableWindow(GetDlgItem(dialog, BUTTON_LAST_PHONE), 0) };
             }
             let mut rect = Rect {
                 left: 0,
@@ -196,7 +215,12 @@ pub(super) unsafe extern "system" fn dialog_procedure(
         WM_COMMAND =>
         {
             let id = (wparam & 0xffff) as i32;
-            if id == BUTTON_NO_MODS || id == BUTTON_MANAGER || id == BUTTON_LAST
+            if id == BUTTON_NO_MODS
+                || id == BUTTON_NO_MODS_MAP
+                || id == BUTTON_NO_MODS_PHONE
+                || id == BUTTON_MANAGER
+                || id == BUTTON_LAST
+                || id == BUTTON_LAST_PHONE
             {
                 unsafe { EndDialog(dialog, id as isize) };
                 return 1;

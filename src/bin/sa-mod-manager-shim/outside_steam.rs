@@ -15,6 +15,8 @@ use super::win32::{
 const PROCESS_CREATE_PROCESS: u32 = 0x0080;
 const EXTENDED_STARTUPINFO_PRESENT: u32 = 0x0008_0000;
 const PROC_THREAD_ATTRIBUTE_PARENT_PROCESS: usize = 0x0002_0000;
+/// A console of its own, in which a console program shows its text.
+const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 
 /// A handle that is closed when it is no longer needed.
 pub(super) struct OwnedHandle(pub(super) Handle);
@@ -49,6 +51,17 @@ impl Outsider
 
 /// Start the program with the desktop shell as its parent.
 pub(super) fn start_outside_steam(program: &Path, arguments: &[&OsStr]) -> Result<Outsider, String>
+{
+    return start_outside_steam_with(program, arguments, CREATE_NO_WINDOW);
+}
+
+/// The same, in a console window of its own, for a program that shows its text there.
+pub(super) fn start_outside_steam_in_console(program: &Path, arguments: &[&OsStr]) -> Result<Outsider, String>
+{
+    return start_outside_steam_with(program, arguments, CREATE_NEW_CONSOLE);
+}
+
+fn start_outside_steam_with(program: &Path, arguments: &[&OsStr], flags: u32) -> Result<Outsider, String>
 {
     let shell = shell_process()?;
     let mut command = command_line(program.as_os_str(), arguments);
@@ -88,7 +101,7 @@ pub(super) fn start_outside_steam(program: &Path, arguments: &[&OsStr]) -> Resul
                 null_mut(),
                 null_mut(),
                 0,
-                CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT,
+                flags | EXTENDED_STARTUPINFO_PRESENT,
                 null_mut(),
                 null(),
                 (&raw const startup).cast(),
