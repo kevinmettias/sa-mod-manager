@@ -191,3 +191,23 @@ fn a_way_is_sent_as_it_is_drawn()
     let told = json(&asked(&mut call(place), "GET", &format!("{front}way.json")).1);
     assert_eq!((&told["name"], &told["stops"], told["line"].as_array().map(Vec::len)), (&"CD 7".into(), &12.into(), Some(2)));
 }
+
+#[test]
+fn a_phone_can_put_the_map_on_its_home_screen()
+{
+    let map = opened();
+    let (place, front) = place_and_front(&map);
+    let mut line = call(place);
+    let (head, page) = asked(&mut line, "GET", &front);
+    let html = String::from_utf8_lossy(&page).to_string();
+    assert!(head.contains("text/html") && html.contains("rel=\"manifest\"") && html.contains("apple-touch-icon") && html.contains("apple-mobile-web-app-capable") && html.contains("theme-color"), "{html}");
+    let (head, manifest) = asked(&mut line, "GET", &format!("{front}manifest.webmanifest"));
+    assert!(head.contains("application/manifest+json"), "{head}");
+    let told = json(&manifest);
+    assert_eq!((&told["display"], &told["start_url"]), (&"standalone".into(), &"./".into()));
+    for icon in ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"]
+    {
+        let (head, body) = asked(&mut line, "GET", &format!("{front}{icon}"));
+        assert!(head.contains("image/png") && body.starts_with(&[0x89, b'P', b'N', b'G']), "{icon}: {head}");
+    }
+}

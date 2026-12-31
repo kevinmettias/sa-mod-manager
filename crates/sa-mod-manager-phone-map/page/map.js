@@ -825,3 +825,22 @@ for (const [id, isOn] of [['all', true], ['none', false]]) {
 
 addEventListener('resize', draw);
 listen();
+
+// Keep the screen lit while the map is in front, where the browser allows it.
+async function keepLit() {
+  if (!('wakeLock' in navigator)) {
+    return;
+  }
+  try {
+    await navigator.wakeLock.request('screen');
+    byId('screen-hint').hidden = true;
+  } catch (error) {
+    return;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      keepLit();
+    }
+  });
+}
+keepLit();

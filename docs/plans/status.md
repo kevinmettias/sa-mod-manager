@@ -6537,3 +6537,9 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   (a big-endian `WMAP` grid of 50 m cells with river, lake and pool refs, built into quads by `Watermaps.cs`), but
   the Enhanced edition's `common.rpf` (19 MB, encrypted index) holds no deflate stream that inflates to `WMAP` at any
   512-byte block, so the water data either moved or changed format; the lake stays ground colour for now.
+
+- Phone map (iOS and Android): the page can be added to the home screen as an app of its own. It now carries a web
+  app manifest (standalone display, dark theme colour, 192 and 512 icons and a maskable one), the Apple web-app
+  metas and a 180-pixel touch icon, served under the same keyed path (`manifest.webmanifest`, `icon-*.png`,
+  `apple-touch-icon.png`); the page tries to keep the screen lit with the Screen Wake Lock API where the browser
+  allows it and hides the screen-timeout hint when it does; the page no longer rubber-bands when pulled.

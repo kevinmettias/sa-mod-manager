@@ -12,6 +12,11 @@ use super::request::Request;
 const HTML: &str = include_str!("../page/map.html");
 const STYLE: &str = include_str!("../page/map.css");
 const SCRIPT: &str = include_str!("../page/map.js");
+const MANIFEST: &str = include_str!("../page/manifest.webmanifest");
+const ICON_192: &[u8] = include_bytes!("../page/icon-192.png");
+const ICON_512: &[u8] = include_bytes!("../page/icon-512.png");
+const ICON_MASKABLE: &[u8] = include_bytes!("../page/icon-maskable-512.png");
+const APPLE_TOUCH_ICON: &[u8] = include_bytes!("../page/apple-touch-icon.png");
 
 const JSON: &str = "application/json";
 
@@ -225,11 +230,17 @@ impl Shown
     fn find(&self, name: &str) -> Option<Answer>
     {
         let text = |text: &str, mime: &'static str| return Some(Answer::of(Arc::new(text.as_bytes().to_vec()), mime, false));
+        let bytes = |bytes: &[u8], mime: &'static str| return Some(Answer::of(Arc::new(bytes.to_vec()), mime, false));
         return match name
         {
             "" => text(HTML, "text/html; charset=utf-8"),
             "map.css" => text(STYLE, "text/css; charset=utf-8"),
             "map.js" => text(SCRIPT, "text/javascript; charset=utf-8"),
+            "manifest.webmanifest" => text(MANIFEST, "application/manifest+json"),
+            "icon-192.png" => bytes(ICON_192, "image/png"),
+            "icon-512.png" => bytes(ICON_512, "image/png"),
+            "icon-maskable-512.png" => bytes(ICON_MASKABLE, "image/png"),
+            "apple-touch-icon.png" => bytes(APPLE_TOUCH_ICON, "image/png"),
             "picture" => locked(&self.content).picture.answer(true),
             "places.json" => locked(&self.content).places.answer(false),
             "way.json" => locked(&self.content).way.answer(false),

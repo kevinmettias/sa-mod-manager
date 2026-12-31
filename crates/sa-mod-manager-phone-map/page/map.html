@@ -4,8 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1015">
 <meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SA Map">
 <title>Map</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="map.css">
 </head>
 <body>
@@ -47,7 +55,7 @@
   <label class="row"><input id="later" type="checkbox"><span class="grow">What comes later</span></label>
   <div class="line"><button id="all" type="button">Everything</button><button id="none" type="button">Nothing</button></div>
   <div id="list"></div>
-  <p class="small">Does the screen go dark? Let it stay on for longer in the settings of this phone.</p>
+  <p id="screen-hint" class="small">Does the screen go dark? Let it stay on for longer in the settings of this phone.</p>
 </section>
 <script src="map.js"></script>
 </body>

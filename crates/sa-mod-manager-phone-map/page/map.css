@@ -19,6 +19,7 @@ html, body {
   height: 100%;
   margin: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--window);
   color: var(--text);
   font: 16px/1.35 system-ui, sans-serif;
