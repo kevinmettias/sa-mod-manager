@@ -87,6 +87,7 @@ nav {
   bottom: calc(var(--side) + env(safe-area-inset-bottom));
   width: min(360px, calc(100% - 2 * var(--side)));
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   z-index: 2;
 }

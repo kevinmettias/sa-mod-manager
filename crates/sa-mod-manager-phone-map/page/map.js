@@ -759,11 +759,21 @@ function tap(event) {
   if (!best && isSecond) {
     zoom(2, [event.clientX, event.clientY]);
   }
+  if (best !== chosen) {
+    buzz(8);
+  }
   chosen = best;
   if (now) {
     showWords();
   }
   draw();
+}
+
+/** A short touch of feedback where Android phones allow it. */
+function buzz(millis) {
+  if (navigator.vibrate) {
+    navigator.vibrate(millis);
+  }
 }
 
 function press(id, isOn) {
@@ -794,6 +804,7 @@ byId('next').addEventListener('click', () => {
   if (!target || !city.width) {
     return;
   }
+  buzz(8);
   leavePlayer();
   view.x = target.at[0] * city.width;
   view.y = target.at[1] * city.height;

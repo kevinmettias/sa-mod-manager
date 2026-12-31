@@ -6553,3 +6553,6 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Phone map: README now tells how to open it ("Map on your phone", the address and QR code, "Show the map on a phone")
   and that the page can be added to the home screen as an app of its own; the phone switch's hint says so too.
+
+- Phone map: picking a place on the map or tapping the next-place card gives a short vibration where Android allows
+  it; the kinds sheet scrolls with the phone's momentum.
