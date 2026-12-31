@@ -47,8 +47,11 @@ npx cap sync
 
 ### Android (Google Play)
 
-Needs JDK 21 and Android Studio (SDK 36, build tools) installed. This PC has Node only, so the
-APK/AAB has not been built here yet.
+Needs JDK 21 and Android Studio (SDK 37, build tools 37.0.0) installed. The debug APK was built
+here with a portable JDK 21 and the Android command-line tools (platform android-37.0,
+build-tools 37.0.0, Gradle 9.8.2):  (31 MB, minSdk 26, targetSdk 37, permissions
+INTERNET, ACCESS_NETWORK_STATE, CAMERA) installed on a phone with . A release build
+for Play needs the owner's keystore, as below.
 
 ```
 cd android
