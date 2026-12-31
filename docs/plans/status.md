@@ -6547,3 +6547,6 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Phone map: the phone's back gesture (Android back button, iOS swipe) closes the kinds sheet instead of leaving the
   map; buttons give a pressed hint and the sheet's buttons are 44 px tall; text size is not inflated in landscape on
   iOS; the sheet keeps clear of the home indicator; the manifest names the app `id` "./".
+
+- Phone map: the map canvas tells a screen reader the game's name and the next place with how far it is, kept up to
+  date as the next place changes; iOS no longer turns numbers in the page into phone-number links.

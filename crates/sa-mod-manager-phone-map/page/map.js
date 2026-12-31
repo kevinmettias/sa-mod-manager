@@ -589,7 +589,11 @@ function showWords() {
     const stops = target === way ? (way.stops > 1 ? way.stops + ' stops of your route are left' : 'The last stop of your route') : '';
     set(byId('next-name'), target.name);
     set(byId('next-kind'), [kind && kind.name !== target.name ? kind.name : '', target.area || '', stops].filter(Boolean).join(' · '));
-    set(byId('next-way'), (target === way && way.distance) || inWords(far(target)));
+    const ahead = (target === way && way.distance) || inWords(far(target));
+    set(byId('next-way'), ahead);
+    canvas.setAttribute('aria-label', (places ? 'Map of ' + places.title : 'The map') + '. Next: ' + target.name + ', ' + ahead);
+  } else if (places) {
+    canvas.setAttribute('aria-label', 'Map of ' + places.title);
   }
   const card = byId('card');
   card.hidden = !chosen;
