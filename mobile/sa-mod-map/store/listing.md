@@ -58,7 +58,7 @@ keep recent PCs, and the page stays awake while it shows the map.
 - Export compliance: uses no non-exempt encryption.
 
 ## Upload key (keep private, not in the repository)
-The release was signed with an upload key generated at 
-(alias , certificate SHA-256 ),
-passwords in . Back both up before the first Play
+The release was signed with an upload key generated at `F:\build\app-release-key\sa-map-upload.jks`
+(alias `samap`, certificate SHA-256 `df21658746439b32f6c3e0898e9f126839a72158f1caff0a6982df47821673d9`),
+passwords in `F:\build\app-release-key\keystore.properties`. Back both up before the first Play
 upload; losing the upload key means a new upload key request with Google.
