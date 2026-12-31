@@ -6556,3 +6556,13 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 
 - Phone map: picking a place on the map or tapping the next-place card gives a short vibration where Android allows
   it; the kinds sheet scrolls with the phone's momentum.
+
+- Mobile app (iOS and Android): `mobile/sa-mod-map` is a Capacitor 9 shell for the phone map. It keeps recent PCs,
+  scans the QR code SA Mod Manager shows (Capacitor ML Kit Barcode Scanner; Google Code Scanner on Android, ML Kit on
+  iOS) or takes a typed address, and opens the manager's page inside its WebView (cleartext LAN allowed, camera and
+  local-network usage descriptions, generated icons/splash, iOS privacy manifest). Privacy policy and store listing
+  answers are in `mobile/sa-mod-map/PRIVACY.md` and `store/listing.md`. Built here with a portable JDK 21, Android SDK 37
+  and Gradle 9.8.2: debug APK, and a release signed with an upload key kept outside the repository
+  (`F:\build\app-release-key`), producing `F:\build\sa-map-dist\app-release.aab` (for Play Console) and
+  `app-release.apk` (to install directly). Still the owner's: Play Console and Apple Developer accounts, keystore backup,
+  a public privacy-policy URL, store screenshots, and a Mac with Xcode to archive the iOS app.
