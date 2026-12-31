@@ -2,6 +2,7 @@
   "name": "SA Mod Manager Map",
   "short_name": "SA Map",
   "description": "The map and progress on your phone while you play",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

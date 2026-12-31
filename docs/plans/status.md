@@ -6543,3 +6543,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   metas and a 180-pixel touch icon, served under the same keyed path (`manifest.webmanifest`, `icon-*.png`,
   `apple-touch-icon.png`); the page tries to keep the screen lit with the Screen Wake Lock API where the browser
   allows it and hides the screen-timeout hint when it does; the page no longer rubber-bands when pulled.
+
+- Phone map: the phone's back gesture (Android back button, iOS swipe) closes the kinds sheet instead of leaving the
+  map; buttons give a pressed hint and the sheet's buttons are 44 px tall; text size is not inflated in landscape on
+  iOS; the sheet keeps clear of the home indicator; the manifest names the app `id` "./".

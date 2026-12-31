@@ -798,13 +798,29 @@ byId('next').addEventListener('click', () => {
 });
 
 function openSheet(isOpen) {
+  const wasOpen = !byId('sheet').hidden;
   byId('sheet').hidden = !isOpen;
   byId('kinds').setAttribute('aria-expanded', String(isOpen));
+  // The back gesture of the phone closes the sheet before it leaves the map.
+  if (isOpen && !wasOpen) {
+    try {
+      history.pushState({ sheet: true }, '');
+    } catch (error) {
+      // A browser that keeps no history still opens the sheet.
+    }
+  }
   showSheet();
 }
 
 byId('kinds').addEventListener('click', () => openSheet(byId('sheet').hidden));
-byId('close').addEventListener('click', () => openSheet(false));
+byId('close').addEventListener('click', () => {
+  if (history.state && history.state.sheet) {
+    history.back();
+  } else {
+    openSheet(false);
+  }
+});
+addEventListener('popstate', () => openSheet(false));
 
 for (const name of ['done', 'later']) {
   byId(name).addEventListener('change', (event) => {
