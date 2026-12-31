@@ -47,9 +47,8 @@ keep recent PCs, and the page stays awake while it shows the map.
 
 ## Apple App Store — App Privacy
 - Data Not Collected.
-- Privacy policy URL: publish `PRIVACY.md` (for example at
-  https://github.com/kevinmettias/sa-mod-manager/blob/dev/mobile/sa-mod-map/PRIVACY.md or GitHub
-  Pages) and enter that URL.
+- Privacy policy URL: https://github.com/kevinmettias/sa-mod-manager/blob/dev/mobile/sa-mod-map/PRIVACY.md
+  (the repository is public, so this page is public; a GitHub Pages copy can replace it later).
 - App Review Notes: SA Map is a local-network companion: start SA Mod Manager on a Windows PC on
   the same Wi-Fi, open Map → "Map on your phone", and scan the QR code shown there with the app
   (or type the address shown under it, e.g. 192.168.1.20:8080/AbCdEf/). The app then shows the
