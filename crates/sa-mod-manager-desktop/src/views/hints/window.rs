@@ -177,13 +177,13 @@ hints! {
     }
     CHOICE_NO_MODS_MAP = "Play without mods, with the map" {
         what: "Starts the game as it was installed, with the manager's map open beside it. If mods of an earlier run are still in its folder, they are taken out first.",
-        why: "You see the map beside the game and keep the game itself as installed, as GTA V on its anti-cheat needs.",
-        when: "When you play GTA V or another unmodded game and collect things.",
+        why: "You see the map beside the game and keep the game itself as installed, as a game with an anti-cheat needs.",
+        when: "When you play a game unmodded and collect things.",
     }
     CHOICE_NO_MODS_PHONE = "Play without mods, map on your phone" {
         what: "Starts the game as it was installed, and opens only the map on a phone in your home network, with a small console showing the address and QR code. Nothing of the manager's window is on the screen.",
         why: "The game keeps the whole screen and the PC stays free, while the phone follows your save and what is left.",
-        when: "When you play GTA V or another unmodded game and track progress on your phone.",
+        when: "When you play a game unmodded and track progress on your phone.",
     }
     CHOICE_MANAGER = "Open the mod manager" {
         what: "Opens the whole manager instead of the game. The game does not start until you click Play there.",
