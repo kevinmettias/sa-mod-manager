@@ -82,6 +82,9 @@ pub enum PositionSource
     Codec(String),
     /// The user's own map file.
     Own(Vec<MarkerPosition>),
+    /// The category is listed with its items and no place, with the reason the
+    /// package gives. The user's own map file can still give it places.
+    NoPositions(String),
 }
 
 /// Where the names of the game world's districts come from.
@@ -410,7 +413,10 @@ struct CalibrationSchema
 struct LayerSchema
 {
     category: String,
-    position: PositionSchema,
+    position: Option<PositionSchema>,
+    /// Why the items of the category have no place: the category is listed with its
+    /// items, and not drawn, until a map file of the user's own gives it places.
+    no_positions: Option<String>,
     #[serde(default)]
     shared: bool,
     chosen_by: Option<ChosenBySchema>,
@@ -467,29 +473,60 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
                 schema.category
             )));
         }
-        let Some(codec) = schema.position.codec.as_deref() else
+        let positions = match (&schema.position, &schema.no_positions)
         {
-            return Err(AppError::Usage(format!(
-                "world-map.toml layer `{}` position needs `codec`",
-                schema.category
-            )));
+            (Some(position), None) =>
+            {
+                let Some(codec) = position.codec.as_deref() else
+                {
+                    return Err(AppError::Usage(format!(
+                        "world-map.toml layer `{}` position needs `codec`",
+                        schema.category
+                    )));
+                };
+                if codec.is_empty()
+                {
+                    return Err(AppError::Usage(format!(
+                        "world-map.toml layer `{}` position codec is empty",
+                        schema.category
+                    )));
+                }
+                PositionSource::Codec(codec.to_string())
+            }
+            (None, Some(reason)) if !reason.trim().is_empty() => PositionSource::NoPositions(reason.trim().to_string()),
+            (None, Some(_)) =>
+            {
+                return Err(AppError::Usage(format!(
+                    "world-map.toml layer `{}` has an empty `no_positions`",
+                    schema.category
+                )));
+            }
+            (Some(_), Some(_)) =>
+            {
+                return Err(AppError::Usage(format!(
+                    "world-map.toml layer `{}` has both `position` and `no_positions`; it needs one of them",
+                    schema.category
+                )));
+            }
+            (None, None) =>
+            {
+                return Err(AppError::Usage(format!(
+                    "world-map.toml layer `{}` needs either `position` with a `codec` or `no_positions`",
+                    schema.category
+                )));
+            }
         };
-        if codec.is_empty()
-        {
-            return Err(AppError::Usage(format!(
-                "world-map.toml layer `{}` position codec is empty",
-                schema.category
-            )));
-        }
+        let ids = schema.position.as_ref().map_or_default(|position| return position.ids);
         layers.push(LayerSpec {
             category: schema.category.clone(),
-            positions: PositionSource::Codec(codec.to_string()),
-            ids: schema.position.ids,
+            positions,
+            ids,
             is_shared: schema.shared,
             chosen_by: schema.chosen_by.as_ref().map(|chosen| return parse_chosen_by(&schema.category, chosen)).transpose()?,
         });
     }
-    let notes = parse_no_markers(parsed.no_markers, layers.is_empty())?;
+    let has_places = layers.iter().any(|layer| return !matches!(layer.positions, PositionSource::NoPositions(_)));
+    let notes = parse_no_markers(parsed.no_markers, !has_places)?;
     let world = transform.bounds;
     let explored = parsed.explored.map(|explored| return parse_explored(explored, world));
     return Ok(WorldMapLayout {
@@ -724,7 +761,7 @@ fn parse_no_markers(reason: Option<String>, without_layers: bool) -> Result<Vec<
                 .to_string(),
         )),
         (_, true) => Err(AppError::Usage(
-            "world-map.toml has no marker layer and does not say why; add `no_markers`"
+            "world-map.toml has no layer with positions and does not say why; add `no_markers`"
                 .to_string(),
         )),
     };

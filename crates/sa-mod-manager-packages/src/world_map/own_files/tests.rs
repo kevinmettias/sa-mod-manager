@@ -78,6 +78,53 @@ fn own_places_give_markers_to_a_map_that_had_none()
 }
 
 #[test]
+fn own_places_take_the_place_of_a_layer_without_positions()
+{
+    let package = r#"
+no_markers = "the places are in the scripts"
+
+[image]
+source = { codec = "demo.map" }
+
+[transform]
+image_y_down = true
+calibration = [
+    { world = [0.0, 0.0], pixel = [0.0, 0.0] },
+    { world = [10.0, -10.0], pixel = [100.0, 100.0] },
+]
+
+[[layer]]
+category = "photos"
+no_positions = "the animals roam the whole country"
+"#;
+    let mut layout = parse_world_map(package).expect("the package map parses");
+    assert_eq!(
+        layout.layers,
+        [LayerSpec {
+            category: "photos".to_string(),
+            positions: PositionSource::NoPositions("the animals roam the whole country".to_string()),
+            ids: IdsOf::Items,
+            is_shared: false,
+            chosen_by: None,
+        }]
+    );
+    let root = game_with("no-positions", "[[layer]]\ncategory = \"photos\"\npositions = [[1.5, 2.0]]\n");
+    apply_own_files(&root, &no_other_install, &mut layout);
+    assert_eq!(
+        layout.layers,
+        [LayerSpec {
+            category: "photos".to_string(),
+            positions: PositionSource::Own(vec![MarkerPosition { id: None, world: [1.5, 2.0], ..MarkerPosition::default() }]),
+            ids: IdsOf::Items,
+            is_shared: false,
+            chosen_by: None,
+        }]
+    );
+    assert!(layout.notes.is_empty(), "the reason for no markers is gone: {:?}", layout.notes);
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn own_places_can_name_their_items()
 {
     let (root, layout) = applied(
@@ -276,6 +323,42 @@ fn a_folder_without_a_file_takes_the_places_of_another_install()
         panic!("one note says where the places come from: {:?}", layout.notes);
     };
     assert!(note.contains("your other install") && note.contains(&other.display().to_string()), "{note}");
+    fs::remove_dir_all(&other).expect("clean up");
+}
+
+#[test]
+fn a_package_with_layers_without_positions_still_borrows_the_places_of_another_install()
+{
+    let package = r#"
+no_markers = "the places are encrypted"
+
+[image]
+source = { codec = "demo.map" }
+
+[transform]
+image_y_down = true
+calibration = [
+    { world = [0.0, 0.0], pixel = [0.0, 0.0] },
+    { world = [10.0, -10.0], pixel = [100.0, 100.0] },
+]
+
+[[layer]]
+category = "photos"
+no_positions = "the animals roam the whole country"
+"#;
+    let other = game_with("other-no-positions", OTHER_PLACES);
+    let bare = other.join("bare");
+    let mut layout = parse_world_map(package).expect("the package map parses");
+    apply_own_files(&bare, &only(&other), &mut layout);
+    let categories: Vec<&str> = layout.layers.iter().map(|layer| return layer.category.as_str()).collect();
+    assert_eq!(categories, ["photos", "scraps"], "the borrowed places are added beside the package's unplaced layer");
+    let scraps = layout.layers.iter().find(|layer| return layer.category == "scraps").expect("the borrowed layer");
+    assert!(matches!(scraps.positions, PositionSource::Own(_)));
+    let [note] = layout.notes.as_slice() else
+    {
+        panic!("one note says where the places come from: {:?}", layout.notes);
+    };
+    assert!(note.contains("your other install"), "{note}");
     fs::remove_dir_all(&other).expect("clean up");
 }
 

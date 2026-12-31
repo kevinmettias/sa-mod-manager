@@ -1226,7 +1226,14 @@ from the middle of that, so it is left out. All archives together have 37 GB, so
 
 `packages/gta-v/world-map.toml` names the codec `gta-v.map-tiles`, the codec
 `gta-v.map-shapes` for the shapes over it, and these bounds.
-It has no marker layer, and its `no_markers` line tells the user why. Its three
+It has no layer with positions, and its `no_markers` line tells the user why. Its layers
+with `no_positions` list the categories that are places but have no position the package
+can commit: wildlife photographs (the animals roam), shops held up, garages, hangars,
+helipads and marina slips, and the bail jobs. The map shows those categories with their
+items as having no place, and says why; a map file of the user's own gives them places
+and takes the place of the layer of the same category, as it does for every collectible
+and item. Categories that are no places at all (skills, Director Mode, feats and the
+objectives of gold medals) have no layer and are listed on the checklist alone. Its three
 `[[player]]` tables show the characters. Its `[icons]` name a mark for the items, which
 show on a map file of the user's own and in the lists.
 

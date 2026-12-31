@@ -702,3 +702,24 @@ bail-alive = "🔗"
 vehicle-homes = "🚗"
 hold-ups = "💰"
 objectives = "🎯"
+
+# Categories whose places the installed game does not give in clear. They are on
+# the map's list with their items, marked as having no place, and are drawn once a
+# map file of the user's own gives their places (which takes the place of these
+# layers). The other categories with no layer (skills, Director Mode, feats and the
+# objectives of gold medals) are not places at all and are listed only on the checklist.
+[[layer]]
+category = "wildlife-photos"
+no_positions = "the animals roam the whole country, so no single place stands for each photograph"
+
+[[layer]]
+category = "hold-ups"
+no_positions = "the places of the shops are in the game's scripts, which the installed game does not hold in clear; a map file of your own can give them"
+
+[[layer]]
+category = "vehicle-homes"
+no_positions = "the places of the hangars, helipads, marina slips and garages are in the game's scripts, which the installed game does not hold in clear; a map file of your own can give them"
+
+[[layer]]
+category = "bail-alive"
+no_positions = "the places of the four bail jobs are in the game's scripts, which the installed game does not hold in clear; a map file of your own can give them"

@@ -654,6 +654,40 @@ position = { codec = "demo.positions" }
     }
 }
 
+#[test]
+fn a_layer_lists_its_items_without_positions_and_says_why()
+{
+    let image_only = r#"
+[image]
+source = { codec = "demo.radar" }
+
+[transform]
+image_y_down = true
+"#;
+    let unplaced = r#"
+[[layer]]
+category = "photos"
+no_positions = "  the animals roam the whole country  "
+"#;
+    let reason = "no_markers = \"The scripts are encrypted.\"\n";
+    let layout = parse_world_map(&format!("{reason}{image_only}{unplaced}")).expect("a reason and an unplaced layer parse");
+    let [layer] = layout.layers.as_slice() else
+    {
+        panic!("one layer");
+    };
+    assert_eq!(layer.category, "photos");
+    assert_eq!(layer.positions, super::schema::PositionSource::NoPositions("the animals roam the whole country".to_string()));
+    assert_eq!(layout.notes, vec!["No markers: The scripts are encrypted."]);
+    // The layer has no places, so the package still has to say why it has none.
+    assert!(parse_world_map(&format!("{image_only}{unplaced}")).expect_err("refused").to_string().contains("does not say why"));
+    let both = format!("{reason}{image_only}\n[[layer]]\ncategory = \"photos\"\nposition = {{ codec = \"demo.positions\" }}\nno_positions = \"why\"\n");
+    assert!(parse_world_map(&both).expect_err("refused").to_string().contains("both"));
+    let neither = format!("{reason}{image_only}\n[[layer]]\ncategory = \"photos\"\n");
+    assert!(parse_world_map(&neither).expect_err("refused").to_string().contains("needs either"));
+    let empty = format!("{reason}{image_only}\n[[layer]]\ncategory = \"photos\"\nno_positions = \" \"\n");
+    assert!(parse_world_map(&empty).expect_err("refused").to_string().contains("empty `no_positions`"));
+}
+
 fn position(id: Option<&str>, world: [f64; 2]) -> MarkerPosition
 {
     return MarkerPosition { id: id.map(str::to_string), world, ..MarkerPosition::default() };

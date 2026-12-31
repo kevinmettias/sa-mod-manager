@@ -832,7 +832,7 @@ fn read_codec_places<'l>(context: &MarkerContext<'_>, layers: &[&'l LayerSpec]) 
         return match &layer.positions
         {
             PositionSource::Codec(codec) => Some(codec),
-            PositionSource::Own(_) => None,
+            PositionSource::Own(_) | PositionSource::NoPositions(_) => None,
         };
     };
     let codecs: Vec<&str> = layers.iter().filter_map(codec_of).collect::<BTreeSet<_>>().into_iter().collect();
@@ -853,13 +853,8 @@ fn build_markers(context: &MarkerContext<'_>, heights: &mut PlaceHeights, notes:
     read.values().flatten().for_each(|places| heights.take_in(places));
     for layer in &context.layout.layers
     {
-        let positions = match &layer.positions
-        {
-            PositionSource::Own(places) => Some(Ok(places.clone())),
-            PositionSource::Codec(codec) => read.get(codec.as_str()).cloned(),
-        };
         // Games that share a package and a map do not share every category.
-        let (Some(definition), Some(positions)) = (category_of(layer), positions) else
+        let Some(definition) = category_of(layer) else
         {
             let is_own = matches!(layer.positions, PositionSource::Own(_));
             if is_own && !package_has_category(context.package_id, context.codecs, context.install_root, &layer.category)
@@ -870,19 +865,24 @@ fn build_markers(context: &MarkerContext<'_>, heights: &mut PlaceHeights, notes:
         };
         let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
         let names: Vec<&str> = definition.items.iter().map(|item| return item.name.as_str()).collect();
-        let mut numbered = Vec::new();
-        let places = match positions
+        let place_from = |positions: Vec<MarkerPosition>| -> (ItemPlaces, Vec<Option<NumberedPlaces>>) {
+            let positions = layer.ids.places(definition, positions);
+            let numbered = layer.chosen_by.as_ref().map(|chosen_by| return NumberedPlaces::of_items(chosen_by, &ids, &positions, layer.is_shared)).unwrap_or_default();
+            return (place_items(&ids, &names, &positions, layer.is_shared), numbered);
+        };
+        let (places, numbered) = match &layer.positions
         {
-            Ok(positions) =>
+            PositionSource::NoPositions(reason) => (ItemPlaces::unknown(reason.clone()), Vec::new()),
+            PositionSource::Own(positions) => place_from(positions.clone()),
+            PositionSource::Codec(codec) =>
             {
-                let positions = layer.ids.places(definition, positions);
-                if let Some(chosen_by) = &layer.chosen_by
+                match read.get(codec.as_str())
                 {
-                    numbered = NumberedPlaces::of_items(chosen_by, &ids, &positions, layer.is_shared);
+                    Some(Ok(positions)) => place_from(positions.clone()),
+                    Some(Err(reason)) => (ItemPlaces::unknown(reason.clone()), Vec::new()),
+                    None => (ItemPlaces::unknown(format!("codec `{codec}` gives no positions")), Vec::new()),
                 }
-                place_items(&ids, &names, &positions, layer.is_shared)
             }
-            Err(reason) => ItemPlaces::unknown(reason),
         };
         if let Some(reason) = places.gap
         {
@@ -909,7 +909,9 @@ fn build_markers(context: &MarkerContext<'_>, heights: &mut PlaceHeights, notes:
     let has_layer = |id: &str| return context.layout.layers.iter().any(|layer| return layer.category == id);
     let without: Vec<&str> =
         context.progress.categories.iter().filter(|category| return !has_layer(&category.id)).map(|category| return category.name.as_str()).collect();
-    if !without.is_empty() && !markers.is_empty()
+    // Only worth saying beside some place: a map with no place at all is told
+    // why by its package's `no_markers` note.
+    if !without.is_empty() && markers.iter().any(|marker| return marker.world.is_some())
     {
         notes.push(format!("On the checklist, without places on the map: {}", without.join(", ")));
     }
@@ -1328,6 +1330,7 @@ fn read_positions(
     {
         PositionSource::Codec(codec) => codec,
         PositionSource::Own(places) => return Ok(places.clone()),
+        PositionSource::NoPositions(_) => return Ok(Vec::new()),
     };
     return context
         .codecs
@@ -1364,4 +1367,100 @@ pub(super) fn outside_picture(
         outside.len(),
         first_names(&outside)
     ));
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::progress::{evaluate_progress, parse_progress};
+    use crate::save_layout::parse_save_layout;
+
+    const SAVE: &str = r#"
+[[format]]
+id = "demo"
+match = { size = 1 }
+endian = "little"
+
+[[format.field]]
+path = "done"
+at = 0
+type = "u8"
+"#;
+
+    const CHECKLIST: &str = r#"
+[[category]]
+id = "photos"
+name = "Wildlife photographs"
+items = { count = 2, id_format = "photo-{}", name_format = "Photo {n}" }
+state = { field = "done", equals = 1 }
+
+[[category]]
+id = "skills"
+name = "Skills"
+items = { count = 1, id_format = "skill-{}", name_format = "Skill {n}" }
+state = { field = "done", equals = 1 }
+"#;
+
+    const MAP: &str = r#"
+no_markers = "The places are in the scripts."
+
+[image]
+source = { owner_file = true }
+
+[transform]
+image_y_down = true
+world_min = [-10.0, -10.0]
+world_max = [10.0, 10.0]
+
+[[layer]]
+category = "photos"
+no_positions = "the animals roam the whole country"
+"#;
+
+    #[test]
+    fn a_category_without_positions_is_listed_with_its_items_and_the_reason()
+    {
+        let layout = parse_world_map(MAP).expect("the map parses");
+        let save = parse_save_layout(SAVE).expect("the save layout parses");
+        let annotated = save.match_file("slot", 1).expect("the format matches").interpret(&[0]).expect("the save is read");
+        let progress = parse_progress(CHECKLIST).expect("the checklist parses");
+        let report = evaluate_progress(&progress, &annotated, &Default::default());
+        let codecs = CodecSet::default();
+        let context = MarkerContext {
+            package_id: "demo",
+            layout: &layout,
+            progress: &progress,
+            report: &report,
+            annotated: &annotated,
+            codecs: &codecs,
+            install_root: Path::new("."),
+        };
+        let mut notes = Vec::new();
+        let markers = build_markers(&context, &mut PlaceHeights::default(), &mut notes);
+        let listed: Vec<(&str, &str, Option<[f64; 2]>)> =
+            markers.iter().map(|marker| return (marker.category.as_str(), marker.item_name.as_str(), marker.world)).collect();
+        assert_eq!(listed, [("photos", "Photo 1", None), ("photos", "Photo 2", None)], "the category is listed and has no place");
+        assert_eq!(notes, ["Wildlife photographs: the animals roam the whole country"]);
+        assert!(layout.notes.iter().any(|note| return note.contains("The places are in the scripts.")));
+        let counts = WorldMapModel {
+            beside_save: None,
+            package: UsedPackage { id: "demo".to_string(), version: "1".to_string(), content_identity: "sha256:0".to_string() },
+            layout,
+            progress: report,
+            gains: Default::default(),
+            markers,
+            players: Vec::new(),
+            unmarkable: Default::default(),
+            landmarks: Default::default(),
+            venues: Vec::new(),
+            closed: Vec::new(),
+            territories: None,
+            explored: None,
+            image: None,
+            image_source_identity: None,
+            icons: Default::default(),
+        };
+        assert_eq!(counts.category_counts(), [("photos", 2, 0, 2)], "a category with no layer is still left out");
+    }
 }

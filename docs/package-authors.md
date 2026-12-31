@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.10`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.11`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -155,6 +155,7 @@ do without:
 | `1.8` | In a `[[places]]` table of [`world-map.toml`](#world-maptoml): `items` and `position` can be left out, and there are `symbol` and `only_with`. A codec can give each place a name and a note; `no_bit` in a `when` and `written_along` in `save-editor.toml` |
 | `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter; `percent` in [`save-editor.toml`](#save-editortoml); `optional` in a `[[format.anchor]]` of `save-layout.toml`, and `order` beside a `count_field` in `progress.toml` |
 | `1.10` | `[[live.list]]` and `[[live.number]]` in [`world-map.toml`](#world-maptoml) |
+| `1.11` | `no_positions` in a `[[layer]]` of [`world-map.toml`](#world-maptoml) |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -2413,12 +2414,13 @@ An unknown field is an error in this file.
 | `[transform] world_min`, `world_max` | `[x, y]` | – | The corners of the picture in the game world. Both or neither. |
 | `[transform] calibration` | list of `{ world = [x, y], pixel = [x, y] }` | – | At least two points that are known in both, instead of the corners. |
 | `[[layer]] category` | category id | **required** in the table | A category of `progress.toml`, once. |
-| `[[layer]] position` | `{ codec = "…" }` | **required** in the table | The codec that gives the places with [`marker_positions`](#codec-operations). Several layers can name the same codec, which is then asked once. |
+| `[[layer]] position` | `{ codec = "…" }` | **required** without `no_positions` | The codec that gives the places with [`marker_positions`](#codec-operations). Several layers can name the same codec, which is then asked once. |
+| `[[layer]] no_positions` | string | – | Instead of `position`: why the category's items have no place the package can give. The map lists every item of the category as having no place and says why; a map file of the user's own can give it places and takes the place of this layer. A category with no place at all, such as a skill, is left off the map altogether instead. |
 | `[[layer]] position` with `ids = "records"` | in the same table | `"items"` | The codec's ids are the numbers of the save's records and not the ids of the checklist. A place goes to the item whose state finds its record by that value: `equals` or `any` of its `where` in `progress.toml`. `outlines` below can have it too. |
 | `[[layer]] shared` | true/false | false | One place stands for several items: `docks` for `docks-1`, `docks-2` and so on. |
 | `[[layer]] chosen_by` | `"step"` or `{ place = "…", end = "…" }` | – | For items that are not always at the same place. The codec numbers the places with `choices`, and this says which number counts. `"step"`: the number of the item's next step, from 1, by its `steps` in `progress.toml`. A table names fields of the save with the number of the place and, when it is another one, of the place whose end counts; `{}` stands for the item's place in its category, from 0: `rides[{}].customer`. A number below 0 means none. The mark moves when the save changes. |
 | `[symbols]` | table of category id to string | empty | Exactly one character for a category. It is drawn in the category's markers when they are large enough, and beside its name in the list of categories. |
-| `no_markers` | string | **required** without a layer | Why there are none. Refused together with a layer. |
+| `no_markers` | string | **required** when no layer has `position` | Why there are none. Refused together with a layer that has `position`. |
 | `[areas] source` | `{ codec = "…" }` | – | The codec that names the districts, with [`areas`](#codec-operations). |
 | `[[region]] name` | string | **required** in the table | A city, a county or a borough, as the user reads it. |
 | `[[region]] districts` | list of strings | **required** in the table | The names of its districts. A name the map does not have is passed over. |

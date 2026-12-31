@@ -187,7 +187,8 @@ pub(super) fn apply_own_files(game_root: &Path, other_installs: OtherInstalls<'_
     {
         layout.notes.push(format!("Your own map file {} was not used: {reason}", path.display()));
     }
-    if layout.layers.is_empty()
+    let has_places = layout.layers.iter().any(|layer| return !matches!(layer.positions, PositionSource::NoPositions(_)));
+    if !has_places
     {
         let of_the_own_file = layout.notes.split_off(said_by_the_package.min(layout.notes.len()));
         borrow_places(other_installs, layout);
