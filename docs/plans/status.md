@@ -6580,3 +6580,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   filters shows all 33 layers (867 placed markers).
 - Wildlife photographs have no fixed places (the animals roam); hold-ups, vehicle homes and bail bonds have places only in
   the game's scripts, which the owner can supply in their own `map.toml`; the legacy install has no `map.toml` yet.
+
+- Phone map: "What is done too" and "What comes later" start ticked, so every collectable, including the ones a save
+  has not unlocked yet (nuclear waste, submarine pieces, epsilon tracts and the rest), is drawn on the phone without
+  opening the kinds sheet first.

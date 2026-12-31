@@ -63,7 +63,7 @@ const kept = {
   },
 };
 
-let wishes = { done: false, later: false, kinds: {} };
+let wishes = { done: true, later: true, kinds: {} };
 
 function isKindShown(kind) {
   const wish = wishes.kinds[kind.name];
@@ -113,7 +113,7 @@ async function takeNews(told) {
     const isOther = !places || places.title !== fresh.title;
     places = fresh;
     if (isOther) {
-      wishes = Object.assign({ done: false, later: false, kinds: {} }, kept.get('wishes ' + places.title, {}));
+      wishes = Object.assign({ done: true, later: true, kinds: {} }, kept.get('wishes ' + places.title, {}));
       chosen = null;
       view.scale = 0;
     }
