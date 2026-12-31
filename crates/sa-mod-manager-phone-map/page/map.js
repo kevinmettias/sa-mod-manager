@@ -21,7 +21,7 @@ const JUMP = 150;
 const SIDE = 4096;
 
 /** A finger is this wide. */
-const FINGER = 26;
+const FINGER = 34;
 
 const byId = (id) => document.getElementById(id);
 const canvas = byId('map');
@@ -664,6 +664,14 @@ let began = 0;
 let lastTap = 0;
 
 canvas.addEventListener('pointerdown', (event) => {
+  // Tapping the map puts the kinds sheet away, so the map takes the whole screen.
+  if (!byId('sheet').hidden) {
+    if (history.state && history.state.sheet) {
+      history.back();
+    } else {
+      openSheet(false);
+    }
+  }
   canvas.setPointerCapture(event.pointerId);
   if (!fingers.size) {
     moved = 0;
@@ -778,6 +786,13 @@ function buzz(millis) {
 
 function press(id, isOn) {
   byId(id).setAttribute('aria-pressed', String(isOn));
+}
+
+for (const [id, factor] of [['zoom-in', 1.5], ['zoom-out', 1 / 1.5]]) {
+  byId(id).addEventListener('click', () => {
+    zoom(factor, [innerWidth / 2, innerHeight / 2]);
+    draw();
+  });
 }
 
 byId('follow').addEventListener('click', () => {

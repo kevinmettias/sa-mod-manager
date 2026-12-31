@@ -6584,3 +6584,7 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
 - Phone map: "What is done too" and "What comes later" start ticked, so every collectable, including the ones a save
   has not unlocked yet (nuclear waste, submarine pieces, epsilon tracts and the rest), is drawn on the phone without
   opening the kinds sheet first.
+
+- Phone map ergonomics: on narrow screens the kinds sheet rises from the bottom as a sheet with a grab bar and
+  closes when the map is tapped; the control column gained closer/farther buttons beside turn/follow/kinds; buttons are
+  52 px and a tap picks the nearest marker within a wider finger radius (34 px).

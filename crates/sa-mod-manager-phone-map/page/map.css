@@ -91,6 +91,36 @@ nav {
   overscroll-behavior: contain;
   z-index: 2;
 }
+#sheet::before {
+  content: "";
+  display: none;
+  width: 42px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  margin: 0 auto 10px;
+}
+
+/* On a phone the kinds sheet comes up from the bottom, where the thumb is. */
+@media (max-width: 640px) {
+  :root { --side: 10px; }
+  nav { gap: 8px; }
+  .round { width: 52px; height: 52px; padding: 13px; }
+  #sheet {
+    left: calc(var(--side) + env(safe-area-inset-left));
+    right: calc(var(--side) + env(safe-area-inset-right));
+    top: auto;
+    width: auto;
+    max-height: 68vh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    padding: 8px 16px 16px;
+  }
+  #sheet::before { display: block; }
+  #sheet .line:first-of-type { margin-bottom: 4px; }
+  footer { bottom: calc(var(--side) + 4px + env(safe-area-inset-bottom)); right: calc(var(--side) + 62px + env(safe-area-inset-right)); }
+  #card-hint { max-height: 22vh; }
+}
 #sheet button { color: var(--accent); padding: 8px 0; min-height: 44px; }
 #sheet { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
