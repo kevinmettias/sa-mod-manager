@@ -80,6 +80,22 @@ Connect. `ITSAppUsesNonExemptEncryption` is already false (only standard HTTPS/H
 system). Required App Store Connect items are in `store/`. Apple may ask for a demo note: use
 "Scan the code on your PC" with the manager's "Map on your phone" card, or type the address.
 
+### On your own iPhone without the Apple Developer fee
+
+You do not need the 99 USD membership for your own phone:
+
+1. **No account at all (recommended):** skip the native app and use the phone map page in Safari
+   (Map → "Map on your phone" → scan the QR code), then Safari → Share → **Add to Home Screen**.
+   It opens full-screen with the map-pin icon and keeps the screen awake exactly like the app.
+2. **The native app with a free Apple ID:** GitHub Actions builds an unsigned
+   `sa-map-unsigned.ipa` (artifact of the iOS job in the Mobile app workflow). On Windows, install
+   Apple Devices/iTunes and [Sideloadly](https://sideloadly.io/), connect the iPhone, drop the IPA
+   in, choose your Apple ID and sign. On the iPhone enable Settings → Privacy & Security →
+   Developer Mode and trust the developer certificate (Settings → General → VPN & Device
+   Management). A free Apple ID signs for **7 days**; after that re-sign the same IPA the same way
+   (the app's data, such as recent PCs, is kept). Free accounts allow at most a few sideloaded
+   apps per device. On a Mac you can do the same from Xcode with a Personal Team.
+
 ## Store requirements checklist
 
 - [x] App icon (all Android densities, iOS AppIcon) and dark splash (generated).
