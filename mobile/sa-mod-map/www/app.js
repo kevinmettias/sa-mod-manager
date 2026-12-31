@@ -114,8 +114,15 @@ async function scan() {
   let scanner;
   let platform = 'web';
   try {
-    scanner = window.Capacitor && window.Capacitor.Plugins ? window.Capacitor.Plugins.BarcodeScanner : undefined;
-    platform = window.Capacitor && window.Capacitor.getPlatform ? window.Capacitor.getPlatform() : platform;
+    const cap = window.Capacitor;
+    if (cap) {
+      platform = cap.getPlatform ? cap.getPlatform() : platform;
+      // The shell has no bundler: ask the bridge for the native plugin itself.
+      scanner = cap.Plugins && cap.Plugins.BarcodeScanner;
+      if (!scanner && typeof cap.registerPlugin === 'function') {
+        scanner = cap.registerPlugin('BarcodeScanner', {});
+      }
+    }
   } catch (error) {
     scanner = undefined;
   }
