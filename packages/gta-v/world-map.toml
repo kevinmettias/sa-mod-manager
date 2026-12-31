@@ -674,6 +674,7 @@ submarine-pieces = "⛵"
 epsilon-tracts = "📜"
 wildlife-photos = "📷"
 monkey-mosaics = "🐒"
+hidden-packages = "💰"
 optional-strangers = "👤"
 optional-activities = "🎮"
 optional-jobs = "💼"
@@ -723,3 +724,7 @@ no_positions = "the places of the hangars, helipads, marina slips and garages ar
 [[layer]]
 category = "bail-alive"
 no_positions = "the places of the four bail jobs are in the game's scripts, which the installed game does not hold in clear; a map file of your own can give them"
+
+[[layer]]
+category = "hidden-packages"
+no_positions = "the places of the briefcases are in the game's scripts, which the installed game does not hold in clear; a map file of your own can give them"

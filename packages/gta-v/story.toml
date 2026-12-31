@@ -4362,6 +4362,20 @@ after = ["missions/m_arm1"]
 note = "Aim at the clerk and take the money from the till."
 
 [[available]]
+items = ["hidden-packages/hidden-package-wreck-*"]
+after = ["missions/m_arm1"]
+needs = ["A scuba suit or a submarine"]
+note = "The cases lie in the wrecks under water around the island. They come back once a game day has passed, and the checklist is your own record of each one found."
+
+[[available]]
+items = ["hidden-packages/hidden-package-altruist-*"]
+after = ["feats/altruist-camp"]
+until = ["event/trevor-gone"]
+place = "The Altruist camp, Mount Chiliad"
+reward = "$25,000 each"
+note = "Four cases lie there at the fight with the Altruists, which the fourth person brought there starts."
+
+[[available]]
 items = ["feats/golden-peyotes"]
 after = ["peyote-plants/*"]
 note = "One each day of the week from Sunday on, each at its own hour and weather. A plant on the wrong day starts it over."

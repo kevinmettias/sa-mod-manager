@@ -17,9 +17,10 @@ pub const MODULE_CONTRACT: ContractVersion = ContractVersion::release(1, 2);
 /// `world-map.toml`, 1.8 places there without `items` or `position`, with `symbol`
 /// and `only_with`, and 1.9 `[[wording]]` to `progress.toml` and `story.toml` and
 /// `only_for` to the `[[available]]` of the latter, and `percent` to `save-editor.toml`,
-/// 1.10 `[[live.list]]` and `[[live.number]]` to `world-map.toml`, and 1.11
-/// `no_positions` to a `[[layer]]` of `world-map.toml`.
-pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 11);
+/// 1.10 `[[live.list]]` and `[[live.number]]` to `world-map.toml`, 1.11
+/// `no_positions` to a `[[layer]]` of `world-map.toml`, and 1.12 `by_hand`
+/// to a state of `progress.toml`.
+pub const PACKAGE_CONTRACT: ContractVersion = ContractVersion::release(1, 12);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Stage

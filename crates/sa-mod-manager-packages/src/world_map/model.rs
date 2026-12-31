@@ -1463,4 +1463,75 @@ no_positions = "the animals roam the whole country"
         };
         assert_eq!(counts.category_counts(), [("photos", 2, 0, 2)], "a category with no layer is still left out");
     }
+
+    #[test]
+    fn a_category_marked_by_hand_is_listed_unknown_and_takes_places_from_the_users_map_file()
+    {
+        use crate::progress::ManualMarks;
+        let checklist = r#"
+[[category]]
+id = "packages"
+name = "Hidden packages"
+state = { by_hand = true }
+mark = { never = "the save does not record the hidden packages, so they are marked by hand", by_hand = "note" }
+item = [
+    { id = "one", name = "$12,000, sunken wreck 1" },
+    { id = "two", name = "$25,000, Altruist Camp 1" },
+]
+"#;
+        let map = r#"
+no_markers = "The places are in the scripts."
+
+[image]
+source = { owner_file = true }
+
+[transform]
+image_y_down = true
+world_min = [-10.0, -10.0]
+world_max = [10.0, 10.0]
+
+[[layer]]
+category = "packages"
+no_positions = "the places of the briefcases are in the game's scripts"
+"#;
+        let save = parse_save_layout(SAVE).expect("the save layout parses");
+        let annotated = save.match_file("slot", 1).expect("the format matches").interpret(&[0]).expect("the save is read");
+        let progress = parse_progress(checklist).expect("the checklist parses");
+        let mut layout = parse_world_map(map).expect("the map parses");
+        let millis = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |duration| return duration.as_millis());
+        let root = env::temp_dir().join(format!("sa-mod-manager-by-hand-map-{}-{millis}", std::process::id()));
+        let path = crate::world_map::own_files::own_map_path(&root);
+        fs::create_dir_all(path.parent().expect("the map file has a folder")).expect("create the map folder");
+        fs::write(
+            &path,
+            "[[layer]]\ncategory = \"packages\"\nplaces = { \"one\" = [1.0, 2.0], \"two\" = [3.0, 4.0] }\n",
+        )
+        .expect("write the map file");
+        crate::world_map::own_files::apply_own_files(&root, &|_| return Vec::new(), &mut layout);
+
+        let mut marks = ManualMarks::default();
+        marks.mark("packages", "one", true);
+        let report = evaluate_progress(&progress, &annotated, &marks);
+        let codecs = CodecSet::default();
+        let context = MarkerContext {
+            package_id: "demo",
+            layout: &layout,
+            progress: &progress,
+            report: &report,
+            annotated: &annotated,
+            codecs: &codecs,
+            install_root: Path::new("."),
+        };
+        let mut notes = Vec::new();
+        let markers = build_markers(&context, &mut PlaceHeights::default(), &mut notes);
+        let listed: Vec<(&str, Option<[f64; 2]>, MarkerState)> =
+            markers.iter().map(|marker| return (marker.item_id.as_str(), marker.world, marker.state)).collect();
+        assert_eq!(
+            listed,
+            [("one", Some([1.0, 2.0]), MarkerState::Done), ("two", Some([3.0, 4.0]), MarkerState::Unknown)],
+            "the markers stand where the user's map file puts them, and the marks are by hand"
+        );
+        assert!(notes.is_empty(), "{notes:?}");
+        let _ = fs::remove_dir_all(root);
+    }
 }

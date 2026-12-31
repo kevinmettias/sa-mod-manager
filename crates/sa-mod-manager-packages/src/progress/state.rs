@@ -248,6 +248,9 @@ pub enum StateSpec
         states: Vec<ItemState>,
         verify_count: Option<String>,
     },
+    /// The save does not record the items: every one of them is unknown in
+    /// every save, and the user keeps their own mark for each.
+    ByHand,
 }
 
 /// An array with the number of the item that comes first, second and so on, drawn anew for

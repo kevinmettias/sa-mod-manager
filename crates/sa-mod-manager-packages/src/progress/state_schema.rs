@@ -21,6 +21,9 @@
 //!   Where a save does not have it, only the count is known. `verify_count`
 //!   beside another form names the save's own count, which checks and completes
 //!   the states.
+//! - `{ by_hand = true }`: the save does not record the items. Every item is
+//!   unknown in every save, and the user keeps their own mark for each. It is
+//!   the whole state of a category, and takes no other key.
 
 use crate::prelude::*;
 use super::element_state::{ElementSearch, ElementState};
@@ -60,6 +63,8 @@ pub(super) struct StateSchema
     removed: Option<RemovedSchema>,
     /// Several states, of which one is enough.
     any_of: Option<Vec<StateSchema>>,
+    /// The save does not record the items: the user marks each one by hand.
+    by_hand: Option<bool>,
 }
 
 /// The value that names the array element to read: `equals` or `any` for one
@@ -94,6 +99,23 @@ pub(super) fn resolve_states(
     item_states: &[Option<StateSchema>],
 ) -> Result<StateSpec, AppError>
 {
+    if let Some(state) = category_state
+        && let Some(by_hand) = state.by_hand
+    {
+        if !by_hand
+        {
+            return Err(invalid(category_id, "state `by_hand` is `true` when the save does not record the items"));
+        }
+        if state.declares_item_state() || state.count_field.is_some() || state.in_order || state.order.is_some()
+        {
+            return Err(invalid(category_id, "`by_hand` takes no other key"));
+        }
+        if item_states.iter().any(Option::is_some)
+        {
+            return Err(invalid(category_id, "a `by_hand` state takes no item state"));
+        }
+        return Ok(StateSpec::ByHand);
+    }
     if let Some(state) = category_state
         && let Some(count_field) = &state.count_field
     {
@@ -185,6 +207,10 @@ fn resolve_item_state(
     index: usize,
 ) -> Result<ItemState, AppError>
 {
+    if state.by_hand.is_some()
+    {
+        return Err(invalid(category_id, "`by_hand` belongs to the category's state"));
+    }
     let condition = StateCondition {
         equals: state.equals.clone(),
         at_least: state.at_least.clone(),

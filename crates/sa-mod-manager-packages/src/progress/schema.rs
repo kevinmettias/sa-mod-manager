@@ -455,6 +455,23 @@ fn validate_category(
         schema.listed_items.iter().map(|item| item.state.clone()).collect()
     };
     let state = resolve_states(&schema.id, schema.state.as_ref(), &item_states)?;
+    if matches!(state, StateSpec::ByHand)
+    {
+        if schema.companion.is_some()
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` takes a `by_hand` state or a `companion`, and not both",
+                schema.id
+            )));
+        }
+        if schema.counts_toward_game_percent || schema.needed_for_game_percent.is_some() || schema.adds_to_game_percent.is_some()
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` cannot count toward or need the game's own figure: the save does not record its items",
+                schema.id
+            )));
+        }
+    }
     let optional = optional_items(schema, &state)?;
     let (mark, item_marks) = mark_rules(schema, &state)?;
     if let Some(companion) = &schema.companion
@@ -563,7 +580,7 @@ fn item_amounts(schema: &CategorySchema, state: &StateSpec) -> Result<BTreeMap<u
     let states = match state
     {
         StateSpec::PerItem { states, .. } => states.as_slice(),
-        StateSpec::Count { .. } => &[],
+        StateSpec::Count { .. } | StateSpec::ByHand => &[],
     };
     if schema.amount.is_some() && schema.listed_items.is_empty()
     {
@@ -594,7 +611,7 @@ fn mark_rules(
     let states = match state
     {
         StateSpec::PerItem { states, .. } => states.as_slice(),
-        StateSpec::Count { .. } => &[],
+        StateSpec::Count { .. } | StateSpec::ByHand => &[],
     };
     let mut item_marks = BTreeMap::new();
     for (index, item) in schema.listed_items.iter().enumerate()

@@ -318,6 +318,7 @@ impl<'a> MarkPlanner<'a>
                 return Ok(i64::try_from(index).is_ok_and(|index| return index < count));
             }
             StateSpec::PerItem { states, .. } => states.get(index).ok_or("it has no state")?,
+            StateSpec::ByHand => return Err("the save does not record it".to_string()),
         };
         let done = match (state, &category.mark_rule(index).list)
         {
@@ -375,6 +376,7 @@ impl<'a> MarkPlanner<'a>
                 return self.write_linked(rule, None, None, done, steps);
             }
             StateSpec::PerItem { states, .. } => states,
+            StateSpec::ByHand => return Err("the save does not record it".to_string()),
         };
         let own = match states.get(index).ok_or("it has no state")?
         {

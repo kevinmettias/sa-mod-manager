@@ -393,6 +393,36 @@ early = { level = "fine" }
 items = { count = 50, id_format = "monkey-mosaic-{:02}", name_format = "Monkey mosaic {n}" }
 state = { array = "collectibles.monkey_mosaics" }
 
+# The hidden packages are money briefcases: 11 under water, in the first eleven
+# of the twelve wrecks of underwaterpickups.c (the twelfth holds a $3,000 case
+# that is no hidden package), and 4 at the Altruist Camp after the Altruist Cult
+# Shootout, from altruist_cult.c. The game keeps none of them in the save, so
+# every item is unknown and the user marks it by hand. The cases under water
+# come back once a game day has passed; the checklist is the player's own
+# record of each one having been found.
+[[category]]
+id = "hidden-packages"
+name = "Hidden packages"
+state = { by_hand = true }
+mark = { never = "the save does not record the hidden packages, so they are marked by hand", by_hand = "note" }
+item = [
+    { id = "hidden-package-wreck-01", name = "$12,000, sunken wreck 1" },
+    { id = "hidden-package-wreck-02", name = "$8,000, sunken wreck 2" },
+    { id = "hidden-package-wreck-03", name = "$10,000, sunken wreck 3" },
+    { id = "hidden-package-wreck-04", name = "$12,500, sunken wreck 4" },
+    { id = "hidden-package-wreck-05", name = "$9,000, sunken wreck 5" },
+    { id = "hidden-package-wreck-06", name = "$25,000, sunken wreck 6" },
+    { id = "hidden-package-wreck-07", name = "$20,000, sunken wreck 7" },
+    { id = "hidden-package-wreck-08", name = "$12,000, sunken wreck 8" },
+    { id = "hidden-package-wreck-09", name = "$7,500, sunken wreck 9" },
+    { id = "hidden-package-wreck-10", name = "$16,500, sunken wreck 10" },
+    { id = "hidden-package-wreck-11", name = "$11,000, sunken wreck 11" },
+    { id = "hidden-package-altruist-1", name = "$25,000, Altruist Camp 1" },
+    { id = "hidden-package-altruist-2", name = "$25,000, Altruist Camp 2" },
+    { id = "hidden-package-altruist-3", name = "$25,000, Altruist Camp 3" },
+    { id = "hidden-package-altruist-4", name = "$25,000, Altruist Camp 4" },
+]
+
 [[category]]
 id = "optional-strangers"
 name = "Strangers and freaks (extra)"

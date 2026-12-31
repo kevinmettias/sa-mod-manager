@@ -48,7 +48,7 @@ impl ItemFields
             .filter_map(|category| match &category.state
             {
                 StateSpec::PerItem { states, .. } => Some(states),
-                StateSpec::Count { .. } => None,
+                StateSpec::Count { .. } | StateSpec::ByHand => None,
             })
             .flatten()
             .flat_map(ItemState::searched_arrays)
@@ -91,6 +91,8 @@ impl ItemFields
             match &category.state
             {
                 StateSpec::Count { field, .. } => names.extend([field.clone()]),
+                StateSpec::ByHand =>
+                {}
                 StateSpec::PerItem { states, verify_count } =>
                 {
                     names.extend(verify_count.clone());

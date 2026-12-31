@@ -1229,13 +1229,22 @@ from the middle of that, so it is left out. All archives together have 37 GB, so
 It has no layer with positions, and its `no_markers` line tells the user why. Its layers
 with `no_positions` list the categories that are places but have no position the package
 can commit: wildlife photographs (the animals roam), shops held up, garages, hangars,
-helipads and marina slips, and the bail jobs. The map shows those categories with their
-items as having no place, and says why; a map file of the user's own gives them places
-and takes the place of the layer of the same category, as it does for every collectible
-and item. Categories that are no places at all (skills, Director Mode, feats and the
-objectives of gold medals) have no layer and are listed on the checklist alone. Its three
-`[[player]]` tables show the characters. Its `[icons]` name a mark for the items, which
-show on a map file of the user's own and in the lists.
+helipads and marina slips, the bail jobs, and the hidden packages (money briefcases: 11
+under water and 4 at the Altruist Camp, whose places are in `underwaterpickups.c` and
+`altruist_cult.c`). The map shows those categories with their items as having no place,
+and says why; a map file of the user's own gives them places and takes the place of the
+layer of the same category, as it does for every collectible and item. Categories that
+are no places at all (skills, Director Mode, feats and the objectives of gold medals)
+have no layer and are listed on the checklist alone. Its three `[[player]]` tables show
+the characters. Its `[icons]` name a mark for the items, which show on a map file of the
+user's own and in the lists.
+
+The hidden packages are not in the save, so they are listed with `state = { by_hand = true }`:
+every item is unknown in every save and the user marks each one by hand. The values are
+from the scripts: 11 cases of $7,500 to $25,000 in the first eleven wrecks of
+`underwaterpickups.c` ($143,500 together; its twelfth wreck holds a $3,000 case that is
+not one of the hidden packages), and 4 cases of $25,000 each at the Altruist Camp, created
+by `altruist_cult.c` during the Altruist Cult Shootout (all 15 are $238,500 together).
 
 ## Open questions
 

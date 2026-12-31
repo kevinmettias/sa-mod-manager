@@ -139,7 +139,7 @@ capabilities = ["game", "discovery", "placement", "launch"]
 | `capabilities` | list of strings | yes | One entry for each capability file of the package. |
 | `depends` | list of strings | no | The packages this one builds on; see [below](#building-on-another-package). |
 
-**The contract version.** The host has one contract version for packages, at present `1.11`. A package loads
+**The contract version.** The host has one contract version for packages, at present `1.12`. A package loads
 when its contract has the same first number. The second number grows when a field is added that a package can
 do without:
 
@@ -156,6 +156,7 @@ do without:
 | `1.9` | `[[wording]]` in [`progress.toml`](#progresstoml) and in [`story.toml`](#storytoml), and `only_for` in an `[[available]]` table of the latter; `percent` in [`save-editor.toml`](#save-editortoml); `optional` in a `[[format.anchor]]` of `save-layout.toml`, and `order` beside a `count_field` in `progress.toml` |
 | `1.10` | `[[live.list]]` and `[[live.number]]` in [`world-map.toml`](#world-maptoml) |
 | `1.11` | `no_positions` in a `[[layer]]` of [`world-map.toml`](#world-maptoml) |
+| `1.12` | `by_hand` in a `state` of [`progress.toml`](#progresstoml), for a category whose items the save does not record |
 
 So a package can be newer than the manager it is used with, and the other way round:
 
@@ -1986,6 +1987,7 @@ codec for them with [`item_names`](#codec-operations).
 | `{ any_of = [ { field = "a" }, { field = "b" } ] }` | one of these states holds; for what the save keeps in one of several places |
 | `{ count_field = "stats.relics", in_order = true }` | the count reaches the item. Without `in_order` only the number done is known, not which. |
 | `{ count_field = "stats.jobs", order = { array = "jobs.order", first = 1 } }` | the item is among the first ones of an order that the save has: the array holds the number of the item at each place, and the first item of the category has the number `first`, 0 if left out. In a save without the array, or where it names an item twice, only the number done is known. |
+| `{ by_hand = true }` | the save does not record the items. Every item reads as unknown in every save, and the user keeps a mark of their own for each, beside the save; it counts in the checklist once they mark it. It is the category's whole state and takes no other key. Such a category cannot have a `companion`, count toward or need the game's own figure, and none of its items can be marked in the save itself. |
 
 A `where` can also have an `array` of its own, for games that keep the ids in one array and the state in
 another at the same positions. A form with `handles`, `first`, `into`, `generation` and `removed` reads the

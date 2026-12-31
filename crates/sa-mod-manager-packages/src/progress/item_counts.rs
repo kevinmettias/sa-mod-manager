@@ -149,6 +149,7 @@ fn item_states(category: &ProgressCategory, annotated: &AnnotatedLayout) -> Vec<
     let states = match &category.state
     {
         StateSpec::PerItem { states, .. } => states,
+        StateSpec::ByHand => return vec![None; category.items.len()],
         StateSpec::Count { field, .. } =>
         {
             let count = field_at(annotated, field).and_then(|stored| return stored.value.as_i64()).unwrap_or(0);

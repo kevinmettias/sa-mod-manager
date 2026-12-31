@@ -136,6 +136,19 @@ fn held_states(
             };
         }
         StateSpec::PerItem { states, verify_count } => (states, verify_count),
+        // The save has no word on any of them, and the user's own marks stand
+        // apart from the save, so the reason here stays empty.
+        StateSpec::ByHand =>
+        {
+            return SaveStates {
+                states: vec![None; total],
+                left_out: BTreeSet::new(),
+                count: None,
+                recorded: Recorded::ByItem,
+                unknown_reason: None,
+                not_counted: None,
+            };
+        }
     };
     let left_out = states
         .iter()

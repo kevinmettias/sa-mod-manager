@@ -2,6 +2,7 @@ use super::*;
 use crate::parse_save_layout;
 
 mod achievements;
+mod by_hand;
 mod companion_files;
 mod counts_while;
 mod game_gain;

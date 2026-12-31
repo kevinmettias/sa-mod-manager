@@ -248,7 +248,7 @@ fn searched_arrays<'a>(
         .filter_map(|category| match &category.state
         {
             StateSpec::PerItem { states, .. } => Some(states),
-            StateSpec::Count { .. } => None,
+            StateSpec::Count { .. } | StateSpec::ByHand => None,
         })
         .flatten()
         .chain(events)
