@@ -97,8 +97,10 @@ system). Required App Store Connect items are in `store/`. Apple may ask for a d
 
 `.github/workflows/mobile.yml` builds the app on every change under `mobile/sa-mod-map`: the Android
 debug APK on Ubuntu (and the signed release when the keystore secrets are set), and the iOS app for the
-simulator on a macOS runner. The first run confirmed the iOS project compiles with Xcode
-(`xcodebuild ... ** BUILD SUCCEEDED **`, run 52902797249).
+simulator on a macOS runner. Both jobs pass: the Android debug APK builds on Ubuntu and the iOS
+project compiles with Xcode on macOS (run 52903636634). Pushing a `mobile-v*` tag runs
+`.github/workflows/mobile-release.yml`, which builds the signed Android release from the keystore
+secrets and attaches the APK and AAB to a draft GitHub Release.
 
 ## Testing the shell without a phone
 
