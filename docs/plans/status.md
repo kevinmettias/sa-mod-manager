@@ -6566,3 +6566,17 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   (`F:\build\app-release-key`), producing `F:\build\sa-map-dist\app-release.aab` (for Play Console) and
   `app-release.apk` (to install directly). Still the owner's: Play Console and Apple Developer accounts, keystore backup,
   a public privacy-policy URL, store screenshots, and a Mac with Xcode to archive the iOS app.
+
+### 2026-12-30 — GTA V lists the categories without places on its map
+- A `[[layer]]` in `world-map.toml` can give `no_positions` and why instead of a position codec (contract 1.11). Its items
+  appear in the map lists as having no place, and the map says why; a user `map.toml` still gives them places and takes
+  the layer's place.
+- GTA V uses it for wildlife photographs, shops held up, garages/hangars/helipads/marina slips and bail bonds brought in
+  alive, so those categories are no longer absent from the Map tab. The seven other hidden-package collections keep their
+  positions from the user's own map file (the Enhanced install's `.sa-mod-manager/map/map.toml` has all of them: letter
+  scraps, spaceship parts, epsilon tracts, nuclear waste, submarine pieces, monkey mosaics and the rest). On this PC's
+  saved view, 27 categories were hidden and "Missing" plus "Can do now" were on, which folded story-locked collectibles
+  (epsilon tracts, nuclear waste, submarine pieces, etc.) under "Nothing to do now"; clearing the eye and those two
+  filters shows all 33 layers (867 placed markers).
+- Wildlife photographs have no fixed places (the animals roam); hold-ups, vehicle homes and bail bonds have places only in
+  the game's scripts, which the owner can supply in their own `map.toml`; the legacy install has no `map.toml` yet.
