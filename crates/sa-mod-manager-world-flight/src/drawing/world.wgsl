@@ -44,6 +44,7 @@ struct Thing {
 @group(2) @binding(4) var depths: texture_depth_multisampled_2d;
 
 const BEHIND: u32 = 0x80000000u;
+const DISTRICT: u32 = 0x40000000u;
 const DEEP = vec3<f32>(0.067, 0.180, 0.259);
 const ZENITH = vec3<f32>(0.25, 0.45, 0.72);
 // Under a house that is cut open.
@@ -74,19 +75,26 @@ fn in_world(thing: Thing, place: vec4<f32>) -> vec3<f32> {
 
 @vertex
 fn stand(corner: Corner) -> Point {
-    let thing = things[corner.thing & ~BEHIND];
+    let thing = things[corner.thing & ~(BEHIND | DISTRICT)];
     let place = in_world(thing, vec4<f32>(corner.place, 1.0));
     var point: Point;
     point.position = view.matrix * vec4<f32>(place, 1.0);
     if (corner.thing & BEHIND) != 0u {
         // A simple version gives way to all that stands within a few metres of it.
-        let away = point.position.w;
-        point.position.z = point.position.z * away / (away + 3.0);
+        let away = max(point.position.w, view.forward.w);
+        // A coarse district covers many detailed meshes. Give the terrain
+        // more room to rise behind it, without moving dry land under the sea.
+        let land = max(place.z - 1.0, 0.0);
+        let gap = select(3.0, clamp(land, 3.0, 35.0), (corner.thing & DISTRICT) != 0u);
+        point.position.z = point.position.z * away / (away + gap);
     }
     point.place = place;
     point.on_texture = corner.on_texture;
     point.color = corner.color;
-    point.upright = in_world(thing, vec4<f32>(corner.upright.xyz, 0.0));
+    // What is made larger one way leans less that way.
+    let scale = thing.first.xyz * thing.first.xyz + thing.second.xyz * thing.second.xyz + thing.third.xyz * thing.third.xyz;
+    let upright = in_world(thing, vec4<f32>(corner.upright.xyz / scale, 0.0));
+    point.upright = upright * length(corner.upright.xyz) / max(length(upright), 1e-6);
     point.layer = corner.layer;
     return point;
 }
@@ -235,6 +243,18 @@ fn holed(point: Point) -> @location(0) vec4<f32> {
 }
 
 @fragment
+fn layer(point: Point) -> @location(0) vec4<f32> {
+    // The opaque base owns the depth. The diffuse texture can store
+    // non-opacity data in alpha, so coverage comes from the vertices.
+    let skin = textureSample(skins, skin_sampler, point.on_texture, point.layer);
+    if is_in_the_way(point.place, point.position.xy) {
+        discard;
+    }
+    let color = lit(skin.rgb * point.color.rgb, point.place, upright_at(point));
+    return vec4<f32>(through_air(color, point.place), point.color.a);
+}
+
+@fragment
 fn thin(point: Point) -> @location(0) vec4<f32> {
     let skin = textureSample(skins, skin_sampler, point.on_texture, point.layer);
     let upright = upright_at(point);
@@ -252,7 +272,7 @@ struct Thrown {
 };
 
 fn thrown(corner: Corner, which: i32) -> Thrown {
-    let place = in_world(things[corner.thing & ~BEHIND], vec4<f32>(corner.place, 1.0));
+    let place = in_world(things[corner.thing & ~(BEHIND | DISTRICT)], vec4<f32>(corner.place, 1.0));
     return Thrown(view.sun[which] * vec4<f32>(place, 1.0), corner.on_texture, corner.layer);
 }
 

@@ -47,9 +47,32 @@ impl Photo
         return self.ready;
     }
 
+    pub(super) fn has_saved_tile(&self, place: TilePlace) -> bool
+    {
+        return self.satellite.has_saved_tile(place);
+    }
+
+    pub(super) fn saved_tile(&self, place: TilePlace) -> Option<([usize; 2], ColorImage)>
+    {
+        let tile = self.satellite.saved_tile(place)?;
+        return Some(([tile.width.checked_sub(2)?, tile.height.checked_sub(2)?], image(&tile)));
+    }
+
+    /// Failure off screen should never disable detail for the visible picture.
+    pub(super) fn ahead(&self, place: TilePlace) -> Option<([usize; 2], ColorImage)>
+    {
+        let tile = self.satellite.tile(place).ok()??;
+        return Some(([tile.width.checked_sub(2)?, tile.height.checked_sub(2)?], image(&tile)));
+    }
+
+    pub(super) fn is_blunt(&self) -> bool
+    {
+        return self.is_blunt.load(Ordering::Relaxed);
+    }
+
     pub(super) fn finest(&self) -> usize
     {
-        return if self.is_blunt.load(Ordering::Relaxed) { self.ready } else { self.pyramid().finest() };
+        return if self.is_blunt() { self.ready } else { self.pyramid().finest() };
     }
 
     pub(super) fn rest(&self)

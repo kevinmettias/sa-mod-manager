@@ -54,7 +54,7 @@ impl WorldParts for Village
 fn village() -> World
 {
     let model = |shape: &str, reach: f32| return Model { shape: shape.to_string(), reach, middle: [0.0; 3], ..Model::default() };
-    let at = |model: u32, x: f32, y: f32| return Placed { model, place: [x, y, 2.0], turn: [0.0, 0.0, 0.0, 1.0] };
+    let at = |model: u32, x: f32, y: f32| return Placed { model, place: [x, y, 2.0], ..Placed::default() };
     let steps = [-300.0, -180.0, -60.0, 60.0, 180.0, 300.0];
     let mut placed = vec![at(0, 0.0, 0.0)];
     placed.extend(steps.into_iter().flat_map(|x| return steps.map(|y| return at(1, x, y))));

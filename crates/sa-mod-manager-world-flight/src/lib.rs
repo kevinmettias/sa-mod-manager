@@ -8,6 +8,7 @@ mod choice;
 mod drawing;
 mod ground_paint;
 mod heights;
+mod levels;
 mod loading;
 mod mesh;
 mod packed;

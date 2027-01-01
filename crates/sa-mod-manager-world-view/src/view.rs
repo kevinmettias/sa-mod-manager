@@ -69,7 +69,7 @@ fn standing_in<'a>(world: &World, things: &'a [Placed], (solids, least): (&dyn S
     let model_of = |placed: &Placed| return world.models.get(usize::try_from(placed.model).ok()?);
     let near: Vec<&Placed> = things
         .iter()
-        .filter(|placed| return model_of(placed).is_some_and(|model| return is_near(placed.in_world(model.middle), model.reach)))
+        .filter(|placed| return model_of(placed).is_some_and(|model| return is_near(placed.in_world(model.middle), placed.reaching(model.reach))))
         .collect();
     let models: Vec<u32> = near.iter().map(|placed| return placed.model).collect::<BTreeSet<_>>().into_iter().collect();
     let shapes = solids.solids(&models, least);
@@ -88,12 +88,20 @@ fn draw_things(samples: &mut Samples, seen: &[Seen<'_>], sky: &sa_mod_manager_wo
     let mut open = Vec::new();
     for (number, thing) in seen.iter().enumerate()
     {
-        for (side, of) in thing.solid.sides.iter().enumerate()
+        let area = samples.area;
+        for (side, of) in thing.solid.sides_in(|middle, reach| {
+            let [x, y, _] = thing.placed.in_world(middle);
+            return area.is_touched([x, y], thing.placed.reaching(reach));
+        })
         {
             let Some((standing, look)) = Standing::new(thing.placed, &thing.solid, of).zip(thing.solid.look_of(of)) else
             {
                 continue;
             };
+            if !standing.could_cover(&samples.area)
+            {
+                continue;
+            }
             if of.is_open
             {
                 open.push((standing.height(), number, side));
@@ -121,13 +129,19 @@ fn shade_over(world: &World, solids: &dyn Solids, area: &Area, ([least, most], l
 {
     let mut shade = Shade::over(area, [least, most], area.step[0].min(area.step[1]), sky.toward_sun);
     let shaded = shade.area;
-    let longer = leaning(sky.toward_sun).iter().fold(1.0, |sum, side| return sum + side.abs());
+    let [across, down] = leaning(sky.toward_sun);
+    // The shadow of a ball extends along each axis by the length of
+    // (1, 0, -across) or (0, 1, -down) times its radius. Adding the
+    // two slopes used to pull whole neighbouring districts into a tile.
+    let longer = 1.0_f32.hypot(across.abs().max(down.abs()));
     let between = standing_in(world, &world.placed, (solids, least_reach), |middle, reach| {
         return reach >= least_reach && middle[2] + reach > least && shaded.is_touched(shadow_place(middle, sky.toward_sun), reach * longer);
     });
     for thing in &between
     {
-        for side in &thing.solid.sides
+        for (_, side) in thing.solid.sides_in(|middle, reach| {
+            return shaded.is_touched(shadow_place(thing.placed.in_world(middle), sky.toward_sun), thing.placed.reaching(reach) * longer);
+        })
         {
             if let Some((standing, look)) = Standing::new(thing.placed, &thing.solid, side).zip(thing.solid.look_of(side))
             {
@@ -144,7 +158,12 @@ fn waters(world: &World, area: &Area) -> Vec<f32>
     let mut waters = vec![NOWHERE; area.points()];
     for WaterFace { corners } in &world.water
     {
-        let Some(triangle) = Triangle::new(corners.map(|[x, y, _]| return area.point([x, y]))) else
+        let places = corners.map(|[x, y, _]| return [x, y]);
+        if !area.could_cover(places)
+        {
+            continue;
+        }
+        let Some(triangle) = Triangle::new(places.map(|place| return area.point(place))) else
         {
             continue;
         };

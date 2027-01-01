@@ -184,6 +184,11 @@ impl WorldParts for Parts
         self.has_room()?;
         return self.satellite.textures(places).map_err(|reason| return reason.to_string());
     }
+
+    fn rest(&self)
+    {
+        self.satellite.rest();
+    }
 }
 
 /// An error in plain words when less memory is free than this.
@@ -634,7 +639,8 @@ impl Flight
         // From close behind them houses would stand in the way.
         let visited = visited.map(|(_, [x, y, height])| return ([x, y, height + CHEST], OPEN_AROUND_PLACE));
         let open_to = if self.is_along { Some(([x, y, street + CHEST], OPEN_AROUND_PLAYER)) } else { visited };
-        return Some((Camera { heading: self.shown.heading, tilt: self.shown.tilt, open_to, ..above }, is_moving));
+        let camera = Camera { heading: self.shown.heading, tilt: self.shown.tilt, open_to, ..above };
+        return Some((flown.above_hills(camera, [x, y]), is_moving));
     }
 }
 

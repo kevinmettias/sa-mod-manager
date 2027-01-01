@@ -167,3 +167,51 @@ fn a_save_is_never_kept()
     assert!(!is_kept(CodecOperation::DecryptSave) && !is_kept(CodecOperation::EncryptSave));
     assert!(is_kept(CodecOperation::Roads) && is_kept(CodecOperation::MapImage));
 }
+
+/// A module that wants two surveys, each the size of `names.txt` and `ADDED`, and tells their
+/// sum in the world that it puts together from them. What it is asked stands at the end of
+/// the request.
+const SURVEYED: &str = r#"(module
+    (import "host" "file_size" (func $size (param i32 i32) (result i64)))
+    (import "host" "read_survey" (func $survey (param i32 i64 i32 i32) (result i32)))
+    (memory (export "memory") 2)
+    (data (i32.const 0) "names.txt")
+    (data (i32.const 1024) "{\"surveys\":{\"count\":2,\"form\":\"FORM\"}}")
+    (data (i32.const 2048) "{\"survey\":{\"ptr\":4096,\"len\":4}}")
+    (data (i32.const 3072) "{\"world\":{\"ptr\":5120,\"len\":24}}")
+    (data (i32.const 5120) "\02")
+    (func (export "alloc") (param i32) (result i32) (i32.const 65536))
+    (func (export "run") (param $at i32) (param $length i32) (result i64)
+        (local $last i32)
+        (local.set $last (i32.load8_u (i32.sub (i32.add (local.get $at) (local.get $length)) (i32.const 5))))
+        (if (i32.eq (local.get $last) (i32.const 121)) (then
+            (i32.store (i32.const 4096) (i32.add (i32.const ADDED) (i32.wrap_i64 (call $size (i32.const 0) (i32.const 9)))))
+            (return (i64.or (i64.shl (i64.const 2048) (i64.const 32)) (i64.const 31)))))
+        (if (i32.eq (local.get $last) (i32.const 100)) (then
+            (drop (call $survey (i32.const 0) (i64.const 0) (i32.const 6144) (i32.const 64)))
+            (drop (call $survey (i32.const 1) (i64.const 0) (i32.const 6160) (i32.const 2)))
+            (if (i32.ne (call $survey (i32.const 1) (i64.const 2) (i32.const 6162) (i32.const 2)) (i32.const 2)) (then (unreachable)))
+            (if (i32.ne (call $survey (i32.const 2) (i64.const 0) (i32.const 0) (i32.const 0)) (i32.const -1)) (then (unreachable)))
+            (i32.store (i32.const 5136) (i32.add (i32.load (i32.const 6144)) (i32.load (i32.const 6160))))
+            (return (i64.or (i64.shl (i64.const 3072) (i64.const 32)) (i64.const 31)))))
+        (i64.or (i64.shl (i64.const 1024) (i64.const 32)) (i64.const LENGTH))))"#;
+
+#[test]
+fn surveys_outlive_their_module_until_it_makes_them_otherwise_or_the_file_is_another()
+{
+    let module = |form: &str, added: u32| return SURVEYED.replace("FORM", form).replace("ADDED", &added.to_string()).replace("LENGTH", &"{\"surveys\":{\"count\":2,\"form\":\"\"}}".len().saturating_add(form.len()).to_string());
+    let fixture = Fixture::new(&module("one", 10));
+    let sum = || {
+        let (module, game) = (fixture.module(), fixture.root.join("game"));
+        let codec = Codec { id: "demo.world", module: &module, contract: "1.4", install_root: &game, kept_in: Some(fixture.kept()) };
+        return codec.world().expect("the module answers").expect("there is a world").near_only;
+    };
+    assert_eq!(sum(), 26, "three and ten, twice");
+    fixture.write_module(&module("one", 20));
+    assert_eq!(sum(), 26, "it says that it makes the same ones");
+    fixture.write_module(&module("two", 20));
+    assert_eq!(sum(), 46);
+    fs::write(fixture.game("names.txt"), "abcd").expect("another file");
+    assert_eq!(sum(), 48);
+    assert_eq!(fs::read_dir(fixture.kept()).expect("kept").count(), 2, "one file each, and no older ones");
+}

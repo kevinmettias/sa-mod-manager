@@ -13,6 +13,7 @@ use super::map_picture::{MapPicture, TILE_SIDE};
 use super::map_tiles::{EncodedTile, LAYER_SIDE, LAYERS, MapTiles, TileBatch, TilePlacement, TileStorageStrategy};
 use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -27,9 +28,11 @@ const KEPT_UNUSED: Duration = Duration::from_secs(30);
 /// How long another picture of the same map takes to come through the one before.
 const FADE: Duration = Duration::from_millis(400);
 
-/// How many tiles are painted at the same time. As many again may be read that are there
-/// already.
+mod motion;
+
+/// Keep the queue for slow renders short so the next view can take priority.
 const PAINTED_AT_ONCE: usize = 6;
+const READ_AT_ONCE: usize = 16;
 
 /// How many threads paint tiles. They stay while the map is open, so a map dragged or zoomed
 /// makes no thread for every tile it uncovers.
@@ -57,7 +60,9 @@ type PaintedTile = Option<([usize; 2], TextureFormat, EncodedTile)>;
 /// earlier one find nobody who listens.
 struct Easel
 {
-    begun: BTreeSet<TileKey>,
+    begun: BTreeMap<TileKey, Arc<AtomicBool>>,
+    reading: BTreeSet<TileKey>,
+    wanted: BTreeSet<TileKey>,
     painter: Sender<(TileKey, PaintedTile)>,
     painted: Receiver<(TileKey, PaintedTile)>,
 }
@@ -67,33 +72,64 @@ impl Default for Easel
     fn default() -> Self
     {
         let (painter, painted) = channel();
-        return Self { begun: BTreeSet::new(), painter, painted };
+        return Self { begun: BTreeMap::new(), reading: BTreeSet::new(), wanted: BTreeSet::new(), painter, painted };
     }
 }
 
 impl Easel
 {
+    /// When the camera moves, leave queued jobs for the old view behind.
+    /// Work already painting can still finish and populate the cache.
+    fn new_frame(&mut self)
+    {
+        for (key, active) in &self.begun
+        {
+            active.store(self.wanted.contains(key), Ordering::Relaxed);
+        }
+        self.wanted.clear();
+    }
+
     /// Begin a tile, unless it is begun already or enough others are.
     fn begin(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey, painters: &mut Painters, strategy: &Arc<dyn TileStorageStrategy>)
     {
-        let is_ready = |level: usize| return picture.ready_level().is_some_and(|ready| return level >= ready);
-        let alike = self.begun.iter().filter(|(level, ..)| return is_ready(*level) == is_ready(key.0)).count();
-        if alike >= PAINTED_AT_ONCE || self.begun.contains(&key)
+        if let Some(active) = self.begun.get(&key)
+        {
+            self.wanted.insert(key);
+            active.store(true, Ordering::Relaxed);
+            return;
+        }
+        if !self.has_room(picture.has_saved_tile(key))
         {
             return;
         }
-        self.begin_now(context, picture, key, painters, strategy);
+        self.begin_now(context, picture, key, painters, strategy, false);
+    }
+
+    fn has_room(&self, saved: bool) -> bool
+    {
+        if saved
+        {
+            return self.reading.len() < READ_AT_ONCE;
+        }
+        return self.begun.len().saturating_sub(self.reading.len()) < PAINTED_AT_ONCE;
     }
 
     /// Begin a tile at once, without counting the others: one that shows in this frame and
     /// cannot be made on the window's thread. Says whether a painter has it, now or already.
-    fn begin_now(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey, painters: &mut Painters, strategy: &Arc<dyn TileStorageStrategy>) -> bool
+    fn begin_now(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey, painters: &mut Painters, strategy: &Arc<dyn TileStorageStrategy>, ahead: bool) -> bool
     {
-        if self.begun.contains(&key)
+        self.wanted.insert(key);
+        if let Some(active) = self.begun.get(&key)
         {
+            active.store(true, Ordering::Relaxed);
             return true;
         }
+        let active = Arc::new(AtomicBool::new(true));
+        let saved = picture.has_saved_tile(key);
         let job = PaintJob {
+            active: Arc::clone(&active),
+            saved,
+            ahead,
             key,
             picture: Arc::clone(picture),
             sender: self.painter.clone(),
@@ -102,7 +138,11 @@ impl Easel
         };
         if painters.submit(job)
         {
-            self.begun.insert(key);
+            if saved
+            {
+                self.reading.insert(key);
+            }
+            self.begun.insert(key, active);
             return true;
         }
         return false;
@@ -112,6 +152,9 @@ impl Easel
 /// One tile for a painter thread to paint.
 struct PaintJob
 {
+    active: Arc<AtomicBool>,
+    saved: bool,
+    ahead: bool,
     key: TileKey,
     picture: Arc<MapPicture>,
     /// The easel of the picture it is for. A tile of an earlier picture finds nobody who listens.
@@ -127,23 +170,32 @@ struct PaintJob
 struct Painters
 {
     jobs: Option<Sender<PaintJob>>,
+    /// Read any saved level even if every detail worker is reading models.
+    reads: Option<Sender<PaintJob>>,
 }
 
 impl Painters
 {
     fn submit(&mut self, job: PaintJob) -> bool
     {
-        let jobs = self.jobs.get_or_insert_with(start_painters);
+        let jobs = if job.saved
+        {
+            self.reads.get_or_insert_with(|| return start_painters(2))
+        }
+        else
+        {
+            self.jobs.get_or_insert_with(|| return start_painters(PAINTERS))
+        };
         return jobs.send(job).is_ok();
     }
 }
 
 /// Start the painter threads, each taking a tile until its jobs are dropped.
-fn start_painters() -> Sender<PaintJob>
+fn start_painters(count: usize) -> Sender<PaintJob>
 {
     let (jobs, asked) = channel::<PaintJob>();
     let asked = Arc::new(Mutex::new(asked));
-    for _ in 0..PAINTERS
+    for _ in 0..count
     {
         let asked = Arc::clone(&asked);
         // A thread that cannot start leaves the others; tiles still come, only slower.
@@ -158,8 +210,27 @@ fn start_painters() -> Sender<PaintJob>
                 {
                     return;
                 };
+                if !job.active.load(Ordering::Relaxed)
+                {
+                    drop(job.sender.send((job.key, None)));
+                    job.context.request_repaint();
+                    continue;
+                }
                 let format = job.strategy.format();
-                let tile = tile_of(&job.picture, job.key).map(|(size, image)| return (size, format, job.strategy.encode(&image)));
+                // A damaged or deleted file is retried on the render queue next frame.
+                let part = if job.saved
+                {
+                    job.picture.saved_tile(job.key)
+                }
+                else if job.ahead
+                {
+                    job.picture.tile_ahead(job.key)
+                }
+                else
+                {
+                    tile_of(&job.picture, job.key)
+                };
+                let tile = part.map(|(size, image)| return (size, format, job.strategy.encode(&image)));
                 if job.sender.send((job.key, tile)).is_ok()
                 {
                     job.context.request_repaint();
@@ -191,6 +262,10 @@ pub(crate) struct MapTextures
     uploaded: usize,
     /// A tile in sight has to wait for the next frame.
     is_waiting: bool,
+    /// Exact tiles drawn and tiles requested so far in this frame.
+    visible: [usize; 2],
+    motion: motion::Motion,
+    settling: bool,
     /// What stands in for one is coarser than it has to be: the picture before still looks
     /// better there.
     is_rough: bool,
@@ -233,6 +308,7 @@ impl MapTextures
             let tiles = std::mem::take(&mut self.tiles);
             self.before = (self.size == picture.size() && !tiles.is_empty()).then_some(Before { tiles, since: None });
             self.easel = Easel::default();
+            self.motion = motion::Motion::default();
             self.picture = Arc::downgrade(picture);
             self.size = picture.size();
         }
@@ -248,6 +324,9 @@ impl MapTextures
         self.frame = self.frame.wrapping_add(1);
         self.uploaded = 0;
         self.is_waiting = false;
+        self.visible = [0, 0];
+        self.settling = false;
+        self.easel.new_frame();
         self.is_rough = false;
         self.drawn_at = Some(Instant::now());
         // Take what the painters finished once for the frame, not once for each tile in sight.
@@ -291,6 +370,7 @@ impl MapTextures
         while let Ok((key, painted)) = self.easel.painted.try_recv()
         {
             self.easel.begun.remove(&key);
+            self.easel.reading.remove(&key);
             if let Some((size, format, encoded)) = painted
             {
                 if self.store_encoded(key, size, format, encoded).is_none()
@@ -305,13 +385,24 @@ impl MapTextures
     /// while the tile waits for its turn.
     pub(crate) fn part(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey) -> Option<TilePlacement>
     {
+        self.visible[1] = self.visible[1].saturating_add(1);
         // What is there already comes long before what has to be painted.
         let ready = picture.ready_level().unwrap_or(0).max(key.0);
+        let mut asked_parent = false;
         for (place, square) in stand_ins(key, picture.coarsest())
         {
-            let is_quick = self.tiles.contains_key(&place) || !picture.is_made_beside(place.0);
+            let mut is_quick = self.tiles.contains_key(&place) || !picture.is_made_beside(place.0);
+            if !is_quick && !asked_parent && place.0 > key.0 && place.0 < ready && picture.has_saved_tile(place)
+            {
+                asked_parent = true;
+                is_quick = true;
+            }
             if is_worth_asking(place.0, [key.0, ready], is_quick) && let Some(placement) = self.tile(context, picture, place, square)
             {
+                if place == key
+                {
+                    self.visible[0] = self.visible[0].saturating_add(1);
+                }
                 self.is_rough |= place.0 > ready;
                 return Some(placement);
             }
@@ -349,6 +440,10 @@ impl MapTextures
         if picture.is_made_beside(key.0)
         {
             self.is_waiting = true;
+            if self.settling && !self.easel.begun.contains_key(&key) && !picture.has_saved_tile(key)
+            {
+                return None;
+            }
             self.easel.begin(context, picture, key, &mut self.painters, &strategy);
             return None;
         }
@@ -358,7 +453,7 @@ impl MapTextures
         // hold them all.
         if !strategy.is_lossless() || picture.reads_tile_beside(key.0)
         {
-            if self.easel.begin_now(context, picture, key, &mut self.painters, &strategy)
+            if self.easel.begin_now(context, picture, key, &mut self.painters, &strategy, false)
             {
                 self.is_waiting = true;
                 return None;
@@ -401,31 +496,32 @@ impl MapTextures
     /// drawn in this frame; the picture before first, whose tiles only stand in.
     fn free_layer(&mut self) -> Option<u32>
     {
-        let layer_count = usize::try_from(LAYERS).unwrap_or(0).min(64);
-        // One bit for each layer: no list to build for every tile that is stored.
-        let mut used = 0_u64;
+        // cast: allow the fixed number of texture layers fits in a usize
+        let mut used = [false; LAYERS as usize];
         let tiles = self.tiles.values().chain(self.before.iter().flat_map(|before| return before.tiles.values()));
-        for layer in tiles.map(|tile| return tile.layer).filter(|layer| return usize::try_from(*layer).is_ok_and(|slot| return slot < 64))
+        for tile in tiles
         {
-            if let Ok(slot) = usize::try_from(layer)
+            if let Ok(slot) = usize::try_from(tile.layer) && let Some(held) = used.get_mut(slot)
             {
-                used |= 1_u64 << slot;
+                *held = true;
             }
         }
-        if let Some(free) = (0..layer_count).find(|slot| return used & (1_u64 << slot) == 0)
+        let free = used.iter().position(|held| return !held).and_then(|slot| return u32::try_from(slot).ok());
+        // Keep the usual 64 tiles for panning. Grow beyond that only if the last
+        // frame still needed them, since uploads arrive before this frame draws.
+        if free.is_some_and(|layer| return layer < 64)
         {
-            return u32::try_from(free).ok();
+            return free;
         }
-        let frame = self.frame;
+        let keep_from = if free.is_some() { self.frame.saturating_sub(1) } else { self.frame };
         let stalest = |tiles: &BTreeMap<TileKey, UploadedTile>| -> Option<TileKey> {
-            return tiles.iter().filter(|(_, tile)| return tile.last_drawn < frame).min_by_key(|(_, tile)| return tile.last_drawn).map(|(key, _)| return *key);
+            return tiles.iter().filter(|(_, tile)| return tile.last_drawn < keep_from).min_by_key(|(_, tile)| return tile.last_drawn).map(|(key, _)| return *key);
         };
         if let Some(before) = self.before.as_mut() && let Some(key) = stalest(&before.tiles)
         {
             return before.tiles.remove(&key).map(|tile| return tile.layer);
         }
-        let key = stalest(&self.tiles)?;
-        return self.tiles.remove(&key).map(|tile| return tile.layer);
+        return stalest(&self.tiles).and_then(|key| return self.tiles.remove(&key)).map(|tile| return tile.layer).or(free);
     }
 
     /// End the frame: says whether another frame is needed for tiles that had to wait.
@@ -439,6 +535,17 @@ impl MapTextures
     pub(crate) fn is_waiting(&self) -> bool
     {
         return self.is_waiting || self.before.is_some();
+    }
+
+    pub(crate) fn waiting_on_painter(&self) -> bool
+    {
+        return !self.easel.begun.is_empty() && self.before.is_none();
+    }
+
+    /// Sample after the main canvas, before drawing any inset with the same cache.
+    pub(crate) fn visible_tiles(&self) -> [usize; 2]
+    {
+        return self.visible;
     }
 
     /// The colours the map is shown in this frame.
@@ -489,4 +596,5 @@ fn without_border(size: [usize; 2], [left, top, share]: [f32; 3]) -> Rect
 }
 
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests;

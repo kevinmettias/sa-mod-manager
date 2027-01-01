@@ -712,7 +712,12 @@ fn each_package_with_a_module_has_its_own_crate()
 /// would not start with an older program, for whatever it is asked, and nobody would know why.
 fn contract_of_module(bytes: &[u8]) -> &'static str
 {
-    const SINCE: [(&[u8], &str); 2] = [(b"read_lz4_range", "1.2"), (b"read_unpacked_range", "1.1")];
+    const SINCE: [(&[u8], &str); 4] = [
+        (b"read_survey", "1.4"),
+        (b"read_deflate_range", "1.3"),
+        (b"read_lz4_range", "1.2"),
+        (b"read_unpacked_range", "1.1"),
+    ];
     let has = |wanted: &[u8]| return bytes.windows(wanted.len()).any(|name| return name == wanted);
     return SINCE.iter().find(|(call, _)| return has(call)).map_or("1.0", |(_, contract)| return contract);
 }

@@ -8,6 +8,37 @@ const UPRIGHT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 const RED: [u8; 4] = [200, 30, 30, 255];
 const GREEN: [u8; 4] = [30, 200, 30, 255];
 
+#[test]
+fn skipping_a_run_of_faces_preserves_the_indices_of_the_open_ones()
+{
+    let mut shape = Shape {
+        places: vec![[50.0, 50.0, 0.0], [51.0, 50.0, 0.0], [50.0, 51.0, 0.0],
+                     [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        faces: vec![Face { corners: [0, 1, 2], surface: 0 }; 64],
+        light: vec![[255; 4]; 6],
+        on_texture: vec![[0.0; 2]; 6],
+        surfaces: vec![Surface { color: RED, ..Surface::default() }],
+        ..Shape::default()
+    };
+    shape.faces.push(Face { corners: [3, 4, 5], surface: 0 });
+    let solid = Solid::new(&shape, vec![Look { skin: None, color: [255, 255, 255, 128] }]);
+    let kept: Vec<_> = solid.sides_in(|[x, y, _], reach| return AREA.is_touched([x, y], reach))
+        .map(|(number, face)| return (number, face.is_open)).collect();
+    assert_eq!(kept, [(64, true)]);
+}
+
+#[test]
+fn only_faces_wholly_past_an_edge_can_be_skipped()
+{
+    let area = Area { left: -6.0, far: -1.0, step: [2.0, 0.5], width: 3, height: 8 };
+    assert!(area.could_cover([[-12.0, -6.0], [5.0, -6.0], [-3.0, 4.0]]));
+    assert!(area.could_cover([[0.0, -5.0], [2.0, -3.0], [3.0, -9.0]]));
+    assert!(!area.could_cover([[-7.0, -3.0], [-7.1, -2.0], [-8.0, -2.2]]));
+    assert!(!area.could_cover([[0.5, -5.0], [2.0, -3.0], [3.0, -9.0]]));
+    assert!(!area.could_cover([[-7.0, -6.0], [1.0, -7.0], [-4.0, -5.1]]));
+    assert!(!area.could_cover([[-6.0, -0.9], [2.0, 1.0], [-2.0, 0.0]]));
+}
+
 /// The shapes of a made-up world, by the number of their model.
 struct Made(Vec<Arc<Solid>>);
 
@@ -51,7 +82,7 @@ fn world(places: &[(u32, [f32; 3])], reach: f32) -> World
     let model = Model { reach, ..Model::default() };
     return World {
         models: (0..models).map(|_| return model.clone()).collect(),
-        placed: places.iter().map(|(model, place)| return Placed { model: *model, place: *place, turn: UPRIGHT }).collect(),
+        placed: places.iter().map(|(model, place)| return Placed { model: *model, place: *place, turn: UPRIGHT, ..Placed::default() }).collect(),
         ..World::default()
     };
 }
@@ -104,6 +135,22 @@ fn a_roof_throws_its_shadow_away_from_the_sun()
     let (shaded, lit) = (at(&points, 7.5, -7.5), at(&points, -7.5, 7.5));
     assert!(is_green(shaded) && is_green(lit));
     assert!(f32::from(brightness(shaded)) < f32::from(brightness(lit)) * 0.75, "{shaded:?} beside {lit:?}");
+}
+
+#[test]
+fn a_roof_outside_the_tile_can_still_shade_it()
+{
+    let solids = Made(vec![plate(19.0, GREEN, None), plate(3.0, RED, None)]);
+    let mut world = world(&[(0, [0.0; 3]), (1, [-26.0, 26.0, 40.0])], 30.0);
+    world.models.last_mut().expect("roof").reach = 4.3;
+    let mut sky = sa_mod_manager_world_scene::Sky::day();
+    let unit = 1.0 / 6.0_f32.sqrt();
+    sky.toward_sun = [-unit, unit, 2.0 * unit];
+    let points = paint_in(&world, &solids, AREA, 2, &sky);
+    let shadow = at(&points, -6.5, 6.5);
+    let sun = at(&points, 6.5, -6.5);
+    assert!(is_green(shadow) && is_green(sun));
+    assert!(brightness(shadow) < brightness(sun));
 }
 
 #[test]

@@ -1,90 +1,16 @@
-//! Which of a district's textures stands a model on, until the drawable's own binding to its
-//! texture dictionary is read: the texture with the model's name, or the district's texture of
-//! the material the model's name tells (its emissive shell, its ground, its LOD sheet).
+//! The shape of a drawable as the world's view takes it, and which texture each part of it
+//! wears: the one its own material names, or for a material that names none, one that the
+//! model's name leads to.
 
-use sa_mod_manager_world_scene::{Face, PackedTexture, PixelForm, Shape, Surface};
+use sa_mod_manager_world_scene::{Face, PackedTexture, Shape, Surface};
 
-use super::drawables::Drawable;
-use super::world_textures::{BlockForm, WorldTexture};
+use super::drawables::{Drawable, DrawableCorner, own_dictionaries};
+use super::survey::PartLook;
+use super::world_textures::embedded_textures;
 
-/// The texture a model of `model` (without `.#dr` or `.#dd`) is given among `textures`.
-///
-/// # Rules
-///
-/// - A texture with exactly the model's name first, then the same name with `_s` or `_lod`.
-/// - A model whose name says `emissive` takes `<district>_emissive_shell`.
-/// - One that says `ground` or `decal` takes `<district>_ground_lod`, `<district>_ground_lod_s` or
-///   `<district>_ground`.
-/// - Anything else of the district takes `<district>_superlod`, `<district>_lod` or any texture
-///   whose name begins with the district's.
-///
-/// The district is the first two parts of the model's name between underscores (`hw1_01`).
-#[must_use]
-pub fn best_texture<'a>(model: &str, textures: &[&'a WorldTexture]) -> Option<&'a WorldTexture>
-{
-    return best_texture_for(model, &[], textures);
-}
-
-/// The same as [`best_texture`], told the texture names the drawable itself points at: one of
-/// those that the scan found comes before anything the model's name alone would guess.
-#[must_use]
-pub fn best_texture_for<'a>(model: &str, referenced: &[String], textures: &[&'a WorldTexture]) -> Option<&'a WorldTexture>
-{
-    let lower = model.to_ascii_lowercase();
-    let find = |wanted: &str| return textures.iter().find(|texture| return texture.name.to_ascii_lowercase() == wanted).copied();
-    for candidate in [lower.clone(), format!("{lower}_s"), format!("{lower}_lod"), format!("{lower}_shell")]
-    {
-        if let Some(found) = find(&candidate)
-        {
-            return Some(found);
-        }
-    }
-    if let Some(name) = choose_referenced(&lower, referenced, textures.iter().map(|texture| return texture.name.as_str()))
-    {
-        return textures.iter().find(|texture| return texture.name == name).copied();
-    }
-    let district: String = lower.split('_').take(2).collect::<Vec<&str>>().join("_");
-    if district.is_empty()
-    {
-        return None;
-    }
-    let after = |suffix: &str| return textures.iter().find(|texture| {
-        let lower = texture.name.to_ascii_lowercase();
-        return lower.starts_with(&district) && lower.ends_with(suffix);
-    }).copied();
-    // A texture that shares three or more words with the model's name is the one it is named for.
-    let sharing = choose_shared(&lower, &district, textures.iter().map(|texture| return texture.name.as_str()));
-    if let Some((name, words)) = sharing
-        && words >= 3
-    {
-        return textures.iter().find(|texture| return texture.name == name).copied();
-    }
-    let of_material = if lower.contains("emissive")
-    {
-        vec![format!("{district}_emissive_shell"), format!("{district}_emissive")]
-    }
-    else if lower.contains("ground") || lower.contains("decal")
-    {
-        vec![format!("{district}_ground_lod"), format!("{district}_ground_lod_s"), format!("{district}_ground")]
-    }
-    else
-    {
-        vec![format!("{district}_superlod"), format!("{district}_superlod_s"), format!("{district}_lod"), format!("{district}_ground_lod")]
-    };
-    for wanted in &of_material
-    {
-        if let Some(found) = find(wanted)
-        {
-            return Some(found);
-        }
-    }
-    if lower.contains("emissive") && let Some(found) = after("_emissive_shell")
-    {
-        return Some(found);
-    }
-    let best = sharing.map(|(name, _)| return name).or_else(|| return choose_shared(&lower, &district, textures.iter().map(|texture| return texture.name.as_str())).map(|(name, _)| return name));
-    return best.or_else(|| return choose_anywhere(&lower, textures.iter().map(|texture| return texture.name.as_str()))).and_then(|name| return textures.iter().find(|texture| return texture.name == name).copied());
-}
+/// The rounds in which decals and water are drawn.
+const DECAL: u8 = 2;
+const WATER: u8 = 6;
 
 /// How many words the model's name and a texture's have in common, wherever they stand.
 fn common_words(model: &str, texture: &str) -> usize
@@ -206,16 +132,19 @@ fn rank(name: &str) -> u8
 }
 
 
-/// The name of the texture a model of `model` is given among `names`, by the same rules as
-/// [`best_texture`], before any pixels are read.
-#[must_use]
-pub fn best_texture_name<'a>(model: &str, names: &[&'a str]) -> Option<&'a str>
-{
-    return best_texture_name_for(model, &[], names);
-}
-
-/// The same as [`best_texture_name`], told the texture names the drawable itself points at:
-/// one of those comes before anything the model's name alone would guess.
+/// The name of the texture a model of `model` is given among `names`.
+///
+/// # Rules
+///
+/// - A texture with exactly the model's name first, then the same name with `_s` or `_lod`.
+/// - One of those the drawable itself points at, which are `referenced`.
+/// - A model whose name says `emissive` takes `<district>_emissive_shell`.
+/// - One that says `ground` or `decal` takes `<district>_ground_lod`, `<district>_ground_lod_s` or
+///   `<district>_ground`.
+/// - Anything else of the district takes `<district>_superlod`, `<district>_lod` or any texture
+///   whose name begins with the district's.
+///
+/// The district is the first two parts of the model's name between underscores (`hw1_01`).
 #[must_use]
 pub fn best_texture_name_for<'a>(model: &str, referenced: &[String], names: &[&'a str]) -> Option<&'a str>
 {
@@ -272,68 +201,35 @@ pub fn best_texture_name_for<'a>(model: &str, referenced: &[String], names: &[&'
         .or_else(|| return choose_anywhere(&lower, names.iter().copied()));
 }
 
-#[cfg(test)]
-mod tests
-{
-    use super::*;
-
-    fn texture(name: &str) -> WorldTexture
-    {
-        return WorldTexture { name: name.to_string(), width: 4, height: 4, rgba: vec![0; 64], dictionary: 0, block: 0, packed: vec![0; 8], form: super::super::world_textures::BlockForm::Bc1 };
-    }
-
-    #[test]
-    fn a_model_takes_the_texture_that_names_it_or_its_districts_material()
-    {
-        let owned = [
-            texture("hw1_01_superlod"),
-            texture("hw1_01_ground_lod"),
-            texture("hw1_01_emissive_shell"),
-            texture("hw1_01_wall_lod_001"),
-            texture("cs_forest_01_lod"),
-            texture("hw1_02_ground_lod"),
-            texture("other"),
-        ];
-        let textures: Vec<&WorldTexture> = owned.iter().collect();
-        let name = |model: &str| return best_texture(model, &textures).map(|texture| return texture.name.as_str());
-        assert_eq!(name("hw1_01_superlod"), Some("hw1_01_superlod"), "the exact name first");
-        assert_eq!(name("hw1_01_emissive_a"), Some("hw1_01_emissive_shell"), "an emissive model takes the emissive shell");
-        assert_eq!(name("hw1_01_decalsa"), Some("hw1_01_ground_lod"), "a decal takes the ground");
-        let with_palette = [texture("hw1_01_decalsa_pal"), texture("hw1_01_ground_lod")];
-        let palette_textures: Vec<&WorldTexture> = with_palette.iter().collect();
-        assert_eq!(best_texture("hw1_01_decalsa", &palette_textures).map(|texture| return texture.name.as_str()), Some("hw1_01_ground_lod"), "a palette strip is never a surface");
-        assert_eq!(name("hw1_01_props_combo06_dslod"), Some("hw1_01_superlod"), "another LOD takes the district's sheet");
-        assert_eq!(name("hw1_01_wall_001"), Some("hw1_01_wall_lod_001"), "a model with a word of its own takes the texture sharing it");
-        assert_eq!(name("zz_forest_01"), Some("cs_forest_01_lod"), "a model of another district takes a texture sharing its words");
-        assert_eq!(name("zz9_99_thing"), None, "nothing of another district is taken");
-        let named = [texture("hw1_01_ground_lod"), texture("hw1_1_decal2_combi"), texture("os_rnbj_bvwalloverlay_0002_lod"), texture("hw1_1_decal2_combi_n"), texture("hw1_01_decalsa_pal")];
-        let named_refs: Vec<&WorldTexture> = named.iter().collect();
-        let pointed = vec!["hw1_1_decal2_combi".to_string(), "hw1_1_decal2_combi_n".to_string(), "hw1_01_decalsa_pal".to_string(), "os_rnbj_bvwalloverlay_0002".to_string()];
-        assert_eq!(best_texture_for("hw1_01_decalsa", &pointed, &named_refs).map(|texture| return texture.name.as_str()), Some("hw1_1_decal2_combi"), "a texture the drawable points at stands before the district's guess");
-        let none: [&WorldTexture; 0] = [];
-        assert!(best_texture("hw1_01_emissive_a", &none).is_none());
-    }
-}
-
-/// The texture chosen for each mesh of a drawable, in mesh order: one of the names the mesh's
-/// own material points at that `names` holds, before the one the model's name alone would
-/// guess. A mesh whose material names no texture the scan holds gets the model's texture.
+/// The texture chosen for each part of a model, in their order: the one its material names as
+/// its picture, or for a material without one another that it names, or what the model's name
+/// leads to. `names` are in small letters, as are those of the parts. A picture that is not
+/// among them is `None`: the model can bring it itself, and a decal must not borrow another.
 #[must_use]
-pub fn mesh_texture_names_for<'a>(model: &str, drawable: &Drawable, names: &[&'a str]) -> Vec<Option<&'a str>>
+pub fn part_textures<'a>(model: &str, parts: &[PartLook], names: &[&'a str]) -> Vec<Option<&'a str>>
 {
-    let lower = model.to_ascii_lowercase();
-    let model_choice = best_texture_name_for(model, &drawable.textures, names);
-    return drawable
-        .meshes
+    let mut referenced: Vec<String> = Vec::new();
+    for name in parts.iter().flat_map(|part| return part.diffuse.iter().chain(&part.textures)).filter(|name| return *name != model)
+    {
+        if !referenced.contains(name)
+        {
+            referenced.push(name.clone());
+        }
+    }
+    let by_name = best_texture_name_for(model, &referenced, names);
+    return parts
         .iter()
-        .map(|mesh| {
-            // A material that names its diffuse sheet leaves no room for a guess.
-            let from_diffuse = mesh
-                .diffuse
-                .as_deref()
-                .filter(|name| return allowed_reference(&lower, &name.to_ascii_lowercase()))
-                .and_then(|name| return names.iter().find(|other| return other.eq_ignore_ascii_case(name)).copied());
-            return from_diffuse.or_else(|| return choose_referenced(&lower, &mesh.textures, names.iter().copied())).or(model_choice);
+        .map(|part| {
+            if part.round == WATER
+            {
+                return None;
+            }
+            if let Some(diffuse) = part.diffuse.as_deref()
+            {
+                return names.iter().find(|name| return **name == diffuse).copied();
+            }
+            let referenced = choose_referenced(model, &part.textures, names.iter().copied());
+            return if part.round == DECAL { referenced } else { referenced.or(by_name) };
         })
         .collect();
 }
@@ -353,113 +249,206 @@ fn allowed_reference(model: &str, texture: &str) -> bool
 /// darker than white so that the textures do not burn out under the sun and the sky together.
 const LIGHT: u8 = 222;
 
+/// The shape of the drawable that begins at `inner` of an unpacked resource, with the diffuse
+/// textures that it brings itself. `names` are the textures of its parts, set apart by commas,
+/// `masks` the maps that say how its ground is mixed, and triangles smaller than `least` are
+/// left out.
+#[must_use]
+pub fn shape_with_masks(bytes: &[u8], inner: usize, (names, masks): (&str, &[PackedTexture]), least: f32) -> Option<Shape>
+{
+    let drawable = super::drawables::with_masks(bytes, inner, masks)?;
+    let mut sheets: Vec<&str> = names.split(',').collect();
+    let missing = |name: &str| return drawable.meshes.iter().enumerate().any(|(index, mesh)| {
+        return mesh.diffuse.as_ref().is_some_and(|diffuse| return diffuse.eq_ignore_ascii_case(name))
+            && !sheets.get(index).is_some_and(|sheet| return sheet.eq_ignore_ascii_case(name));
+    });
+    let local = own_dictionaries(bytes, inner).and_then(|dictionaries| return embedded_textures(bytes, &dictionaries, &missing));
+    let Some(textures) = local else
+    {
+        return Some(shape_of(&drawable, names, least));
+    };
+    sheets.resize(drawable.meshes.len(), "");
+    for (mesh, sheet) in drawable.meshes.iter().zip(&mut sheets)
+    {
+        if let Some(diffuse) = &mesh.diffuse
+            && let Some(local) = textures.iter().find(|texture| return texture.name.eq_ignore_ascii_case(diffuse))
+        {
+            *sheet = &local.name;
+        }
+    }
+    let mut shape = shape_of(&drawable, &sheets.join(","), least);
+    shape.textures = textures;
+    return Some(shape);
+}
+
 /// The shape of a drawable for the world's view: its meshes' corners and triangles, every
-/// corner with the whole light on it and every triangle on the surface of its mesh's texture.
+/// corner with its baked light and every triangle on the surface of its mesh's texture.
 /// `texture` is one texture name for the whole drawable, or one name for each mesh set apart
 /// by commas, as the package's module chose them.
-#[must_use]
-pub fn shape_of(drawable: &Drawable, texture: &str) -> Shape
+fn shape_of(drawable: &Drawable, texture: &str, least: f32) -> Shape
 {
     let names: Vec<&str> = texture.split(',').collect();
-    let fallback = names.iter().find(|name| return !name.is_empty()).copied().unwrap_or("");
+    let fallback = if names.len() == 1 { texture } else { "" };
     let mut shape = Shape::default();
-    let finite = |corner: &&super::drawables::DrawableCorner| return corner.place.iter().chain(&corner.texture).all(|part| return part.is_finite());
+    let finite = |corner: &&DrawableCorner| return corner.place.iter().chain(&corner.texture).all(|part| return part.is_finite());
     for (index, mesh) in drawable.meshes.iter().enumerate()
     {
-        let wanted = names.get(index).filter(|name| return !name.is_empty()).copied().unwrap_or(fallback);
-        let surface = match shape.surfaces.iter().position(|held| return held.texture == wanted)
+        let wanted = names.get(index).copied().unwrap_or(fallback);
+        // Water is drawn in its own pass. An unresolved decal must never
+        // turn an arbitrary neighbouring texture into an opaque overlay.
+        if mesh.triangles.is_empty() || mesh.render_bucket == 6 || (wanted.is_empty() && mesh.render_bucket == 2)
+        {
+            continue;
+        }
+        let is_solid = mesh.terrain || !matches!(mesh.render_bucket, 1..=3);
+        // The same grass can be the base of one patch and the last layer
+        // of the next. Reusing its earlier surface would reorder the blend.
+        let surface = match shape.surfaces.iter().position(|held| return !mesh.terrain && held.texture == wanted && held.is_solid == is_solid)
         {
             Some(found) => found,
             None =>
             {
-                shape.surfaces.push(Surface { texture: wanted.to_string(), color: [u8::MAX; 4], is_solid: true });
+                shape.surfaces.push(Surface { texture: wanted.to_string(), color: [u8::MAX; 4], is_solid });
                 shape.surfaces.len().saturating_sub(1)
             }
         };
         let surface = u32::try_from(surface).unwrap_or(u32::MAX);
-        // A corner that is no number leaves out its triangles: the world view takes only numbers.
-        let first = u32::try_from(shape.places.len()).unwrap_or(u32::MAX);
-        let mut kept: Vec<Option<u32>> = Vec::with_capacity(mesh.corners.len());
-        for corner in &mesh.corners
-        {
-            if finite(&corner)
-            {
-                let number = u32::try_from(shape.places.len()).unwrap_or(u32::MAX);
-                shape.places.push(corner.place);
-                shape.on_texture.push(corner.texture);
-                shape.light.push([LIGHT; 4]);
-                kept.push(Some(number));
-            }
-            else
-            {
-                kept.push(None);
-            }
-        }
-        let _ = first;
+        let mut numbers: Vec<Option<u32>> = vec![None; mesh.corners.len()];
         for triangle in &mesh.triangles
         {
-            let mapped = triangle.map(|more| return kept.get(usize::from(more)).copied().flatten());
-            if let [Some(one), Some(two), Some(three)] = mapped
+            let corners = triangle.map(|corner| return mesh.corners.get(usize::from(corner)).filter(finite));
+            let [Some(one), Some(two), Some(three)] = corners else
             {
-                shape.faces.push(Face { corners: [one, two, three], surface });
+                // The world's view takes only numbers.
+                continue;
+            };
+            if is_smaller([one.place, two.place, three.place], least)
+            {
+                continue;
+            }
+            // A corner is written when the first of its triangles is, and then once.
+            let mut number = |corner: u16, of: &DrawableCorner| {
+                let slot = numbers.get_mut(usize::from(corner))?;
+                if slot.is_none()
+                {
+                    *slot = Some(u32::try_from(shape.places.len()).ok()?);
+                    shape.places.push(of.place);
+                    shape.on_texture.push(of.texture);
+                    // Decals and terrain overlays use vertex alpha. The terrain
+                    // base stays opaque for the depth and height passes.
+                    let alpha = if mesh.render_bucket == DECAL { of.alpha } else { u8::MAX };
+                    // Some cutouts and decals repurpose the colour for wind or tint.
+                    let light = if mesh.terrain || mesh.render_bucket == 0 { of.ambient.min(LIGHT) } else { LIGHT };
+                    shape.light.push([light, light, light, alpha]);
+                }
+                return *slot;
+            };
+            let [a, b, c] = *triangle;
+            if let (Some(a), Some(b), Some(c)) = (number(a, one), number(b, two), number(c, three))
+            {
+                shape.faces.push(Face { corners: [a, b, c], surface });
             }
         }
     }
     return shape;
 }
 
-/// The texture as the world's view takes it: the blocks of its largest level.
-#[must_use]
-pub fn packed_texture(texture: &WorldTexture) -> PackedTexture
+/// Whether a triangle reaches less far than `least` from one corner of the box around it to
+/// the other.
+fn is_smaller([one, two, three]: [[f32; 3]; 3], least: f32) -> bool
 {
-    let form = match texture.form
+    let mut sum = 0.0;
+    for ((a, b), c) in one.into_iter().zip(two).zip(three)
     {
-        BlockForm::Bc1 => PixelForm::Dxt1,
-        BlockForm::Bc3 => PixelForm::Dxt5,
-    };
-    return PackedTexture { name: texture.name.clone(), width: texture.width, height: texture.height, form, is_open: texture.form == BlockForm::Bc3, sizes: vec![texture.packed.clone()] };
+        let long = a.max(b).max(c) - a.min(b).min(c);
+        sum += long * long;
+    }
+    return sum < least * least;
 }
 
 #[cfg(test)]
-mod shape_tests
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+mod tests
 {
     use super::*;
-    use super::super::drawables::DrawableCorner;
 
     #[test]
-    fn a_drawable_becomes_a_shape_and_a_texture_a_packed_texture()
+    fn a_model_takes_the_texture_that_names_it_or_its_districts_material()
     {
+        let textures = ["hw1_01_superlod", "hw1_01_ground_lod", "hw1_01_emissive_shell", "hw1_01_wall_lod_001", "cs_forest_01_lod", "hw1_02_ground_lod", "other"];
+        let name = |model: &str| return best_texture_name_for(model, &[], &textures);
+        assert_eq!(name("hw1_01_superlod"), Some("hw1_01_superlod"), "the exact name first");
+        assert_eq!(name("hw1_01_emissive_a"), Some("hw1_01_emissive_shell"), "an emissive model takes the emissive shell");
+        assert_eq!(name("hw1_01_decalsa"), Some("hw1_01_ground_lod"), "a decal takes the ground");
+        assert_eq!(best_texture_name_for("hw1_01_decalsa", &[], &["hw1_01_decalsa_pal", "hw1_01_ground_lod"]), Some("hw1_01_ground_lod"), "a palette strip is never a surface");
+        assert_eq!(name("hw1_01_props_combo06_dslod"), Some("hw1_01_superlod"), "another LOD takes the district's sheet");
+        assert_eq!(name("hw1_01_wall_001"), Some("hw1_01_wall_lod_001"), "a model with a word of its own takes the texture sharing it");
+        assert_eq!(name("zz_forest_01"), Some("cs_forest_01_lod"), "a model of another district takes a texture sharing its words");
+        assert_eq!(name("zz9_99_thing"), None, "nothing of another district is taken");
+        let named = ["hw1_01_ground_lod", "hw1_1_decal2_combi", "os_rnbj_bvwalloverlay_0002_lod", "hw1_1_decal2_combi_n", "hw1_01_decalsa_pal"];
+        let pointed = ["hw1_1_decal2_combi", "hw1_1_decal2_combi_n", "hw1_01_decalsa_pal", "os_rnbj_bvwalloverlay_0002"].map(str::to_string);
+        assert_eq!(best_texture_name_for("hw1_01_decalsa", &pointed, &named), Some("hw1_1_decal2_combi"), "a texture the drawable points at stands before the district's guess");
+        assert_eq!(best_texture_name_for("hw1_01_emissive_a", &[], &[]), None);
+    }
+
+    #[test]
+    fn a_drawable_becomes_a_shape()
+    {
+        let looks = |drawable: &Drawable| return drawable.meshes.iter().map(|mesh| return PartLook { diffuse: mesh.diffuse.clone(), textures: mesh.textures.clone(), round: mesh.render_bucket }).collect::<Vec<_>>();
         let drawable = Drawable {
             name: "prop".to_string(),
-            textures: Vec::new(),
             meshes: vec![super::super::drawables::DrawableMesh {
+                terrain: false,
                 textures: Vec::new(),
+                render_bucket: 0,
                 diffuse: None,
-                corners: vec![DrawableCorner { place: [0.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 1.0] }, DrawableCorner { place: [1.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [1.0, 1.0] }, DrawableCorner { place: [0.0, 1.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 0.0] }],
+                corners: vec![DrawableCorner { ambient: 255, alpha: 87, place: [0.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 1.0] }, DrawableCorner { ambient: 255, alpha: 255, place: [1.0, 0.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [1.0, 1.0] }, DrawableCorner { ambient: 255, alpha: 255, place: [0.0, 1.0, 0.0], normal: [0.0, 0.0, 1.0], texture: [0.0, 0.0] }],
                 triangles: vec![[0, 1, 2]],
             }],
+            ..Drawable::default()
         };
-        let shape = shape_of(&drawable, "prop_tex");
+        let shape = shape_of(&drawable, "prop_tex", 0.0);
         assert_eq!(shape.places.len(), 3);
         assert_eq!(shape.on_texture[1], [1.0, 1.0]);
         assert_eq!(shape.faces, [Face { corners: [0, 1, 2], surface: 0 }]);
+        let from_afar = shape_of(&drawable, "prop_tex", 1.5);
+        assert!(from_afar.faces.is_empty() && from_afar.places.is_empty(), "it is too small to be made out");
+        assert_eq!(shape_of(&drawable, "prop_tex", 1.4), shape);
         let two = Drawable {
             name: "prop".to_string(),
-            textures: Vec::new(),
             meshes: vec![
-                super::super::drawables::DrawableMesh { textures: vec!["prop_b".to_string()], diffuse: Some("prop_a".to_string()), corners: drawable.meshes[0].corners.clone(), triangles: vec![[0, 1, 2]] },
-                super::super::drawables::DrawableMesh { textures: vec!["prop_b".to_string()], diffuse: None, corners: drawable.meshes[0].corners.clone(), triangles: vec![[0, 1, 2]] },
+                super::super::drawables::DrawableMesh { terrain: false, render_bucket: 0, textures: vec!["prop_b".to_string()], diffuse: Some("prop_a".to_string()), corners: drawable.meshes[0].corners.clone(), triangles: vec![[0, 1, 2]] },
+                super::super::drawables::DrawableMesh { terrain: false, render_bucket: 2, textures: vec!["prop_b".to_string()], diffuse: None, corners: drawable.meshes[0].corners.clone(), triangles: vec![[0, 1, 2]] },
             ],
+            ..Drawable::default()
         };
-        let both = shape_of(&two, "prop_a,prop_b");
+        let shared = shape_of(&two, "prop_a,prop_a", 0.0);
+        assert_eq!(shared.surfaces.len(), 2, "one sheet can be used for ground and decals");
+        assert!(shared.surfaces[0].is_solid && !shared.surfaces[1].is_solid);
+        assert_eq!(shared.light[0][3], 255, "ground stays solid");
+        assert_eq!(shared.light[3][3], 87, "decal takes vertex alpha");
+        let both = shape_of(&two, "prop_a,prop_b", 0.0);
         assert_eq!(both.surfaces.iter().map(|surface| return surface.texture.as_str()).collect::<Vec<_>>(), ["prop_a", "prop_b"]);
         assert_eq!(both.faces.iter().map(|face| return face.surface).collect::<Vec<_>>(), [0, 1], "each mesh keeps its own surface");
         let known = ["prop_a", "prop_b", "other"];
-        assert_eq!(mesh_texture_names_for("prop", &two, &known), [Some("prop_a"), Some("prop_b")], "each mesh takes the diffuse sheet its material names, else a referenced one");
+        assert_eq!(part_textures("prop", &looks(&two), &known), [Some("prop_a"), Some("prop_b")], "each mesh takes the diffuse sheet its material names, else a referenced one");
         assert_eq!(both.surfaces[0].texture, "prop_a");
-        let texture = WorldTexture { name: "prop_tex".to_string(), width: 4, height: 4, rgba: vec![0; 64], dictionary: 0, block: 0, packed: vec![1; 8], form: BlockForm::Bc3 };
-        let packed = packed_texture(&texture);
-        assert_eq!((packed.form, packed.is_open, packed.sizes.len()), (PixelForm::Dxt5, true, 1));
-        assert_eq!(packed.sizes[0], [1; 8]);
+        let mut patches = drawable.clone();
+        patches.meshes[0].terrain = true;
+        patches.meshes[0].corners[0].ambient = 53;
+        patches.meshes.push(patches.meshes[0].clone());
+        let ground = shape_of(&patches, "grass,grass", 0.0);
+        assert_eq!(ground.surfaces.len(), 2);
+        assert_eq!(ground.light[0], [53, 53, 53, 255]);
+
+        let mut road = two.clone();
+        road.meshes[0].diffuse = Some("taxiway2".into());
+        road.meshes[1].diffuse = Some("asphalt_decal".into());
+        let names = ["prop", "taxiway2", "asphalt_decal"];
+        assert_eq!(part_textures("prop", &looks(&road), &names), [Some("taxiway2"), Some("asphalt_decal")]);
+        assert_eq!(part_textures("prop", &looks(&road), &["prop"]), [None, None]);
+        assert_eq!(shape_of(&road, "taxiway2,", 0.0).faces.len(), 1, "a missing decal cannot borrow the road");
+        road.meshes[1].render_bucket = 6;
+        assert_eq!(shape_of(&road, "taxiway2,fog", 0.0).faces.len(), 1, "water has its own pass");
     }
 }

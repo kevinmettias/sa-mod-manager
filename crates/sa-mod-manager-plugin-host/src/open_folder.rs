@@ -118,6 +118,9 @@ pub(crate) struct OpenedFile
 {
     pub(crate) file: File,
     pub(crate) length: u64,
+    /// Where it lies, and when it was last changed.
+    pub(crate) place: PathBuf,
+    pub(crate) changed: Option<std::time::SystemTime>,
 }
 
 /// The files that are open, by the names the module has for them. The one that was opened
@@ -162,7 +165,7 @@ mod tests
         let mut ask = |name: &str| {
             let opened = folder.opened(name, || {
                 times += 1;
-                return Ok::<_, std::io::Error>(OpenedFile { file: File::open(std::env::current_exe()?)?, length: 7 });
+                return Ok::<_, std::io::Error>(OpenedFile { file: File::open(std::env::current_exe()?)?, length: 7, place: PathBuf::new(), changed: None });
             });
             assert_eq!(opened.expect("it can be opened").length, 7);
             return times;

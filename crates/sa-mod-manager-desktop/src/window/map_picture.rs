@@ -11,7 +11,7 @@ use super::map_enlarged::{Patch, PixelArea};
 use super::packed_picture::PackedPicture;
 use crate::capabilities::world_map::MapImage;
 use crate::capabilities::world_map::drawing::{MapDrawing, PlacedDrawing};
-use crate::capabilities::world_map::satellite::{Satellite, TilePlace};
+use crate::capabilities::world_map::satellite::{Pyramid, Satellite, TilePlace};
 use self::photo::Photo;
 use std::sync::OnceLock;
 
@@ -27,9 +27,11 @@ mod whole_picture;
 /// fills a block of graphics memory; two more would take a block of twice the size.
 pub(crate) const TILE_SIDE: usize = 510;
 
-/// The levels before the picture's own size, each twice as large as the next: up to
-/// thirty-two times. They are painted tile by tile when somebody looks that closely.
-pub(crate) const ENLARGED_LEVELS: usize = 5;
+/// The levels before the picture's own size, each twice as large as the next.
+pub(crate) const ENLARGED_LEVELS: usize = Pyramid::BASE_LEVEL;
+
+/// A drawing is painted up to thirty-two times its own size.
+const ENLARGED_DRAWN_LEVELS: usize = 5;
 
 /// How many of them a picture has that is only pixels. More would show nothing new.
 const ENLARGED_PIXEL_LEVELS: usize = 3;
@@ -38,6 +40,14 @@ const ENLARGED_PIXEL_LEVELS: usize = 3;
 /// only pixels and where it is shapes.
 const CLOSEST_PIXEL: f32 = 8.0;
 const CLOSEST_DRAWN_PIXEL: f32 = 24.0;
+
+/// Keep the same camera reach while reserving three more doublings of detail
+/// for physical screen pixels. A 2x display can use six of those eight samples.
+fn closest_photo_pixel(finest: usize) -> f32
+{
+    let enlarged = (finest..ENLARGED_LEVELS).fold(3.0_f32 / 8.0, |points, _| return points * 2.0);
+    return enlarged.max(CLOSEST_DRAWN_PIXEL);
+}
 
 /// A picture is a drawing when this share of its pixels looks like those beside
 /// and below them. An aerial view has a texture everywhere.
@@ -230,22 +240,31 @@ impl MapPicture
         {
             return photo.finest();
         }
-        return if self.drawing.is_some() { 0 } else { ENLARGED_LEVELS.saturating_sub(ENLARGED_PIXEL_LEVELS) };
+        let enlarged = if self.drawing.is_some() { ENLARGED_DRAWN_LEVELS } else { ENLARGED_PIXEL_LEVELS };
+        return ENLARGED_LEVELS.saturating_sub(enlarged);
     }
 
     /// How many screen points one picture pixel may cover at the closest zoom.
     pub(crate) fn closest_pixel(&self) -> f32
     {
-        return if self.drawing.is_some() || self.photo.is_some() { CLOSEST_DRAWN_PIXEL } else { CLOSEST_PIXEL };
+        if let Some(photo) = &self.photo
+        {
+            return closest_photo_pixel(photo.finest());
+        }
+        return if self.drawing.is_some() { CLOSEST_DRAWN_PIXEL } else { CLOSEST_PIXEL };
     }
 
     /// The smallest level that still has a pixel for every pixel on screen,
     /// where `shown` is how many screen pixels one picture pixel covers.
     pub(crate) fn level_for(&self, shown: f32) -> usize
     {
-        let mut level = self.finest();
+        return Self::level_for_scale(shown, self.finest(), self.coarsest());
+    }
+
+    fn level_for_scale(shown: f32, mut level: usize, coarsest: usize) -> usize
+    {
         let mut covered = (level..ENLARGED_LEVELS).fold(shown * 2.0, |covered, _| return covered / 2.0);
-        while covered <= 1.0 && level < self.coarsest()
+        while covered <= 1.0 && level < coarsest
         {
             level = level.saturating_add(1);
             covered *= 2.0;
@@ -301,11 +320,31 @@ impl MapPicture
         return self.photo.is_some() && level != self.coarsest();
     }
 
+    pub(crate) fn detail_failed(&self) -> bool
+    {
+        return self.photo.as_ref().is_some_and(Photo::is_blunt);
+    }
+
     /// The finest level that is quickly there while a finer tile is painted, for a picture
     /// whose finer ones take long.
     pub(crate) fn ready_level(&self) -> Option<usize>
     {
         return self.photo.as_ref().map(Photo::ready_level);
+    }
+
+    pub(crate) fn has_saved_tile(&self, (level, column, row): (usize, usize, usize)) -> bool
+    {
+        return self.photo.as_ref().is_some_and(|photo| return photo.has_saved_tile(TilePlace { level, column, row }));
+    }
+
+    pub(crate) fn saved_tile(&self, (level, column, row): (usize, usize, usize)) -> Option<([usize; 2], ColorImage)>
+    {
+        return self.photo.as_ref()?.saved_tile(TilePlace { level, column, row });
+    }
+
+    pub(crate) fn tile_ahead(&self, (level, column, row): (usize, usize, usize)) -> Option<([usize; 2], ColorImage)>
+    {
+        return self.photo.as_ref()?.ahead(TilePlace { level, column, row });
     }
 
     /// One tile with a one-pixel border taken from its neighbours, so linear
@@ -607,6 +646,21 @@ mod tests
 
         let plain = MapImage { width: side, height: side, rgba: [20, 40, 100, 255].repeat(64 * 64) };
         assert_eq!(MapPicture::build(&plain).expect("a picture").rim(), None);
+    }
+
+    #[test]
+    fn satellite_zoom_accounts_for_detail_above_the_base_picture()
+    {
+        let at = |shown| return MapPicture::level_for_scale(shown, 0, ENLARGED_LEVELS + 3);
+        assert_eq!(at(1.0), ENLARGED_LEVELS);
+        assert_eq!(at(32.0), ENLARGED_LEVELS - 5);
+        assert_eq!(at(32.1), ENLARGED_LEVELS - 6);
+        assert_eq!(at(closest_photo_pixel(0)), ENLARGED_LEVELS - 7, "128 samples for 96 screen pixels");
+        assert_eq!(at(closest_photo_pixel(0) * 2.0), ENLARGED_LEVELS - 8, "256 samples for 192 screen pixels");
+        assert_eq!(closest_photo_pixel(0), 96.0);
+        assert_eq!(closest_photo_pixel(1), 48.0);
+        assert_eq!(closest_photo_pixel(2), CLOSEST_DRAWN_PIXEL);
+        assert_eq!(closest_photo_pixel(ENLARGED_LEVELS), CLOSEST_DRAWN_PIXEL);
     }
 
     #[test]

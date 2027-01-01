@@ -134,7 +134,7 @@ impl<S: FileSource> City<'_, S>
             for (number, (thing, materials, part)) in zone.ground().map_err(|reason| return format!("{}: {reason}", context(&ground)))?.into_iter().enumerate()
             {
                 let model = self.part_model(&format!("g{number}:{places}"), &[part], &materials)?;
-                placed.extend(model.map(|model| return Placed { model, place: as_seen(thing.place), turn: turn_as_seen(thing.turn) }));
+                placed.extend(model.map(|model| return Placed { model, place: as_seen(thing.place), turn: turn_as_seen(thing.turn), ..Placed::default() }));
             }
         }
         let standing = format!("f{square}{end}");
@@ -143,14 +143,14 @@ impl<S: FileSource> City<'_, S>
             if let Some((place, materials, parts)) = zone.joined().map_err(|reason| return format!("{}: {reason}", context(&standing)))?
             {
                 let model = self.part_model(&format!("b:{places}"), &parts, &materials)?;
-                placed.extend(model.map(|model| return Placed { model, place: as_seen(place), turn: [0.0, 0.0, 0.0, 1.0] }));
+                placed.extend(model.map(|model| return Placed { model, place: as_seen(place), ..Placed::default() }));
             }
             let head = self.catalog.zone(&standing, catalog::ZONE_HEAD).ok_or_else(|| return format!("{} has no names", context(&standing)))?;
             let head = head.read(self.source, self.catalog)?;
             for (model, thing) in zone.things(&head).map_err(|reason| return format!("{}: {reason}", context(&standing)))?
             {
                 let model = self.model(&model, versions)?;
-                placed.extend(model.map(|model| return Placed { model, place: as_seen(thing.place), turn: turn_as_seen(thing.turn) }));
+                placed.extend(model.map(|model| return Placed { model, place: as_seen(thing.place), turn: turn_as_seen(thing.turn), ..Placed::default() }));
             }
         }
         return Ok(placed);

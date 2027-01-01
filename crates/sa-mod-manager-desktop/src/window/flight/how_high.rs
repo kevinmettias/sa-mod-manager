@@ -7,7 +7,7 @@
 
 use eframe::egui::Pos2;
 
-use super::Flown;
+use super::{Camera, Flown};
 
 /// So much higher than the ground around it something is no longer on the ground, in metres.
 const UP: f32 = 5.0;
@@ -51,6 +51,51 @@ pub(crate) enum HowHigh
 
 impl Flown
 {
+    /// When looking downhill, the eye itself can end up in the hillside.
+    /// Keep the focus and zoom, and let the camera lean again as the ground
+    /// falls away. A narrow wall or a single roof still uses the cutaway.
+    pub(super) fn above_hills(&self, mut camera: Camera, [x, y]: [f32; 2]) -> Camera
+    {
+        let seen = camera.seen(1.0);
+        let [east, north, _] = seen.right;
+        let [eye_x, eye_y, _] = seen.eye;
+        let clearance = (camera.distance * 0.08).clamp(3.0, 12.0);
+        let ground = |part: f32| {
+            let across = |offset: f32| return self.top_at([
+                x + (eye_x - x) * part + east * offset,
+                y + (eye_y - y) * part + north * offset,
+            ]);
+            return across(0.0).min(across(UNDER_ROOF)).min(across(-UNDER_ROOF));
+        };
+        let high = ground(1.0);
+        let middle = ground(0.5);
+        let focus = camera.target[2];
+        if middle <= focus + EDGE || high <= middle + EDGE
+        {
+            // On a cross slope a wide cutaway can still dig out a bank
+            // beside the player. If the sight line is clear, only leave
+            // room around the marker for foliage (absent from Heights).
+            if let Some((place, radius)) = &mut camera.open_to
+                && *radius > super::OPEN_AROUND_PLACE
+            {
+                let [a, b, c] = *place;
+                let way = [a - eye_x, b - eye_y, c - seen.eye[2]];
+                if self.heights.met(seen.eye, way, 0.94).is_none()
+                {
+                    *radius = STEP;
+                }
+            }
+            return camera;
+        }
+        // The building cutaway would carve a black pit in a continuous
+        // slope. Look over both halves of the slope instead. Keep the
+        // requested angle in the controls for when the ground levels out.
+        let rise = (high - focus).max(2.0 * (middle - focus)) + clearance;
+        camera.tilt = camera.tilt.min((rise / camera.distance).min(0.90).acos());
+        camera.open_to = None;
+        return camera;
+    }
+
     /// Where a mark stands for something at a point of the map, that lies so high. What is
     /// in the sea or underground has its mark where that begins. `is_open` says that what
     /// stands over it is cut away.
@@ -184,6 +229,28 @@ mod tests
             Some(HowHigh::Up(up)) => words("up", up),
             Some(HowHigh::Covered(up)) => up.map_or_else(|| return "covered".to_string(), |up| return words("covered", up)),
         };
+    }
+
+    #[test]
+    fn looking_down_a_hill_keeps_the_eye_above_it_without_changing_the_zoom()
+    {
+        let flight = town();
+        let flown = flight.world().expect("it is there");
+        let angle = |x, y| return super::Camera {
+            heading: -std::f32::consts::FRAC_PI_2, tilt: 1.40,
+            open_to: Some(([x, y, 11.0], 24.0)),
+            ..super::Camera::above([x, y, 10.0], 60.0)
+        };
+        let low = angle(100.0, 750.0);
+        let clear = flown.above_hills(low, [100.0, 750.0]);
+        let [x, y, z] = clear.seen(1.0).eye;
+        assert!(z > flown.top_at([x, y]) + 2.0);
+        assert!(clear.open_to.is_none(), "the cutaway would punch a hole in the hill");
+        assert_eq!((clear.target, clear.distance), (low.target, low.distance));
+        let roof = angle(445.0, 500.0);
+        assert_eq!(flown.above_hills(roof, [445.0, 500.0]), roof);
+        let open = flown.above_hills(angle(420.0, 350.0), [420.0, 350.0]);
+        assert_eq!(open.open_to.map(|(_, radius)| return radius), Some(super::STEP));
     }
 
     #[test]

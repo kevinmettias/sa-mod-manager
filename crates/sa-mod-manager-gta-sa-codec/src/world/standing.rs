@@ -60,7 +60,7 @@ impl Thing
     {
         // The game keeps how the world is turned around the thing, which is the other way around.
         let [x, y, z, real] = self.turn;
-        return Placed { model, place: self.place, turn: [-x, -y, -z, real] };
+        return Placed { model, place: self.place, turn: [-x, -y, -z, real], ..Placed::default() };
     }
 
     fn is_outside(&self) -> bool

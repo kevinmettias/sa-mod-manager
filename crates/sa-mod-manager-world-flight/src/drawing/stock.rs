@@ -59,6 +59,9 @@ pub(super) struct Stock
     pub(super) is_full: bool,
 }
 
+/// The block of a body that has no triangle.
+const NO_BLOCK: u64 = u64::MAX;
+
 /// The card and the way to it.
 #[derive(Clone, Copy)]
 pub(super) struct Card<'a>
@@ -132,6 +135,12 @@ impl Stock
                     self.let_go(&bodies);
                     0
                 }
+                Ready::PageGone(page) =>
+                {
+                    self.pages.remove(&page);
+                    self.is_full = false;
+                    0
+                }
             });
         }
         return is_new;
@@ -196,6 +205,11 @@ impl Stock
     fn store(&mut self, card: Card<'_>, packed: Packed) -> usize
     {
         let bytes = packed.bytes.len();
+        for number in &packed.empty
+        {
+            // It can be drawn, and nothing of it is missing then.
+            self.put(*number, Stored { block: NO_BLOCK, corner: 0, versions: std::array::from_fn(|_| return Version { parts: Vec::new(), in_shadow: Vec::new() }) });
+        }
         if packed.bodies.is_empty()
         {
             return 0;
@@ -225,20 +239,25 @@ impl Stock
                 return Version { parts, in_shadow };
             });
             let corner = i32::try_from(corner.saturating_add(first_corner)).unwrap_or(i32::MAX);
-            let Ok(at) = usize::try_from(number) else
-            {
-                continue;
-            };
-            if self.bodies.len() <= at
-            {
-                self.bodies.resize_with(at.saturating_add(1), || return None);
-            }
-            if let Some(place) = self.bodies.get_mut(at)
-            {
-                *place = Some(Stored { block, corner, versions });
-            }
+            self.put(number, Stored { block, corner, versions });
         }
         return bytes;
+    }
+
+    fn put(&mut self, number: u32, stored: Stored)
+    {
+        let Ok(at) = usize::try_from(number) else
+        {
+            return;
+        };
+        if self.bodies.len() <= at
+        {
+            self.bodies.resize_with(at.saturating_add(1), || return None);
+        }
+        if let Some(place) = self.bodies.get_mut(at)
+        {
+            *place = Some(stored);
+        }
     }
 
     /// A place for a block, in a new hall when none has room.

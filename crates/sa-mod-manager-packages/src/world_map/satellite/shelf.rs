@@ -23,19 +23,33 @@ const LEFT_BYTES: usize = 400 * 1024 * 1024;
 /// middle is not made out either.
 const SMALLEST: f32 = 1.4;
 
+/// The picture of the whole world shows a metre as one point. No texture has to be larger for
+/// that along a side: the largest ones lie over a whole district and have a few pixels for a
+/// metre then, and all others have more.
+const LONGEST_FROM_AFAR: u32 = 256;
+
 /// A world, and which of its models have their textures in the same set. What is in one set
 /// mostly stands together and is read out of the same file.
 pub(super) struct SortedWorld
 {
-    pub(super) world: World,
+    pub(super) world: Arc<World>,
+    /// Models with the same textures lie in the same file. Where each texture has a place of its
+    /// own instead, the same few are worn from one end of the world to the other.
+    is_in_sets: bool,
     together: HashMap<String, Vec<u32>>,
+    /// Different models can share just a few of the same textures.
+    textures: Readers,
 }
 
 impl SortedWorld
 {
-    pub(super) fn of(world: World) -> Self
+    pub(super) fn of(world: Arc<World>, is_in_sets: bool) -> Self
     {
         let mut together: HashMap<String, Vec<u32>> = HashMap::new();
+        if !is_in_sets
+        {
+            return Self { world, is_in_sets, together, textures: Readers::default() };
+        }
         let seen: BTreeSet<u32> = world.placed.iter().chain(&world.far).map(|placed| return placed.model).collect();
         for (number, model) in (0..).zip(&world.models).filter(|(number, _)| return seen.contains(number))
         {
@@ -45,7 +59,14 @@ impl SortedWorld
                 None => drop(together.insert(model.textures.clone(), vec![number])),
             }
         }
-        return Self { world, together };
+        return Self { world, is_in_sets, together, textures: Readers::default() };
+    }
+
+    /// What nobody else has to read while one reads this model: the file it is in, by the
+    /// textures in there, or else the model alone.
+    fn read_as<'m>(&self, model: &'m Model) -> &'m str
+    {
+        return if self.is_in_sets { &model.textures } else { &model.shape };
     }
 }
 
@@ -233,29 +254,84 @@ impl<'a> Hands<'a>
     /// Put the textures of these models on the shelf that are not there yet, and give all.
     fn skins_of(&self, models: &[(u32, &'a Model)]) -> HashMap<&'a str, Arc<Skins>>
     {
-        let places: BTreeSet<&str> = models.iter().flat_map(|(_, model)| return places_of(model)).collect();
+        let mut places: BTreeSet<&str> = models.iter().flat_map(|(_, model)| return places_of(model)).collect();
         let mut there = HashMap::new();
-        let mut missing = Vec::new();
+        while !places.is_empty() && !self.has_failed()
         {
-            let mut shelf = self.shelf();
-            for place in places
+            // Claim individual names, separately from the groups of models.
+            // Publish our own reads before waiting for the rest on another tile.
+            let Some(turn) = self.world.textures.take_on(&places) else
             {
-                match shelf.skins(place)
+                continue;
+            };
+            let mut missing = Vec::new();
+            {
+                let mut shelf = self.shelf();
+                places.retain(|&place| {
+                    if let Some(skins) = shelf.skins(place)
+                    {
+                        there.insert(place, skins);
+                        return false;
+                    }
+                    if turn.has(place)
+                    {
+                        missing.push(place);
+                        return false;
+                    }
+                    return true;
+                });
+            }
+            if !missing.is_empty()
+            {
+                let found = self.read_skins(&missing);
+                let mut shelf = self.shelf();
+                let used = shelf.clock;
+                for (place, skins) in found
                 {
-                    Some(skins) => drop(there.insert(place, skins)),
-                    None => missing.push(place),
+                    shelf.skins.insert(place.to_string(), Kept { what: Arc::clone(&skins), used });
+                    there.insert(place, skins);
                 }
             }
         }
-        for (place, textures) in missing.iter().zip(self.asked(&missing, |some| return self.files.textures(some)))
-        {
-            let skins = Arc::new(skins_from(textures));
-            let mut shelf = self.shelf();
-            let used = shelf.clock;
-            shelf.skins.insert((*place).to_string(), Kept { what: Arc::clone(&skins), used });
-            there.insert(place, skins);
-        }
         return there;
+    }
+
+    fn read_skins(&self, missing: &[&'a str]) -> Vec<(&'a str, Arc<Skins>)>
+    {
+        // A new neighbourhood can need hundreds of texture dictionaries.
+        // Split the long reads while keeping each partial answer with its own names.
+        let read = |places: &[&'a str]| {
+            let longest = (self.wanted == Wanted::AllOfTheWorld).then_some(LONGEST_FROM_AFAR);
+            let sets = self.asked(places, |some| return self.files.textures(some, longest));
+            return places.iter().copied().zip(sets).map(|(name, set)| return (name, Arc::new(skins_from(set)))).collect::<Vec<_>>();
+        };
+        let mut turns = Vec::new();
+        if self.wanted == Wanted::OnePlace
+        {
+            for _ in 1..missing.len().div_ceil(24).min(4)
+            {
+                let Some(turn) = self.readers.spare() else
+                {
+                    break;
+                };
+                turns.push(turn);
+            }
+        }
+        if turns.is_empty()
+        {
+            return read(missing);
+        }
+        return std::thread::scope(|scope| {
+            let mut parts = missing.chunks(missing.len().div_ceil(turns.len().saturating_add(1)));
+            let first = parts.next().unwrap_or_default();
+            let others: Vec<_> = parts.zip(turns).map(|(part, turn)| return scope.spawn(move || {
+                let _turn = turn;
+                return read(part);
+            })).collect();
+            let mut found = read(first);
+            found.extend(others.into_iter().flat_map(sa_mod_manager_foundation::at_once::answer_of));
+            return found;
+        });
     }
 }
 
@@ -276,17 +352,19 @@ impl Solids for Hands<'_>
                 break;
             }
             // Those that another square is reading are there a moment later.
-            let Some(turn) = self.readers.take_on(&missing.iter().map(|(_, model)| return model.textures.as_str()).collect()) else
+            let Some(turn) = self.readers.take_on(&missing.iter().map(|(_, model)| return self.world.read_as(model)).collect()) else
             {
                 continue;
             };
             // Somebody may have been through with them just before this turn began.
             self.take_from_shelf(models, &mut solids);
-            missing.retain(|(number, model)| return turn.has(&model.textures) && !solids.contains_key(number));
-            if self.wanted == Wanted::AllOfTheWorld && !missing.is_empty()
+            missing.retain(|(number, model)| return turn.has(self.world.read_as(model)) && !solids.contains_key(number));
+            if self.wanted == Wanted::AllOfTheWorld && !missing.is_empty() && self.world.is_in_sets
             {
                 missing = self.all_of_the_sets(&missing, least);
             }
+            // Those that lie in the same file come after each other, so it is opened once.
+            missing.sort_by_key(|(_, model)| return model.shape.as_str());
             let names: Vec<&str> = missing.iter().map(|(_, model)| return model.shape.as_str()).collect();
             let shapes = self.asked(&names, |some| return self.files.shapes(some, smallest));
             let skins = self.skins_of(&missing);

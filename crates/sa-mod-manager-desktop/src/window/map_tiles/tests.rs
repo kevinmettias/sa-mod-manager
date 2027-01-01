@@ -83,6 +83,11 @@ fn a_layer_holds_a_whole_tile_with_its_border()
 {
     assert_eq!(LAYER_SIDE, TILE_SIDE + 2);
     assert_eq!(LAYER_SIDE, 512);
-    assert_eq!(TEXTURES, 2);
+    let shader = include_str!("tiles.wgsl");
+    assert_eq!(shader.matches("texture_2d_array<f32>").count(), TEXTURES as usize);
+    assert!(shader.contains(&format!("const LAYERS_IN_ONE: i32 = {LAYERS_PER_TEXTURE};")));
+    let across = (3840_usize * 2).div_ceil(TILE_SIDE) + 1;
+    let down = (2160_usize * 2).div_ceil(TILE_SIDE) + 1;
+    assert!(across * down <= LAYERS as usize);
     assert_eq!(LAYERS_PER_TEXTURE * TEXTURES, LAYERS);
 }

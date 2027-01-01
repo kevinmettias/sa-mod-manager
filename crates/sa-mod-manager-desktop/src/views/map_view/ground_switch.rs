@@ -135,3 +135,136 @@ fn draw_share(painter: &egui::Painter, middle: Pos2, share: f32, color: Color32)
     });
     painter.add(Shape::line(points.collect(), Stroke::new(3.0_f32, color)));
 }
+
+
+/// Avoid flashing a message when the visible tiles are already on disk.
+const SHOW_AFTER: f64 = 0.16;
+const READY_FOR: f64 = 1.4;
+
+#[derive(Clone, Copy, Default)]
+struct Loading
+{
+    started: Option<f64>,
+    ready_until: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Detail
+{
+    Opening(Option<f32>),
+    Painting(usize, usize),
+    Ready,
+    Failed,
+}
+
+impl Loading
+{
+    fn update(&mut self, now: f64, loading: Option<Detail>) -> Option<Detail>
+    {
+        if let Some(detail) = loading
+        {
+            self.ready_until = None;
+            let since = *self.started.get_or_insert(now);
+            return (detail == Detail::Failed || now - since >= SHOW_AFTER).then_some(detail);
+        }
+        if self.started.take().is_some_and(|since| return now - since >= SHOW_AFTER)
+        {
+            self.ready_until = Some(now + READY_FOR);
+        }
+        return self.ready_until.filter(|until| return now < *until).map(|_| return Detail::Ready);
+    }
+}
+
+/// Only the main map counts. Panning away from a slow tile or seeing a
+/// finished minimap must not change whether this view is sharp.
+pub(super) fn satellite_status(ui: &egui::Ui, panel: &MapPanelState, plate: Rect, [ready, total]: [usize; 2])
+{
+    let id = ui.id().with("satellite_loading");
+    let satellite = &panel.satellite;
+    if !satellite.is_wanted
+    {
+        ui.ctx().data_mut(|data| data.remove::<Loading>(id));
+        return;
+    }
+    let loading = if satellite.failure().is_some() || satellite.picture().is_some_and(|picture| return picture.detail_failed())
+    {
+        Some(Detail::Failed)
+    }
+    else if satellite.is_coming() || satellite.picture().is_none()
+    {
+        Some(Detail::Opening(satellite.share_painted()))
+    }
+    else
+    {
+        (ready < total).then_some(Detail::Painting(ready, total))
+    };
+    let now = ui.input(|input| return input.time);
+    let status = ui.ctx().data_mut(|data| return data.get_temp_mut_or_default::<Loading>(id).update(now, loading));
+    if loading.is_some() && status != Some(Detail::Failed)
+    {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    let Some(status) = status else
+    {
+        return;
+    };
+    let label = match status
+    {
+        Detail::Opening(Some(share)) => format!("Building satellite map  {:.0}%", (share * 100.0).min(99.0)),
+        Detail::Opening(None) => "Opening satellite map".to_string(),
+        Detail::Painting(done, count) => format!("Loading detail  {done}/{count}"),
+        Detail::Ready => "Detail loaded".to_string(),
+        Detail::Failed => "Satellite detail unavailable".to_string(),
+    };
+    let palette = colors(ui);
+    let painter = ui.painter();
+    let font = theme::strong_font(ui.style(), theme::SMALL_SIZE);
+    let text = painter.layout_no_wrap(label, font, palette.text);
+    let size = egui::vec2(text.size().x + 44.0, 32.0);
+    let right = plate.left() - 9.0;
+    let area = Rect::from_center_size(pos2(right - size.x * 0.5, plate.center().y), size);
+    let corner = CornerRadius::same(theme::CARD_CORNER);
+    painter.add(ui.visuals().popup_shadow.as_shape(area, corner));
+    painter.rect(area, corner, palette.surface, Stroke::new(1.0, palette.line), StrokeKind::Inside);
+    let middle = pos2(area.left() + 16.0, area.center().y);
+    match status
+    {
+        Detail::Failed => Icon::Warning.paint(painter, middle, 16.0, palette.warning),
+        Detail::Ready =>
+        {
+            Icon::Check.paint(painter, middle, 17.0, palette.accent);
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        _ =>
+        {
+            let start = if ui.style().animation_time > 0.0 { now.fract() as f32 * TAU } else { 0.0 };
+            let points = (0..=24_u8).map(|i| {
+                let (sine, cosine) = (start + TAU * f32::from(i) / 32.0).sin_cos();
+                return pos2(middle.x + cosine * 6.0, middle.y + sine * 6.0);
+            });
+            painter.circle_stroke(middle, 6.0, Stroke::new(2.0, palette.line));
+            painter.add(Shape::line(points.collect(), Stroke::new(2.0, palette.accent)));
+        }
+    }
+    painter.galley(pos2(area.left() + 31.0, middle.y - text.size().y * 0.5), text, palette.text);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn detail_tracks_the_current_view_until_ready_then_clears()
+    {
+        let mut state = Loading::default();
+        assert_eq!(state.update(0.0, Some(Detail::Opening(None))), None);
+        assert_eq!(state.update(0.3, Some(Detail::Painting(0, 3))), Some(Detail::Painting(0, 3)));
+        assert_eq!(state.update(0.4, Some(Detail::Painting(5, 7))), Some(Detail::Painting(5, 7)));
+        assert_eq!(state.update(0.6, None), Some(Detail::Ready));
+        assert_eq!(state.update(2.1, None), None);
+        assert_eq!(state.update(2.2, Some(Detail::Painting(0, 1))), None);
+        assert_eq!(state.update(2.25, None), None, "no flash on a cache hit");
+        assert_eq!(state.update(2.4, Some(Detail::Failed)), Some(Detail::Failed));
+    }
+}

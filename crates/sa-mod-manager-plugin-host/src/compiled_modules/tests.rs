@@ -273,6 +273,7 @@ fn cost_of_a_call()
             operation: "readme_compatibility",
             folder: crate::ReadableFolder::plain(Path::new(".")),
             input,
+            surveys: None,
         };
     };
     let uncached = || return compile(&fs::read(&path).expect("read"), "timing");

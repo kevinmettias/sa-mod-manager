@@ -10,8 +10,6 @@ pub struct TilePlace
     pub row: usize,
 }
 
-/// The levels before the picture's own size, each twice as large as the next.
-const ENLARGED: usize = 5;
 /// The side of a tile without its border.
 const SIDE: usize = 510;
 
@@ -26,12 +24,17 @@ pub struct Pyramid
 
 impl Pyramid
 {
+    /// The picture's own size. A drawing and a satellite view share the same tile
+    /// addresses so one can stand in for the other. Only the latter needs all eight
+    /// doublings, and only the tiles in sight are painted at that scale.
+    pub const BASE_LEVEL: usize = 8;
+
     /// The levels of a picture of this size that shows `across` of the world, down to
     /// where a point covers `closest` of it.
     pub(super) fn of(size: [u32; 2], across: f32, closest: f32) -> Self
     {
         let own = size.map(|side| return usize::try_from(side).unwrap_or(1).max(1));
-        let larger = (0..=ENLARGED).rev().map(|times| return (0..times).fold(own, |size, _| return size.map(|side| return side.saturating_mul(2))));
+        let larger = (0..=Self::BASE_LEVEL).rev().map(|times| return (0..times).fold(own, |size, _| return size.map(|side| return side.saturating_mul(2))));
         let mut levels: Vec<[usize; 2]> = larger.collect();
         let mut smallest = own;
         while smallest[0].max(smallest[1]) > SIDE

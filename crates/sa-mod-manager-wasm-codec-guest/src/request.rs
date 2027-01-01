@@ -54,6 +54,13 @@ pub fn least(request: &Value) -> f32
     return request.get("least").and_then(Value::as_f64).map_or(0.0, |least| return least as f32);
 }
 
+/// Of a texture with a side longer than this a smaller size is enough. `None` when the largest
+/// one is wanted.
+pub fn longest(request: &Value) -> Option<u32>
+{
+    return request.get("longest").and_then(Value::as_u64).and_then(|longest| return u32::try_from(longest).ok());
+}
+
 pub fn grid(request: &Value) -> Option<[usize; 2]>
 {
     let value = request.get("grid")?;

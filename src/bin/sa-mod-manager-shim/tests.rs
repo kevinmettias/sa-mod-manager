@@ -391,15 +391,15 @@ fn accepts_the_three_choices()
 /// Wait for the calls of a stand-in that an outsider started.
 fn wait_for_calls(configuration: &Configuration) -> Vec<String>
 {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    let begun = std::time::Instant::now();
     while !configuration.game_root.join("calls.txt").exists()
     {
-        assert!(std::time::Instant::now() < until, "the stand-in wrote no call");
+        assert!(begun.elapsed() < std::time::Duration::from_secs(15), "the stand-in wrote no call");
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
     // The line may still be on its way.
     let mut calls = Vec::new();
-    while calls.is_empty() && std::time::Instant::now() < until
+    while calls.is_empty() && begun.elapsed() < std::time::Duration::from_secs(15)
     {
         calls = std::fs::read_to_string(configuration.game_root.join("calls.txt"))
             .map(|text| return text.lines().map(str::to_string).collect())

@@ -35,12 +35,15 @@ pub(crate) struct Packed
     pub(crate) of_corners: usize,
     /// Those that have a triangle.
     pub(crate) bodies: Vec<PackedBody>,
+    /// Those that were read too and have none.
+    pub(crate) empty: Vec<u32>,
 }
 
 impl Packed
 {
     pub(crate) fn of(meshes: Vec<(u32, Mesh)>) -> Self
     {
+        let empty = meshes.iter().filter(|(_, mesh)| return mesh.numbers.is_empty()).map(|(number, _)| return *number).collect();
         // The simpler versions are more numbers behind those of a mesh.
         let there: Vec<(u32, Mesh, [Vec<Part>; LEVELS])> = meshes
             .into_iter()
@@ -70,7 +73,7 @@ impl Packed
             bytes.extend(mesh.numbers.iter().flat_map(|number| return number.to_le_bytes()));
         }
         bytes.resize(bytes.len().next_multiple_of(CORNER_BYTES), 0);
-        return Self { bytes, of_corners, bodies };
+        return Self { bytes, of_corners, bodies, empty };
     }
 }
 
@@ -79,7 +82,7 @@ impl Packed
 fn shadow_parts(parts: &[Part]) -> Vec<Part>
 {
     let mut together: Vec<Part> = Vec::new();
-    for part in parts.iter().filter(|part| return part.cover != Cover::Thin)
+    for part in parts.iter().filter(|part| return matches!(part.cover, Cover::Solid | Cover::Holed))
     {
         match together.last_mut()
         {
@@ -115,7 +118,7 @@ mod tests
             return Mesh { corners: vec![7; corners * CORNER_BYTES], numbers: numbers.to_vec(), parts: vec![part(Cover::Holed, 0, 0, count)] };
         };
         let packed = Packed::of(vec![(4, mesh(3, &[0, 1, 2])), (5, Mesh::default()), (9, mesh(4, &[0, 1, 2, 1, 2, 3]))]);
-        assert_eq!(packed.of_corners, 7 * CORNER_BYTES);
+        assert_eq!((packed.of_corners, packed.empty.as_slice()), (7 * CORNER_BYTES, [5].as_slice()));
         assert_eq!(packed.bytes.len(), 9 * CORNER_BYTES, "the nine numbers fill up two corners");
         let found: Vec<(u32, usize, u32)> = packed.bodies.iter().flat_map(|body| return body.versions[0].parts.iter().map(|part| return (body.number, body.corner, part.first))).collect();
         assert_eq!(found, [(4, 0, 0), (9, 3, 3)], "what has no triangle is not in it");

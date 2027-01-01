@@ -7,26 +7,26 @@
 //! needed. The format and its measurements are in `docs/formats/gta-v-save.md`.
 
 mod drawables;
+mod map_files;
 mod map_icons;
 mod model_textures;
 mod pixels;
-mod placements;
 mod resource;
 mod roads;
+mod survey;
 mod vector_tiles;
-mod world_build;
 mod world_textures;
 
 use std::ops::ControlFlow;
 
-pub use self::drawables::{Drawable, DrawableCorner, DrawableMesh, DrawablePlace, drawable_in_resource, read_archive_drawable_places, read_archive_drawables, read_dictionary_drawable_places, read_dictionary_drawables, read_drawable, read_drawable_at};
+pub use self::drawables::{Drawable, DrawableCorner, DrawableMesh, NamedDrawable, drawables_in, read_drawable_at};
+pub use self::map_files::{Level, MapFile, MapThing, ThingKind};
 pub use self::map_icons::{MapIcon, read_map_icons};
-pub use self::model_textures::{best_texture, best_texture_for, best_texture_name, best_texture_name_for, mesh_texture_names_for, packed_texture, shape_of};
-pub use self::placements::{Placement, read_placements};
+pub use self::model_textures::{part_textures, shape_with_masks};
 pub use self::roads::read_roads;
+pub use self::survey::{ArchiveReader, ModelAt, PartLook, SURVEY_FORM, Survey, TextureAt};
 pub use self::vector_tiles::{DRAWING_ARCHIVE, read_map_drawing};
-pub use self::world_build::{BuiltWorld, build_world};
-pub use self::world_textures::{ArchiveScan, BlockForm, TextureAt, WorldTexture, scan_archive, read_archive_texture_names, read_archive_textures, read_texture_dictionary, textures_in_dictionary_at};
+pub use self::world_textures::{DICTIONARY_LIMIT, packed_textures};
 use self::pixels::{RGBA_BYTES, decode_blocks};
 use self::resource::{BLOCK_BYTES, TextureData, read_texture, starts_deflate_stream};
 use crate::CodecError;

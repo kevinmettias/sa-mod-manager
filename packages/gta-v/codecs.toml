@@ -3,36 +3,36 @@
 [[codec]]
 id = "gta-v.save"
 module = "codecs.wasm"
-contract = "1.0"
+contract = "1.4"
 operations = ["decrypt_save", "encrypt_save"]
 
 [[codec]]
 id = "gta-v.map-tiles"
 module = "codecs.wasm"
-contract = "1.0"
+contract = "1.4"
 operations = ["source_identity", "map_image"]
 
 [[codec]]
 id = "gta-v.map-shapes"
 module = "codecs.wasm"
-contract = "1.0"
+contract = "1.4"
 operations = ["map_drawing"]
 
 [[codec]]
 id = "gta-v.roads"
 module = "codecs.wasm"
-contract = "1.0"
+contract = "1.4"
 operations = ["roads"]
 
 [[codec]]
 id = "gta-v.map-icons"
 module = "codecs.wasm"
-contract = "1.0"
+contract = "1.4"
 operations = ["source_identity", "map_icons"]
 
 # What stands where in the world, with its shapes and textures, for the satellite view.
 [[codec]]
 id = "gta-v.world"
 module = "codecs.wasm"
-contract = "1.0"
+contract = "1.4"
 operations = ["source_identity", "world", "world_shapes", "world_textures"]

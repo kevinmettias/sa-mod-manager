@@ -216,9 +216,10 @@ would want it. The search finds these explanations as well, under "What things d
   "Satellite" in the corner, or `V`, shows the world of San Andreas, GTA IV, GTA V, Saints Row 2 or Saints Row: The Third Remastered itself from above instead: every house, road and
   tree of your own game files, down to about 10 cm a point, with shadows and water, and your markers, routes and areas
   where they were. The first time it is painted, which takes a little while and shows how far it is; after that it is there at
-  once, until the game's files change. GTA V's world is read from the archives without their index, so its first painting takes several
-  minutes (about twelve on a fast PC). It covers the whole map, the airport and the port included; the link from a model to the
-  game's own texture for it is not read yet, so a few models wear the nearest texture of their district and some patches look brighter or plainer than in the game.
+  once, until the game's files change. The archives of GTA V have no index that can be read, so all thirty gigabytes of them are
+  looked through the first time: about a minute on a fast PC, and another one for the picture. What was found in an archive is
+  kept until the game changes it. North Yankton, what is there only at night and what only a mission or
+  a race puts there are left out.
   `[` and `]` move the time of day by an hour (with Shift, by three) and `W` goes from clear to overcast and fog. "Save as a picture" under the button with the layers writes what you see, the drawn map, the
   world from above or the 3D view from where the camera stands, to a PNG or JPEG file in 4K, 8K or 16K.
   "Map on your phone" under the button with the layers opens a card with the address of this map in your home network and a

@@ -45,6 +45,11 @@ impl Standing
         return Some(Self { corners });
     }
 
+    pub(crate) fn could_cover(&self, area: &Area) -> bool
+    {
+        return area.could_cover(self.corners.map(|corner| return [corner.place[0], corner.place[1]]));
+    }
+
     /// The mean height, by which triangles one can see through are put in order.
     pub(crate) fn height(&self) -> f32
     {
@@ -186,7 +191,12 @@ pub(crate) fn channel(value: f32) -> u8
 /// Only how high something reaches, as the sun sees it: see [`crate::light::Shade`].
 pub(crate) fn draw_height(heights: &mut [f32], area: &Area, standing: &Standing, look: &Look, is_open: bool, aside: impl Fn([f32; 3]) -> [f32; 2])
 {
-    let flat = standing.corners.map(|corner| return area.point(aside(corner.place)));
+    let shadow = standing.corners.map(|corner| return aside(corner.place));
+    if !area.could_cover(shadow)
+    {
+        return;
+    }
+    let flat = shadow.map(|place| return area.point(place));
     let Some(triangle) = Triangle::new(flat) else
     {
         return;

@@ -38,6 +38,19 @@ impl Readers
         return self.busy.lock().unwrap_or_else(PoisonError::into_inner);
     }
 
+    /// Split a large read only when there is room. Never wait while holding
+    /// another turn, since all the other readers might be doing the same.
+    pub(super) fn spare(&self) -> Option<Turn<'_>>
+    {
+        let mut busy = self.busy();
+        if busy.count >= MOST
+        {
+            return None;
+        }
+        busy.count = busy.count.saturating_add(1);
+        return Some(Turn { readers: self, sets: BTreeSet::new() });
+    }
+
     /// Take on all of these sets that nobody reads. When others read every one of them, or
     /// enough are reading, this waits until one is through and gives `None`: what is wanted
     /// may be there by then.
@@ -82,6 +95,18 @@ mod tests
 {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn split_reads_obey_the_same_limit_without_waiting()
+    {
+        let readers = Readers::default();
+        let first = readers.take_on(&BTreeSet::from(["a"])).expect("free");
+        let rest: Vec<_> = (1..MOST).filter_map(|_| return readers.spare()).collect();
+        assert_eq!(rest.len() + 1, MOST);
+        assert!(readers.spare().is_none());
+        drop(first);
+        assert!(readers.take_on(&BTreeSet::from(["a"])).is_some());
+    }
 
     #[test]
     fn nobody_takes_on_what_another_one_reads()

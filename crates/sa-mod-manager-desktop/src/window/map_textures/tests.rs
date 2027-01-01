@@ -139,6 +139,7 @@
         let mut textures = MapTextures::default();
         textures.begin(&picture, MapLook::Original);
         let coarse = textures.part(&context, &picture, (0, 0, 0)).expect("a coarser tile stands in");
+        assert_eq!(textures.visible_tiles(), [0, 1], "the preview does not count as the requested detail");
         assert_eq!(textures.tiles.keys().copied().collect::<Vec<_>>(), [(ENLARGED_LEVELS, 0, 0)], "nothing but the wanted one is painted");
         assert!(textures.finish());
 
@@ -151,10 +152,26 @@
             textures.finish();
         }
         let sharp = textures.part(&context, &picture, (0, 0, 0)).expect("a tile");
+        assert_eq!(textures.visible_tiles(), [2, 2]);
         assert_ne!(sharp, coarse);
         assert!(sharp.uv.max.x > 0.99, "the whole of it is shown");
         assert!(sharp.uv.max.x <= 1.0 && sharp.uv.max.y <= 1.0, "it stays in its layer");
         assert!(textures.easel.begun.is_empty());
+    }
+
+    #[test]
+    fn a_large_view_keeps_its_visible_tiles_but_a_small_one_reuses_old_layers()
+    {
+        let mut textures = MapTextures::default();
+        let tile = ColorImage::new([3, 3], egui::Color32::WHITE);
+        for index in 0..64
+        {
+            textures.store((0, index, 0), [1, 1], tile.clone()).expect("a layer");
+        }
+        textures.frame = 1;
+        assert_eq!(textures.free_layer(), Some(64), "all 64 tiles were visible last frame");
+        textures.frame = 2;
+        assert_eq!(textures.free_layer(), Some(0), "reuse an unseen tile before allocating more");
     }
 
     #[test]
@@ -203,4 +220,60 @@
         textures.before = Some(Before { tiles: BTreeMap::from([((0, 0, 0), moved)]), since: None });
         textures.frame = 5;
         assert_eq!(textures.free_layer(), Some(0), "the tile of the picture before lets go first");
+    }
+    #[test]
+    fn cached_reads_can_pass_a_full_render_queue()
+    {
+        let mut easel = Easel::default();
+        for column in 0..PAINTED_AT_ONCE
+        {
+            easel.begun.insert((0, column, 0), Arc::new(AtomicBool::new(true)));
+        }
+        assert!(!easel.has_room(false));
+        assert!(easel.has_room(true));
+        for column in 0..READ_AT_ONCE
+        {
+            easel.begun.insert((0, column, 1), Arc::new(AtomicBool::new(true)));
+            easel.reading.insert((0, column, 1));
+        }
+        assert!(!easel.has_room(true));
+        easel.begun.remove(&(0, 0, 0));
+        assert!(easel.has_room(false));
+    }
+
+    #[test]
+    fn zooming_out_keeps_only_the_previous_detail_inside_the_missing_tile()
+    {
+        let mut textures = MapTextures { frame: 5, ..MapTextures::default() };
+        let tile = |layer, size| return UploadedTile { layer, size, last_drawn: 4, token: 0 };
+        textures.tiles.insert((1, 3, 0), tile(0, [100, 510]));
+        textures.tiles.insert((0, 4, 3), tile(1, [510; 2]));
+        textures.tiles.insert((0, 6, 0), tile(2, [200, 510]));
+        textures.tiles.insert((1, 1, 0), tile(3, [510; 2]));
+        let mut parts = Vec::new();
+        textures.keep_detail((2, 1, 0), &mut parts);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].rect, [765.0, 0.0, 815.0, 255.0]);
+        assert_eq!(parts[1].rect, [510.0, 382.5, 637.5, 510.0]);
+        assert_eq!(textures.visible_tiles(), [0, 0]);
+        assert_eq!(textures.tiles[&(1, 3, 0)].last_drawn, 5);
+        assert_eq!(textures.tiles[&(1, 1, 0)].last_drawn, 4);
+        textures.tiles.insert((2, 1, 0), tile(4, [510; 2]));
+        parts.clear();
+        textures.keep_detail((2, 1, 0), &mut parts);
+        assert!(parts.is_empty());
+    }
+
+    #[test]
+    fn only_visible_requests_keep_a_queued_tile_alive()
+    {
+        let mut easel = Easel::default();
+        let key = (0, 15, 29);
+        let active = Arc::new(AtomicBool::new(true));
+        easel.begun.insert(key, active.clone());
+        easel.wanted.insert(key);
+        easel.new_frame();
+        assert!(active.load(Ordering::Relaxed));
+        easel.new_frame();
+        assert!(!active.load(Ordering::Relaxed));
     }

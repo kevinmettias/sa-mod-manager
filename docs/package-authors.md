@@ -2747,7 +2747,9 @@ the system interface WASI, cannot be started.
 | `file_size` | `(path_ptr: i32, path_len: i32) -> i64` | The size in bytes. |
 | `read_file_range` | `(path_ptr: i32, path_len: i32, offset: i64, out_ptr: i32, out_cap: i32) -> i32` | Reads up to `out_cap` bytes from `offset` on. Returns the number of bytes, 0 after the end. |
 | `read_unpacked_range` | `(path_ptr: i32, path_len: i32, offset: i64, length: i64, out_ptr: i32, out_cap: i32) -> i32` | Unpacks the zlib stream that lies in the `length` bytes from `offset` on, some twenty times as fast as a module can. What follows the stream is ignored. Returns the number of bytes that came out, at most `out_cap`. Since contract `1.1`. |
+| `read_deflate_range` | `(path_ptr: i32, path_len: i32, offset: i64, length: i64, skip: i64, out_ptr: i32, out_cap: i32) -> i32` | Unpacks one complete raw DEFLATE stream that begins at `offset` and ends somewhere within `length` bytes. Returns how many bytes it holds from `skip` on and copies as many of them as fit, so an `out_cap` of 0 asks for the size. The host remembers what it unpacked lately: ask for just the parts you need, one after the other. Since contract `1.3`. |
 | `read_lz4_range` | `(path_ptr: i32, path_len: i32, offset: i64, length: i64, skip: i64, out_ptr: i32, out_cap: i32) -> i32` | The same for an LZ4 block, which is exactly these `length` bytes: what it holds from `skip` on. Ask for several things of a large block at once: each call unpacks it from its beginning. Since contract `1.2`. |
+| `read_survey` | `(number: i32, offset: i64, out_ptr: i32, out_cap: i32) -> i32` | While a module answers `world` from its surveys: the bytes of the survey with this number, counted from 0. Returns how many there are from `offset` on and copies as many of them as fit, so an `out_cap` of 0 asks for the length. -1 when there is none of this number. Since contract `1.4`. |
 | `list_directory` | `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32` | Writes a JSON list, sorted by name, of `{"name", "dir", "len", "modified_unix"}`. The path `"."` or an empty one is the opened folder. Returns the number of bytes. |
 | `sha256_file` | `(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32) -> i32` | Writes `sha256:` and 64 hexadecimal digits. Returns the number of bytes. |
 | `find_sha256_window` | `(path_ptr: i32, path_len: i32, start: i64, end: i64, fingerprint_ptr: i32, step: i32) -> i64` | Looks between `start` and `end`, at most 512 MiB, in steps of `step`, for 32 bytes whose SHA-256 is the 32 bytes at `fingerprint_ptr`. Returns their offset in the file, or -1. It finds a known key without having the key in the package. |
@@ -2761,8 +2763,8 @@ A negative result is an error:
 | -3 | Too large. |
 | -4 | The buffer is too small. Nothing useful was written. |
 | -5 | Could not be read, or an address lies outside the module's memory. |
-| -6 | A negative offset, in `read_file_range`, `read_unpacked_range` and `read_lz4_range`. |
-| -7 | What is packed is damaged or ends too early, in `read_unpacked_range` and `read_lz4_range`. |
+| -6 | A negative offset, in `read_file_range`, `read_unpacked_range`, `read_deflate_range` and `read_lz4_range`. |
+| -7 | What is packed is damaged or ends too early, in `read_unpacked_range`, `read_deflate_range` and `read_lz4_range`. |
 
 **Paths** are relative to the one folder the host opens for the call, with `/` between folders. An absolute
 path, a `\` and `..` are refused, and so is a link that leads out of the folder. For most operations the
@@ -2780,7 +2782,8 @@ a drawing and what is painted of a world are kept by `source_identity`. You have
 For a game whose world is to be shown from above. In Rust, `world_response`, `shapes_response` and
 `textures_response` of the guest crate write them from the types of `sa-mod-manager-world-scene`. All numbers have
 four bytes, the lowest first; whole ones are `u32`, the others `f32`. A *text* is its length in bytes and then its
-UTF-8, a *list* is its length and then its items. Every answer begins with the number `2`, the form of all this.
+UTF-8, a *list* is its length and then its items. Every answer begins with the number `2`, the form of all this. A
+`world` can begin with `3` instead, since contract `1.4`: then each thing has more to say, as noted below.
 
 - **`world`**: the list of models; the list of what stands somewhere; the list of simple versions; how many of the
   first things of the list are only seen from close by; the list of water faces.
@@ -2796,6 +2799,13 @@ UTF-8, a *list* is its length and then its items. Every answer begins with the n
     painted from these when you say how many things are only seen from close by: put those first in the list. From
     afar the simple versions and the rest of the list are seen, from close by the list alone. With `0` everything is
     seen from everywhere. In both cases a simple version also fills a place where nothing else is.
+  - In the form `3` a thing goes on after its turn: how many times its own size it is, along the ground and upwards;
+    the number of the simple version that stands for it, in the list of those and counted from 0, or `4294967295` for
+    none; and, for a simple version, from how near in metres the game shows what it stands for, else `0`. A simple
+    version can have a simpler one in the same way. Then exactly one level is ever drawn: in three dimensions a simple
+    version gives way once one is near enough and all that names it has been read, and from above only the simple
+    versions count that stand for no other ones. Say this when one simple version stands for several things, or stands
+    elsewhere than they do. Without any links one belongs to the thing at the same place.
   - A water face: three corners as x, y, z.
 - **`world_shapes`**: a list of shapes. A shape is the number of its corners; x, y, z of each; its place on the
   texture as two numbers of each; its light as red, green, blue and one byte more of each; the list of surfaces;
@@ -2806,14 +2816,24 @@ UTF-8, a *list* is its length and then its items. Every answer begins with the n
 - **`world_textures`**: a list with a list of textures for each name. A texture is its name; its width; its height;
   its form, `1`, `3` or `5` for DXT1, DXT3 and DXT5 and `32` for blue, green, red and how solid, a byte each; `1`
   when something can be seen through it, or `0`; and the list of its sizes, the largest first and each next one
-  half as large. A size is the number of its bytes and then the bytes.
+  half as large. A size is the number of its bytes and then the bytes. Give the smaller sizes when the game has them:
+  otherwise the manager makes them, which takes longer than reading them.
+
+**A world that has to be looked for.** When the archives of a game have no index that can be read, finding its world means
+looking through all of them. Answer `world` with `{"surveys": {"count": 18, "form": "skylark 1"}}` then. The manager asks
+`world` again for each of them, several at a time, with `"survey": 0` and so on, and you answer
+`{"survey": {"ptr", "len"}}` with whatever bytes you need later: what is in one archive, for example. At last it asks with
+`"surveyed": 18`, and you read them all with `read_survey` and answer with the world. Each survey is kept until one of the
+files you looked at for it is another one, or `form` is another text. It is *not* made again because your module is another
+one, so change `form` whenever the same file would give another survey. Since contract `1.4`; `surveys_wanted`,
+`survey_response` and `host_files::survey` of the guest crate do this in Rust.
 
 ### Limits
 
-| | Most operations | `map_image` | `map_icons`, `map_drawing` and the operations of a world | `source_identity` |
-|---|---|---|---|---|
-| Memory | 64 MiB | 384 MiB | 128 MiB | 64 MiB |
-| Fuel | 10,000,000,000 | 20,000,000,000 | 20,000,000,000 | 20,000,000,000 |
+| | Most operations | `map_image` | `map_icons`, `map_drawing` | `source_identity` | The operations of a world |
+|---|---|---|---|---|---|
+| Memory | 64 MiB | 384 MiB | 128 MiB | 64 MiB | all that a module can have |
+| Fuel | 10,000,000,000 | 20,000,000,000 | 20,000,000,000 | 20,000,000,000 | 16,000,000,000,000 and more |
 
 **Fuel** is a budget of work: each instruction uses some of it, and the module is stopped when it runs out.
 There is no limit on the time by the clock. The module file may have 32 MiB, the answer 64 MiB. A module has
@@ -2823,7 +2843,8 @@ memories, tail calls and extended constants are switched off.
 ### Contract version
 
 The `contract` of a `[[codec]]` or `[[plugin]]` entry says which version of this part the module was written
-for. The host has `1.2`. `1.1` added `read_unpacked_range` to `1.0`, and `1.2` added `read_lz4_range`. A module says
+for. The host has `1.4`. Version `1.1` added `read_unpacked_range`, `1.2` added `read_lz4_range`, `1.3` added `read_deflate_range` and
+`1.4` added `read_survey` and the form `3` of a world. A module says
 the version of the newest call it imports, in all of its entries. A module works when the first number is the same as the host's and the
 version is not newer; anything else makes the loader refuse the package. It has nothing to do with the
 `contract` of `package.toml`.
@@ -2840,7 +2861,7 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 | `map_drawing` | `[image] drawing` in `world-map.toml` | `part` | `{"drawing": {"ptr", "len"}, "parts"?, "finest"?}` or `{"drawing": null}`: the map as coloured triangles in the coordinates of the positions, as `len` bytes at `ptr` in the module's memory. First the number of corners; then for each corner its x and y as `f32` and its red, green and blue with one byte to fill up; then three corner numbers for each triangle, up to the end. All numbers have four bytes, the lowest first. A later triangle lies over an earlier one. When the highest bit of the number of corners is set, a height as `f32` for each corner follows the corners, and the higher triangle lies over the lower one. A large map can come in up to 4,096 parts: `parts` says how many there are, and the other ones are asked for with `part`, counted from 0, several at a time by different instances of the module. With `finest`, triangles that are hidden below others are left out, looked at that many units of the coordinates apart. In Rust, `drawing_response` and `drawing_part_response` of the guest crate write it. |
 | `world` | `[image] satellite` in `world-map.toml` | – | `{"world": {"ptr", "len"}}` or `{"world": null}`: what stands where in the open, as [bytes](#the-bytes-of-a-world) in the module's memory. |
 | `world_shapes` | the same | `names`: the shapes that are wanted, as `world` calls them; `least?`: triangles smaller than this can be left out, because the world is painted from afar | `{"shapes": {"ptr", "len"}}`: their [bytes](#the-bytes-of-a-world), one for each name and in the same order. One that cannot be read is empty. When all of them are more than you can hand over at once, answer with the first ones only, at least one: the rest is asked for again. |
-| `world_textures` | the same | `names`: the sets of textures that are wanted | `{"textures": {"ptr", "len"}}`: the [bytes](#the-bytes-of-a-world) of each set, in the same order, or of the first ones as above. |
+| `world_textures` | the same | `names`: the sets of textures that are wanted; `longest?`: sizes with a side longer than this can be left out where there is a smaller one | `{"textures": {"ptr", "len"}}`: the [bytes](#the-bytes-of-a-world) of each set, in the same order, or of the first ones as above. |
 | `map_icons` | `[icons]` in `world-map.toml` | `names?`: the ones that are wanted | `{"icons": [{"name", "width", "height", "rgba_ptr", "rgba_len"}, …]}` or `{"icons": null}`. The pixels are handed over as in `map_image`, with an alpha that the colours are not multiplied by. A name is in lower case and comes once. Give each picture as large as the game has it, cut to its own box when it lies on a sheet. Without `names`, give all marks of the map; a wanted name that the game does not have is left out. At most 2,048 icons of up to 512 pixels a side, together 64 MiB of pixels. |
 | `decrypt_save`, `encrypt_save` | `decode` and `encode` in `save-layout.toml` | `bytes_hex` | `{"bytes_hex": string or null}` |
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |

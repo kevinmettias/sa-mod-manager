@@ -13,6 +13,7 @@ use sa_mod_manager_plugin_contract::{
     MAX_FAILURE_BYTES, MAX_MODULE_BYTES, MODULE_CONTRACT, module_exports, request, unpack_range,
 };
 use std::path::Path;
+use std::sync::Arc;
 use wasmtime::{Instance, Linker, Memory, Module, Store, Trap, TypedFunc};
 
 mod codec;
@@ -30,6 +31,7 @@ mod module_check;
 mod open_folder;
 mod pixel_runs;
 
+pub use host_calls::forget_unpacked;
 pub use codec::{Codec, MapImage, MarkerPosition, NamedArea, Road, RoadKind};
 pub use sa_mod_manager_map_drawing::MapDrawing;
 pub use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
@@ -72,9 +74,14 @@ const WASM_SANDBOX_STACK_BYTES: usize = 8 * 1024 * 1024;
 /// Fuel for the `failure` export after a module trapped.
 const FAILURE_FUEL: u64 = 10_000_000;
 
+/// What a module found in each of a game's files, in words of its own, for the answer that it
+/// puts together from all of them.
+type Surveys = Arc<Vec<Vec<u8>>>;
+
 struct SandboxHost
 {
     folder: OpenFolder,
+    surveys: Surveys,
     limiter: SandboxLimiter,
 }
 
@@ -110,6 +117,7 @@ struct ModuleCall<'a>
     operation: &'a str,
     folder: ReadableFolder<'a>,
     input: &'a str,
+    surveys: Option<&'a Surveys>,
 }
 
 fn module_error(label: &str, message: impl std::fmt::Display) -> PluginError
@@ -170,6 +178,7 @@ pub fn invoke_plugin_in(
             operation,
             folder,
             input: &input,
+            surveys: None,
         },
     )?;
     return serde_json::from_str(&run.text)
@@ -283,12 +292,13 @@ fn execute_wasm_module_on_stack(
     call: ModuleCall<'_>,
 ) -> Result<ModuleRun, PluginError>
 {
-    let ModuleCall { label, operation, folder, input } = call;
+    let ModuleCall { label, operation, folder, input, surveys } = call;
     let limits = OperationLimits::for_operation(operation);
     let mut store = Store::new(
         module.engine(),
         SandboxHost {
             folder: folder.opened(),
+            surveys: surveys.cloned().unwrap_or_default(),
             limiter: SandboxLimiter::new(limits),
         },
     );

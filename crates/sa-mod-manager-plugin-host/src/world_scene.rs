@@ -6,10 +6,26 @@ use serde::Deserialize;
 
 use crate::memory_place::MemoryPlace;
 
-/// Each of the three answers names what it brings; the others stay away.
+/// A world whose files have to be looked through one by one: how many surveys that are, and a
+/// text that is another one when the module would make them otherwise.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub(crate) struct SurveysWanted
+{
+    pub(crate) count: usize,
+    pub(crate) form: String,
+}
+
+/// The most files a world may be looked through for.
+const MOST_SURVEYS: usize = 1024;
+
+/// Each of the answers names what it brings; the others stay away.
 #[derive(Deserialize)]
 struct WorldResponse
 {
+    #[serde(default)]
+    surveys: Option<SurveysWanted>,
+    #[serde(default)]
+    survey: Option<MemoryPlace>,
     #[serde(default)]
     world: Option<MemoryPlace>,
     #[serde(default)]
@@ -21,6 +37,24 @@ struct WorldResponse
 fn response(text: &str) -> Result<WorldResponse, String>
 {
     return serde_json::from_str(text).map_err(|err| return err.to_string());
+}
+
+/// The surveys a module wants to have made before it can tell the world, if any.
+pub(crate) fn surveys_wanted(text: &str) -> Result<Option<SurveysWanted>, String>
+{
+    let wanted = response(text)?.surveys;
+    return match wanted
+    {
+        Some(SurveysWanted { count, .. }) if !(1..=MOST_SURVEYS).contains(&count) => Err(format!("a world in {count} surveys; it can have 1 to {MOST_SURVEYS}")),
+        wanted => Ok(wanted),
+    };
+}
+
+/// The bytes of one survey, which only the module understands.
+pub(crate) fn decode_survey(text: &str, memory: &[u8]) -> Result<Vec<u8>, String>
+{
+    let place = response(text)?.survey.ok_or_else(|| return "there is no survey in it".to_string())?;
+    return Ok(place.bytes("the survey", memory)?.to_vec());
 }
 
 pub(crate) fn decode_world(text: &str, memory: &[u8]) -> Result<Option<World>, String>
@@ -69,7 +103,7 @@ mod tests
     fn the_world_and_its_shapes_are_copied_out_of_the_module()
     {
         let model = Model { shape: "a".to_string(), textures: "b".to_string(), middle: [0.0; 3], reach: 1.0 };
-        let placed = Placed { model: 0, place: [1.0, 2.0, 3.0], turn: [0.0, 0.0, 0.0, 1.0] };
+        let placed = Placed { place: [1.0, 2.0, 3.0], ..Placed::default() };
         let world = World { models: vec![model], placed: vec![placed], ..World::default() };
         let (bytes, shapes) = (world.to_bytes(), Shape::all_to_bytes(&[Shape::default()]));
         let memory = [vec![7; 8], bytes.clone(), shapes.clone()].concat();

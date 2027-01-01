@@ -1344,7 +1344,12 @@ Unpacking the first decompressible stream of every 512-byte block (any deflate b
 
 **A corner and a triangle of the Enhanced edition** (x64j drawables `hw1_01_decalsa`, `hw1_01_emissive_a`,
 `hw1_01_emissive_hw1b_01`, observed 2026-12-30):
-- The geometry's pointer at 0x78 leads to corners of 36 bytes (the u16 at geometry + 0x70 is 0x24), one after the
+- The u16 at geometry + 0x70 is the vertex stride. The vertex buffer at +0x18 points through +0x38
+  to the Enhanced vertex declaration. It contains 52 u32 offsets, 52 stride bytes and 52 format bytes.
+  Slots 0 and 4 describe position and normal (format 6, three floats). Slot 28 describes the first UV
+  (format 16, two floats). Read each offset from the declaration and check the field fits the stride.
+  Street and terrain meshes also use strides of 24, 40, 52, 56, 64, 68 and 72 bytes.
+- In the three examples above the geometry's pointer at 0x78 leads to corners of 36 bytes, one after the
   other: x, y and height as f32 at 0, 4 and 8 (local metres, quantised, e.g. -39.284, -10.590, -16.212); the
   normal as f32 at 12, 16 and 20 (e.g. 0.117, -0.992, 0.0); 4 bytes at 24 that are not a float (0xffff1dff in many,
   a packed colour or auxiliary value); and the texture coordinates as f32 at 28 and 32 (`u`, `v`; a quad had
@@ -1352,8 +1357,14 @@ Unpacking the first decompressible stream of every 512-byte block (any deflate b
 - The index buffer at geometry + 0x38 (type 0x406b90b8) points through +0x18 (or +0x10) at u16 indices, three for
   a triangle with the front as the counter-clockwise order: 0, 1, 2, 2, 3, 0, 4, 5, 6. The u32 at geometry + 0x58
   is how many indices there are (1,218 for `hw1_01_decalsa`), the u16 at + 0x60 how many corners (556).
-- The texture dictionary a drawable takes its pictures from, and which corner colour bits are which, are not yet
-  found.
+- The shader group at drawable +0x10 can have its own texture dictionary at group +8. A standalone
+  drawable may store the diffuse sheet there while the external dictionary holds just the normal and
+  specular sheets. For example, `dt1_13_build2` carries its own `dt1_13_rsn_mc_groundz_tint`.
+  The render bucket byte at material +0x39 distinguishes opaque surfaces (0) from transparent,
+  decal and cutout materials (1 to 3). This allows road markings and foliage to use texture alpha.
+- The placement record's u32 at +0x54 gives the level of detail. Values 0 and 5 are the detailed
+  objects. Values 1 through 4 and 6 are their distant replacements. Use the latter for an overview
+  and to fill gaps in the close view.
 
 
 **Shader and texture references of an Enhanced drawable** (x64j 0x1f53e00, `hw1_01_emissive_a.#dr`, 8 KB unpacked,
@@ -1424,3 +1435,85 @@ parameters, is not settled yet.
   from `DrawableModel.ShaderMapping` and the diffuse sheet named by its parameter, the repaint is the best so far:
   the red block downtown and the yellow patch on the west side are gone, the park and city blocks are their own
   textures, and the airport's buildings and the docks wear theirs.
+
+### The world as the codec `gta-v.world` reads it
+
+Observed on the owner's Enhanced install on 2026-12-31, all numbers counted in the 18 archives that are read (`x64c` and
+`x64e` to `x64u`).
+
+- **Dictionaries of models (`0x4068e798`) name their models by hashes.** 0x20 is the pointer to the hashes, u32 each, 0x28
+  their count (u16), 0x30 the pointer to the list of models in the same order. The name inside each of these models is
+  that of the dictionary, `ch1_01_1a_slod1_children.#dd` for all of them, so it says nothing. *Verified: 75,482 models
+  have another name inside than the one they are listed by. By the lists 73,847 of 73,853 simple versions have a model,
+  by the names inside 1,988.*
+- **Things that can break (`0x4068c7a0`)**: 0x30 is the pointer to the shape while it is whole, a drawable with
+  `0x406e5710` in place of `0x4068c7f0` and no name; 0x58 the pointer to the name, `pack:/prop_bin`. *129,551 things are
+  of such a model; 496 have none at all.*
+- **The ball around a drawable** (0x20 and 0x2c) is not to be trusted: for some pieces of the ground its middle lies 500
+  metres beside all corners, and one reaches 173,000 km. The codec measures the corners.
+- **A thing of a map file** (128 bytes) has its model at 8, place at 32, turn at 48 (the other way round), **scale** at 64
+  (along the ground) and 68 (upwards), its **parent** at 72 (i32, -1 for none), at 76 from how far away it is seen (-1:
+  its kind says so), at 80 from how near what it stands for is seen, and its level at 84: 0 itself, 1 to 4 and then 6 ever
+  simpler versions, 5 itself without any. *Three in ten have a scale other than 1, from 0.05 to 3.3.*
+- **The parent** is a place in the list of things of its own map file when the thing there is of a simpler level, and
+  otherwise in the one of the parent file, whose name is at 12 of the block `0xd3593fa6` (its own is at 8). A list with
+  the same name can be something else, without things; the one with things is meant. *With this 299,790 of 300,180 things
+  of level 0 have their simple version. Its model stands 18 metres away from them in the median.*
+- **Kinds of things**, in files with the same first number: blocks `0x82d6fc83` (144 bytes), `0x76b0c56c` (160, for what
+  is there only at some hours) and `0x10506455` (240, rooms). At 8 is from how far away one is seen, at 88 the hash of its
+  name, at 144 of the second kind the hours, the lowest bit for midnight. Night lights have `0x01e0007f`. The map shows
+  noon, so they are left out.
+- **A dictionary of textures** can have its list on several pages of 0x2000 bytes. Their count is the byte 8 behind the
+  pointer at 0x08, which can itself lie behind the first page. The sizes of a texture (their number at 0x22 of its record)
+  lie one behind the other.
+- **What only a script asks for.** The lowest bit of the flags at 16 of the block `0xd3593fa6` says that the game does not
+  load the file by itself. 340 of the 4,512 map files hold things and are such ones: the arches and tents of races, what a
+  mission leaves lying around, two rooms that hang 832 metres above the crossing at 42, -780, and every state of a place
+  that the story changes, such as the cargo ship afloat and sunk or the railway bridge before and after the crash. The
+  module keeps those that stand there when nothing has happened yet, by the names that the published scripts ask for
+  (`crates/package-modules/gta-v/src/asked_for_maps.rs`), and the parent files of those. *39 places were painted with and
+  without the others on 2026-12-31: no ground, water or building is missing without them.*
+- **`x64c.rpf`** has the map files of North Yankton, which only the prologue shows. They are left out, and its models,
+  which are used everywhere, are not.
+- **`update.rpf`** has 1,422 map files with 291,031 things. None of them has the name of one of the game's own, so they
+  replace nothing: they belong to the story's later states and to GTA Online, and are not read.
+- **Draw distances** are those of the game's own picture. The 3D view multiplies them by how much finer its picture is.
+
+An archive is looked through once for all of this, and what was found in it is kept (`Survey`). *On this PC that took 60
+seconds for all of them on 16 threads, which is how long the disk takes to read 29 GB; putting the world together from
+them takes 5.*
+
+### Daylight materials in the satellite and 3D maps
+
+The Enhanced airport dictionaries at offsets 1796303360 and 1801064448 in `x64g.rpf` expand to
+8,994,816 and 17,309,696 bytes. Both contain runway concrete. The smaller one also contains
+`taxiway2` and `taxiway_edgings_darker`. The scanner and the live reader allow up to 32 MiB for
+a dictionary at first; it is 128 MiB now, as the largest one expands to 73 MiB. They keep the 8 MiB bound for a drawable. The scan also records drawable offsets
+for reuse after all the placement hashes are known.
+
+- A material's own diffuse sampler takes precedence even when its name contains `decal`.
+  An empty slot stays empty until a matching private texture is found. A missing overlay
+  cannot borrow another mesh's image. DXGI format 65 is a single byte of opacity per
+  pixel. The airport uses this for dark tire tracks.
+- For four-layer terrain the second vertex colour is at slot 25, format 28. Its green
+  channel mixes the two pairs of layers, and blue mixes the two textures in each pair.
+  Where sampler 3228957110 is present, the second UV set (slot 29) addresses a
+  blend mask. The first vertex colour's alpha interpolates from the mask to the
+  second colour. The map samples the compressed mask at each vertex, then draws
+  an opaque base and weighted overlays in the same order in both views. Texture
+  alpha on these surfaces does not cut holes in the ground.
+  The result can be softer than a per-pixel mask on large triangles.
+  See [CodeWalker's terrain shader](https://github.com/dexyfex/CodeWalker/blob/master/CodeWalker.Shaders/TerrainPS.hlsl).
+- Reflection proxies, mirror-only models and additive window lighting would obscure the
+  actual buildings and trees when drawn as ordinary opaque surfaces. The daylight map
+  omits these copies. It keeps the underlying window and facade geometry.
+- On opaque surfaces the red and green channels of the first vertex colour control
+  natural and artificial ambient light, respectively. The map combines them into
+  one brightness value capped at the previous daylight level. See
+  [CodeWalker's lighting functions](https://github.com/dexyfex/CodeWalker/blob/master/CodeWalker.Shaders/Common.hlsli).
+  Cutouts and decals retain their separate opacity and tint rules.
+- Bucket 6 uses flow and fog data. The map transforms the detailed surface triangles
+  into world coordinates and passes them to the water renderer. The sea already covers
+  the tidal canals. The continuous lake and river strips still cover their original reaches.
+  The shoreline foam sampler uses parameter 2277761961. The beach texture's red channel
+  controls coverage, as in [CodeWalker's water shader](https://github.com/dexyfex/CodeWalker/blob/master/CodeWalker.Shaders/WaterPS.hlsl).

@@ -14,9 +14,9 @@ mod world_files;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
+use sa_mod_manager_world_scene::{PackedTexture, Placed, Shape, World};
 use sa_mod_manager_world_scene::Sky;
 use sa_mod_manager_world_view::{Area, paint_in};
 
@@ -44,18 +44,21 @@ const WHOLE_STEP: f32 = 0.9;
 /// Where a point covers at least this much, the world is painted as it is seen from afar:
 /// nobody can tell, and it takes a tenth of the time.
 const AFAR_STEP: f32 = 0.4;
-/// It is not painted larger than this along a side, however large the world is.
-const WHOLE_SIDE: usize = 9000;
+/// It is not painted larger than this along a side, however large the world is. The largest
+/// one of a game is a state of thirteen kilometres, in which a street is still one.
+const WHOLE_SIDE: usize = 12_500;
 /// The whole world is painted in squares of this many points.
 const SQUARE: usize = 512;
 /// Each square that is painted at the same time takes some memory.
-const MOST_THREADS: usize = 6;
+const MOST_THREADS: usize = 10;
 /// Whoever reads shapes and textures takes less, and somebody waits for them.
 const MOST_READERS: usize = 12;
 /// How many samples a point is made of, along each side.
 const FINER: usize = 2;
-/// Closer than this there is nothing more to see: the textures end there.
-const CLOSEST_STEP: f32 = 0.10;
+/// Smallest ground distance per texel for on-demand tiles. At the closest zoom
+/// a tenth of a metre can span three points, or six pixels on a 2x display.
+/// Leave room for the next power of two when choosing a level.
+const CLOSEST_STEP: f32 = 0.10 / 8.0;
 
 /// A piece of the picture: red, green and blue of each point, row by row.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,16 +72,38 @@ pub struct Piece
 /// The world as it is seen from close by and, where that is another, from afar.
 struct Worlds
 {
-    near: SortedWorld,
-    afar: Option<SortedWorld>,
+    whole: Arc<World>,
+    /// Each is made when somebody looks from there. A world in three dimensions needs neither,
+    /// and the list of a large one takes some hundred megabytes.
+    near: OnceLock<SortedWorld>,
+    afar: OnceLock<Option<SortedWorld>>,
 }
 
 impl Worlds
 {
     fn of(world: World) -> Self
     {
-        let afar = world.from_afar().map(SortedWorld::of);
-        return Self { near: SortedWorld::of(world), afar };
+        return Self { whole: Arc::new(world), near: OnceLock::new(), afar: OnceLock::new() };
+    }
+
+    fn near(&self) -> &SortedWorld
+    {
+        return self.near.get_or_init(|| {
+            let world = &self.whole;
+            if !world.is_linked()
+            {
+                return SortedWorld::of(Arc::clone(world), true);
+            }
+            // What the things leave open is filled with their closest simple versions only.
+            let (placed, far) = (world.placed.iter().map(Placed::alone).collect(), world.closest_simple());
+            return SortedWorld::of(Arc::new(World { models: world.models.clone(), placed, near_only: world.near_only, far, water: world.water.clone() }), false);
+        });
+    }
+
+    fn afar(&self) -> Option<&SortedWorld>
+    {
+        let of = |world: World| return SortedWorld::of(Arc::new(world), !self.whole.is_linked());
+        return self.afar.get_or_init(|| return self.whole.from_afar().map(of)).as_ref();
     }
 }
 
@@ -242,7 +267,7 @@ impl Satellite
         {
             return Ok(None);
         };
-        if let Some(kept) = self.tiles.read(place)
+        if let Some(kept) = self.saved_tile(place)
         {
             return Ok(Some(kept));
         }
@@ -250,6 +275,27 @@ impl Satellite
         // error: allow what is kept only saves time
         let _ = self.tiles.keep(place, &piece);
         return Ok(Some(piece));
+    }
+
+    /// Whether a worker can try a saved tile without opening the world. No disk access.
+    #[must_use]
+    pub fn has_saved_tile(&self, place: TilePlace) -> bool
+    {
+        return self.tiles.contains(place);
+    }
+
+    /// A cache miss never makes the worker responsible for painting the world.
+    /// A missing or damaged tile can be scheduled for a fresh render on the next frame.
+    #[must_use]
+    pub fn saved_tile(&self, place: TilePlace) -> Option<Piece>
+    {
+        let (_, size) = self.pyramid.bordered(place)?;
+        let piece = self.tiles.read(place).filter(|piece| return [piece.width, piece.height] == size);
+        if piece.is_none() && self.tiles.contains(place)
+        {
+            self.tiles.forget(place);
+        }
+        return piece;
     }
 
     /// The same for a picture of the whole world that is written away. What is painted for it
@@ -289,7 +335,7 @@ impl Satellite
     /// When it cannot be read.
     pub fn world(&self) -> Result<&World, AppError>
     {
-        return self.worlds().map(|worlds| return &worlds.near.world);
+        return self.worlds().map(|worlds| return worlds.whole.as_ref());
     }
 
     /// Where the upper left corner of the map's picture lies in the world, and how far the
@@ -318,7 +364,7 @@ impl Satellite
     /// When they cannot be read.
     pub fn textures(&self, places: &[&str]) -> Result<Vec<Vec<PackedTexture>>, AppError>
     {
-        return self.files.textures(places).map(Option::unwrap_or_default);
+        return self.files.textures(places, None).map(Option::unwrap_or_default);
     }
 
     /// What stands where; read once.
@@ -339,9 +385,10 @@ impl Satellite
 
     fn painted(&self, level: usize, (corner, size): ([i32; 2], [usize; 2]), wanted: Wanted) -> Result<Piece, AppError>
     {
-        let Worlds { near, afar } = self.worlds()?;
+        let worlds = self.worlds()?;
         let area = self.area(level, corner, size);
-        let world = afar.as_ref().filter(|_| return area.step[0].min(area.step[1]) >= AFAR_STEP).unwrap_or(near);
+        let is_afar = area.step[0].min(area.step[1]) >= AFAR_STEP;
+        let world = is_afar.then(|| return worlds.afar()).flatten().unwrap_or_else(|| return worlds.near());
         let hands = shelf::Hands::new((world, wanted), (&self.shelf, &self.readers), self.files.as_ref());
         let points = paint_in(&world.world, &hands, area, FINER, &self.sky);
         return hands.failure().map_or(Ok(Piece { width: area.width, height: area.height, points }), Err);
@@ -362,6 +409,7 @@ impl Satellite
     pub fn rest(&self)
     {
         *self.shelf.lock().unwrap_or_else(PoisonError::into_inner) = Shelf::default();
+        sa_mod_manager_plugin_host::forget_unpacked();
     }
 
     /// The level the whole world is painted in. All coarser ones are there too.

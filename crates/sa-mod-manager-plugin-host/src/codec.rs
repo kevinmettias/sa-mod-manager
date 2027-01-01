@@ -3,15 +3,17 @@
 
 use crate::map_drawing::DrawingPart;
 use crate::kept_answers::{Answer, Place, is_kept};
-use crate::{ModuleCall, PluginError, ReadableFolder, execute_module, map_drawing, map_icons, map_image, module_error, world_scene};
+use crate::{ModuleCall, ModuleRun, PluginError, ReadableFolder, Surveys, execute_module, map_drawing, map_icons, map_image, module_error, world_scene};
+use crate::world_scene::SurveysWanted;
 use sa_mod_manager_map_drawing::MapDrawing;
 use sa_mod_manager_world_scene::{PackedTexture, Shape, World};
 use sa_mod_manager_plugin_contract::{CodecOperation, MODULE_CONTRACT, decode_hex, encode_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// A codec a package declares, opened for one game folder.
 #[derive(Clone, Debug)]
@@ -113,6 +115,15 @@ struct Fields<'a>
     part: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     least: Option<f32>,
+    /// No side of a texture has to be longer than this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    longest: Option<u32>,
+    /// The number of the survey that is asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    survey: Option<usize>,
+    /// How many surveys there are to read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    surveyed: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -179,6 +190,37 @@ struct RoadsResponse
     roads: Option<Vec<Road>>,
 }
 
+/// Read parts of an answer on several threads, and not on all of them: somebody may be playing
+/// the game. They come back in the order of their numbers.
+fn side_by_side<T: Send>(numbers: Range<usize>, read: impl Fn(usize) -> Result<T, PluginError> + Sync) -> Result<Vec<T>, PluginError>
+{
+    let next = AtomicUsize::new(numbers.start);
+    let parts = Mutex::new(Vec::with_capacity(numbers.len()));
+    let read_parts = || {
+        // Each thread takes the next part that nobody has.
+        let left = std::iter::from_fn(|| return Some(next.fetch_add(1, Ordering::Relaxed)).filter(|number| return *number < numbers.end));
+        for number in left
+        {
+            let part = read(number);
+            if part.is_err()
+            {
+                next.store(numbers.end, Ordering::Relaxed);
+            }
+            parts.lock().unwrap_or_else(PoisonError::into_inner).push((number, part));
+        }
+    };
+    let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(numbers.len());
+    std::thread::scope(|scope| {
+        for _ in 0..threads
+        {
+            scope.spawn(read_parts);
+        }
+    });
+    let mut parts = parts.into_inner().unwrap_or_else(PoisonError::into_inner);
+    parts.sort_by_key(|(number, _)| return *number);
+    return parts.into_iter().map(|(_, part)| return part).collect();
+}
+
 /// The places a road has at least: where it starts and where it ends.
 const LEAST_PLACES: usize = 2;
 
@@ -235,35 +277,8 @@ impl Codec<'_>
     pub fn map_drawing(&self) -> Result<Option<MapDrawing>, PluginError>
     {
         let first = self.drawing_part(None)?;
-        let next = AtomicUsize::new(1);
-        let others = Mutex::new(Vec::new());
-        let read_parts = || {
-            // Each thread takes the next part that nobody has.
-            let left = std::iter::from_fn(|| return Some(next.fetch_add(1, Ordering::Relaxed)).filter(|part| return *part < first.parts));
-            for part in left
-            {
-                let read = self.drawing_part(Some(part)).map(|part| return part.drawing);
-                if read.is_err()
-                {
-                    next.store(first.parts, Ordering::Relaxed);
-                }
-                others.lock().unwrap_or_else(PoisonError::into_inner).push((part, read));
-            }
-        };
-        let threads = std::thread::available_parallelism().map_or(1, usize::from).div_ceil(2).min(first.parts.saturating_sub(1));
-        std::thread::scope(|scope| {
-            for _ in 0..threads
-            {
-                scope.spawn(read_parts);
-            }
-        });
-        let mut others = others.into_inner().unwrap_or_else(PoisonError::into_inner);
-        others.sort_by_key(|(part, _)| return *part);
-        let mut parts: Vec<MapDrawing> = first.drawing.into_iter().collect();
-        for (_, read) in others
-        {
-            parts.extend(read?);
-        }
+        let others = side_by_side(1..first.parts, |part| return self.drawing_part(Some(part)))?;
+        let parts: Vec<MapDrawing> = first.drawing.into_iter().chain(others.into_iter().filter_map(|part| return part.drawing)).collect();
         return Ok((!parts.is_empty()).then(|| return MapDrawing::joined(parts)));
     }
 
@@ -274,14 +289,26 @@ impl Codec<'_>
         return map_drawing::decode_response(run.text(), run.memory()).map_err(|reason| return self.invalid(CodecOperation::MapDrawing, reason));
     }
 
-    /// What stands where in the game's world.
+    /// What stands where in the game's world. A module that has to look through the files of a
+    /// game for it is asked about each of them first, and about several at a time.
     ///
     /// # Errors
     ///
     /// See [`Self::item_names`].
     pub fn world(&self) -> Result<Option<World>, PluginError>
     {
-        let run = self.ask(CodecOperation::World, Fields::default())?;
+        let invalid = |reason: String| return self.invalid(CodecOperation::World, reason);
+        let first = self.ask(CodecOperation::World, Fields::default())?;
+        let run = match world_scene::surveys_wanted(first.text()).map_err(invalid)?
+        {
+            None => first,
+            Some(wanted) =>
+            {
+                let surveys = Arc::new(side_by_side(0..wanted.count, |number| return self.survey(&wanted, number))?);
+                let (_, input) = self.request(CodecOperation::World, Fields { surveyed: Some(wanted.count), ..Fields::default() })?;
+                Answer::Run(self.run(CodecOperation::World, &input, Some(&surveys))?)
+            }
+        };
         return world_scene::decode_world(run.text(), run.memory()).map_err(|reason| return self.invalid(CodecOperation::World, reason));
     }
 
@@ -297,14 +324,15 @@ impl Codec<'_>
         return world_scene::decode_shapes(run.text(), run.memory(), names.len()).map_err(|reason| return self.invalid(CodecOperation::WorldShapes, reason));
     }
 
-    /// The textures of the world that these texts of its models name, in their order.
+    /// The textures of the world that these texts of its models name, in their order. Where a
+    /// smaller size of one is enough, `longest` says how long its sides may be.
     ///
     /// # Errors
     ///
     /// See [`Self::item_names`].
-    pub fn world_textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, PluginError>
+    pub fn world_textures(&self, names: &[&str], longest: Option<u32>) -> Result<Option<Vec<Vec<PackedTexture>>>, PluginError>
     {
-        let run = self.ask(CodecOperation::WorldTextures, Fields { names: Some(names), ..Fields::default() })?;
+        let run = self.ask(CodecOperation::WorldTextures, Fields { names: Some(names), longest, ..Fields::default() })?;
         return world_scene::decode_textures(run.text(), run.memory(), names.len()).map_err(|reason| return self.invalid(CodecOperation::WorldTextures, reason));
     }
 
@@ -388,7 +416,30 @@ impl Codec<'_>
             .transpose();
     }
 
-    fn ask(&self, operation: CodecOperation, fields: Fields<'_>) -> Result<Answer, PluginError>
+    /// What the module finds in one of the files it has to look through. It is made again only
+    /// for another file, or when the module says that it would make another one.
+    fn survey(&self, wanted: &SurveysWanted, number: usize) -> Result<Vec<u8>, PluginError>
+    {
+        let invalid = |reason: String| return self.invalid(CodecOperation::World, reason);
+        let place = self.kept_in.as_deref().map(|kept_in| return Place::of_survey(kept_in, (self.id, &wanted.form), number));
+        let folder = ReadableFolder::plain(self.install_root);
+        if let Some(kept) = place.as_ref().and_then(|place| return place.read(folder))
+        {
+            let kept = Answer::Kept(kept);
+            return world_scene::decode_survey(kept.text(), kept.memory()).map_err(invalid);
+        }
+        let (_, input) = self.request(CodecOperation::World, Fields { survey: Some(number), ..Fields::default() })?;
+        let run = self.run(CodecOperation::World, &input, None)?;
+        let survey = world_scene::decode_survey(&run.text, run.memory()).map_err(invalid)?;
+        if let Some(place) = place
+        {
+            place.keep(&run);
+        }
+        return Ok(survey);
+    }
+
+    /// The text of a request, with the label for messages about it.
+    fn request(&self, operation: CodecOperation, fields: Fields<'_>) -> Result<(String, String), PluginError>
     {
         let request = Request {
             contract: MODULE_CONTRACT.to_string(),
@@ -399,6 +450,18 @@ impl Codec<'_>
         let label = self.label();
         let input = serde_json::to_string(&request)
             .map_err(|reason| return module_error(&label, format!("cannot encode request: {reason}")))?;
+        return Ok((label, input));
+    }
+
+    fn run(&self, operation: CodecOperation, input: &str, surveys: Option<&Surveys>) -> Result<ModuleRun, PluginError>
+    {
+        let call = ModuleCall { label: &self.label(), operation: operation.id(), folder: ReadableFolder::plain(self.install_root), input, surveys };
+        return execute_module(self.module, self.contract, call);
+    }
+
+    fn ask(&self, operation: CodecOperation, fields: Fields<'_>) -> Result<Answer, PluginError>
+    {
+        let (_, input) = self.request(operation, fields)?;
         let folder = ReadableFolder::plain(self.install_root);
         let place = self.kept_in.as_deref().filter(|_| return is_kept(operation));
         let place = place.and_then(|kept_in| return Place::of(kept_in, (self.module, self.contract), (self.id, operation), &input));
@@ -406,7 +469,7 @@ impl Codec<'_>
         {
             return Ok(Answer::Kept(kept));
         }
-        let run = execute_module(self.module, self.contract, ModuleCall { label: &label, operation: operation.id(), folder, input: &input })?;
+        let run = self.run(operation, &input, None)?;
         if let Some(place) = place
         {
             place.keep(&run);

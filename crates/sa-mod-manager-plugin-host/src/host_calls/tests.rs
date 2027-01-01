@@ -119,6 +119,7 @@ fn sandboxed_modules_can_use_range_reads_sizes_and_directory_listing()
             operation: "source_identity",
             folder: ReadableFolder::plain(&root),
             input: "{}",
+            surveys: None,
         },
     )
     .expect("sandboxed filesystem calls execute");
@@ -164,12 +165,13 @@ fn a_module_gets_a_packed_part_of_a_file_unpacked()
     let length = u8::try_from(answer.len().checked_sub(13).expect("it is long")).expect("it is short");
     let lz4 = [&[0xf0, length, b'n', b'o'], answer.as_bytes()].concat();
     let zlib = miniz_oxide::deflate::compress_to_vec_zlib(answer.as_bytes(), 6);
-    for (number, kind, contract, packed) in [(1, ("read_unpacked_range", ""), "1.1", zlib), (2, ("read_lz4_range", "(i64.const 2)"), "1.2", lz4)]
+    let raw = miniz_oxide::deflate::compress_to_vec(&[b"no", answer.as_bytes()].concat(), 6);
+    for (number, kind, contract, packed) in [(1, ("read_unpacked_range", ""), "1.1", zlib), (2, ("read_lz4_range", "(i64.const 2)"), "1.2", lz4), (3, ("read_deflate_range", "(i64.const 2)"), "1.3", raw)]
     {
         std::fs::write(root.join("packed.bin"), [b"\xf0ont ".to_vec(), packed.clone(), b"behind".to_vec()].concat()).expect("write fixture file");
         let module_path = root.join(format!("unpack-{number}.wasm"));
         std::fs::write(&module_path, wat::parse_str(unpacking_module(kind, packed.len(), answer.len())).expect("compile fixture module")).expect("write fixture module");
-        let call = ModuleCall { label: "test codec", operation: "source_identity", folder: ReadableFolder::plain(&root), input: "{}" };
+        let call = ModuleCall { label: "test codec", operation: "source_identity", folder: ReadableFolder::plain(&root), input: "{}", surveys: None };
         assert_eq!(execute_module(&module_path, contract, call).expect("it unpacks").text, answer);
     }
     std::fs::remove_dir_all(&root).expect("remove fixture root");
@@ -280,6 +282,7 @@ fn sandboxed_modules_can_hash_files_and_scan_sha256_windows()
             operation: "source_identity",
             folder: ReadableFolder::plain(&root),
             input: "{}",
+            surveys: None,
         },
     )
     .expect("sandboxed hash calls execute");

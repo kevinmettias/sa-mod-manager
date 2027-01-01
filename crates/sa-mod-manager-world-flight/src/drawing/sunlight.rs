@@ -1,6 +1,6 @@
 //! The world as the sun sees it, which says where its light does not reach.
 
-use sa_mod_manager_world_scene::{Sky, World};
+use sa_mod_manager_world_scene::World;
 
 use crate::camera::{Camera, across, along, columns, straight};
 
@@ -108,7 +108,7 @@ pub(crate) fn corners_of(world: &World) -> ([f32; 2], [f32; 2])
     let mut corners = ([f32::MAX; 2], [f32::MIN; 2]);
     for placed in world.placed.iter().chain(&world.far)
     {
-        let reach = usize::try_from(placed.model).ok().and_then(|model| return world.models.get(model)).map_or(0.0, |model| return model.reach);
+        let reach = usize::try_from(placed.model).ok().and_then(|model| return world.models.get(model)).map_or(0.0, |model| return placed.reaching(model.reach));
         for ((least, most), own) in corners.0.iter_mut().zip(&mut corners.1).zip(placed.place)
         {
             (*least, *most) = (least.min(own - reach), most.max(own + reach));
@@ -121,6 +121,7 @@ pub(crate) fn corners_of(world: &World) -> ([f32; 2], [f32; 2])
 mod tests
 {
     use super::*;
+    use sa_mod_manager_world_scene::Sky;
 
     fn put_through([first, second, third, fourth]: [[f32; 4]; 4], place: [f32; 3]) -> [f32; 3]
     {
@@ -152,7 +153,7 @@ mod tests
     fn a_world_reaches_as_far_as_its_things()
     {
         use sa_mod_manager_world_scene::{Model, Placed};
-        let placed = |x: f32| return Placed { model: 0, place: [x, 7.0, 0.0], turn: [0.0, 0.0, 0.0, 1.0] };
+        let placed = |x: f32| return Placed { model: 0, place: [x, 7.0, 0.0], ..Placed::default() };
         let world = World { models: vec![Model { reach: 10.0, ..Model::default() }], placed: vec![placed(-100.0)], far: vec![placed(50.0)], ..World::default() };
         assert_eq!(corners_of(&world), ([-110.0, -3.0], [60.0, 17.0]));
         assert_eq!(corners_of(&World::default()), ([0.0; 2], [1.0; 2]));

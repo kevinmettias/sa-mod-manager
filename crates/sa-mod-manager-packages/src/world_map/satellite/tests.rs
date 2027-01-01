@@ -44,7 +44,7 @@ impl WorldFiles for Plain
     fn world(&self) -> Result<Option<World>, AppError>
     {
         let model = |shape: &str, reach: f32| return Model { shape: shape.to_string(), reach, ..Model::default() };
-        let placed = |model: u32, place: [f32; 3]| return Placed { model, place, turn: [0.0, 0.0, 0.0, 1.0] };
+        let placed = |model: u32, place: [f32; 3]| return Placed { model, place, ..Placed::default() };
         let world = World {
             models: vec![model("plain", 1000.0), model("square", 150.0)],
             placed: vec![placed(0, [0.0; 3]), placed(1, [100.0, 200.0, 1.0])],
@@ -64,7 +64,7 @@ impl WorldFiles for Plain
         return Ok(Some(names.iter().map(shape).collect()));
     }
 
-    fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    fn textures(&self, names: &[&str], _: Option<u32>) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
     {
         return Ok(Some(names.iter().map(|_| return Vec::new()).collect()));
     }
@@ -117,7 +117,7 @@ impl WorldFiles for Hall
     fn world(&self) -> Result<Option<World>, AppError>
     {
         let model = |shape: &str| return Model { shape: shape.to_string(), textures: "doors walls".to_string(), reach: 300.0, ..Model::default() };
-        let placed = |model: u32| return Placed { model, place: [0.0; 3], turn: [0.0, 0.0, 0.0, 1.0] };
+        let placed = |model: u32| return Placed { model, ..Placed::default() };
         return Ok(Some(World { models: vec![model("hall"), model("simple")], placed: vec![placed(0)], near_only: 1, far: vec![placed(1)], ..World::default() }));
     }
 
@@ -135,7 +135,7 @@ impl WorldFiles for Hall
         return Ok(Some(names.iter().map(shape).collect()));
     }
 
-    fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    fn textures(&self, names: &[&str], _: Option<u32>) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
     {
         let set = |name: &&str| return vec![if *name == "walls" { see_through("wall", [200, 30, 30]) } else { see_through("door", [30, 30, 200]) }];
         return Ok(Some(names.iter().map(set).collect()));
@@ -152,6 +152,51 @@ fn from_afar_the_simple_version_is_seen_and_a_texture_comes_from_the_nearest_pla
     assert!(green > red && green > blue, "its own texture, and no hole in it: {red} {green} {blue}");
     let [red, green, blue] = point_at(&hall, hall.pyramid().finest(), [20.0, 20.0]);
     assert!(red > green && red > blue, "the one of the second set: {red} {green} {blue}");
+}
+
+/// A red hall, a green version of it that names it as what it stands for, and above both a blue
+/// one for the whole district. Far away, and not in the picture, stand more that wear the same.
+struct District
+{
+    asked: Arc<Mutex<Vec<String>>>,
+}
+
+impl WorldFiles for District
+{
+    fn world(&self) -> Result<Option<World>, AppError>
+    {
+        let models = ["hall", "simple", "district", "elsewhere"].map(|shape| return Model { shape: shape.to_string(), reach: 300.0, ..Model::default() }).to_vec();
+        let placed = |model: u32, height: f32, simple: Option<u32>| return Placed { model, place: [0.0, 0.0, height], simple, ..Placed::default() };
+        let elsewhere = Placed { place: [90_000.0, 0.0, 0.0], ..placed(3, 0.0, None) };
+        return Ok(Some(World { models, placed: vec![placed(0, 0.0, Some(1))], near_only: 1, far: vec![placed(2, 20.0, None), placed(1, 10.0, Some(0)), elsewhere], ..World::default() }));
+    }
+
+    fn shapes(&self, names: &[&str], _: f32) -> Result<Option<Vec<Shape>>, AppError>
+    {
+        self.asked.lock().expect("nobody failed").extend(names.iter().map(|name| return (*name).to_string()));
+        let color = |name: &str| return match name { "hall" => [200, 30, 30, 255], "simple" => [30, 200, 30, 255], _ => [30, 30, 200, 255] };
+        return Ok(Some(names.iter().map(|name| return square(200.0, color(name))).collect()));
+    }
+
+    fn textures(&self, names: &[&str], _: Option<u32>) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    {
+        return Ok(Some(names.iter().map(|_| return Vec::new()).collect()));
+    }
+}
+
+#[test]
+fn of_versions_that_lie_over_each_other_only_the_closest_one_is_painted()
+{
+    let folder = test_fixture_root("satellite-district");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let district = Satellite::over(Box::new(District { asked: Arc::clone(&asked) }), "files 1", &source(), &folder, [600, 600]).expect("it opens");
+    assert_eq!(district.world().expect("it is read").far.len(), 3, "whoever draws it otherwise gets all of them");
+    district.make(&|_| return true).expect("it is painted");
+    let [red, green, blue] = point_at(&district, district.whole_level(), [20.0, 20.0]);
+    assert!(green > red && green > blue, "{red} {green} {blue}");
+    assert!(!asked.lock().expect("nobody failed").iter().any(|name| return name == "elsewhere" || name == "district"), "what is not in the picture is not read for it");
+    let [red, green, blue] = point_at(&district, district.pyramid().finest(), [20.0, 20.0]);
+    assert!(red > green && red > blue, "close by it is there itself: {red} {green} {blue}");
 }
 
 #[test]
@@ -180,6 +225,19 @@ fn the_world_lies_under_the_map_in_every_size_and_is_painted_once()
 }
 
 #[test]
+fn the_closest_tiles_add_detail_without_enlarging_the_overview()
+{
+    let map = Pyramid::of([2048, 3072], 9000.0, CLOSEST_STEP);
+    assert_eq!(map.level_size(Pyramid::BASE_LEVEL), [2048, 3072]);
+    assert_eq!(map.level_size(map.finest()), [524_288, 786_432]);
+    assert_eq!(map.level_size(map.coarsest()), [256, 384]);
+    let folder = test_fixture_root("satellite-scale");
+    let (plain, _) = satellite(&folder, "same", true);
+    assert_eq!(plain.pyramid().level_size(plain.whole_level()), [1200, 1200]);
+    assert_eq!(plain.pyramid().level_size(plain.pyramid().finest()), [76_800, 76_800]);
+}
+
+#[test]
 fn what_is_seen_from_close_by_is_painted_when_it_is_asked_for()
 {
     let folder = test_fixture_root("satellite-close");
@@ -191,6 +249,30 @@ fn what_is_seen_from_close_by_is_painted_when_it_is_asked_for()
     let (again, asked) = satellite(&folder, "files 1", true);
     assert!(is_red(&again, finest, [20.0, 120.0]));
     assert_eq!(asked.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn a_cache_only_read_never_renders_and_a_damaged_tile_can_be_replaced()
+{
+    let folder = test_fixture_root("satellite-saved-only");
+    let (first, asked) = satellite(&folder, "one", true);
+    let place = TilePlace { level: first.pyramid().finest(), column: 1, row: 1 };
+    assert!(!first.has_saved_tile(place));
+    assert!(first.saved_tile(place).is_none());
+    assert_eq!(asked.load(Ordering::Relaxed), 0);
+    first.tile(place).expect("paint").expect("on map");
+    assert!(first.has_saved_tile(place));
+
+    let (again, asked) = satellite(&folder, "one", true);
+    assert!(again.has_saved_tile(place));
+    assert!(again.saved_tile(place).is_some());
+    again.tiles.keep(place, &Piece { width: 1, height: 1, points: vec![[0; 3]] }).expect("short tile");
+    assert!(again.saved_tile(place).is_none());
+    assert!(!again.has_saved_tile(place));
+    assert_eq!(asked.load(Ordering::Relaxed), 0);
+    again.tile(place).expect("replace").expect("on map");
+    assert!(again.has_saved_tile(place));
+    assert!(asked.load(Ordering::Relaxed) > 0);
 }
 
 #[test]
@@ -258,6 +340,64 @@ fn squares_beside_each_other_are_painted_after_each_other()
     let mut places: Vec<[usize; 2]> = (0..4).flat_map(|row| return (0..4).map(move |column| return [column, row])).collect();
     places.sort_by_key(|place| return along_a_z(*place));
     assert_eq!(places.get(..8), Some([[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [3, 0], [2, 1], [3, 1]].as_slice()));
+}
+
+#[test]
+fn neighbouring_renders_share_texture_reads_even_when_their_sets_only_overlap()
+{
+    use sa_mod_manager_world_view::Solids;
+    use std::sync::Barrier;
+
+    struct Street
+    {
+        start: Barrier,
+        seen: Mutex<Vec<String>>,
+    }
+
+    impl WorldFiles for Street
+    {
+        fn world(&self) -> Result<Option<World>, AppError>
+        {
+            return Ok(None);
+        }
+
+        fn shapes(&self, _: &[&str], _: f32) -> Result<Option<Vec<Shape>>, AppError>
+        {
+            self.start.wait();
+            return Ok(Some(vec![square(2.0, [255; 4])]));
+        }
+
+        fn textures(&self, names: &[&str], _: Option<u32>) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+        {
+            // Each parallel request also has to cope with a partial reply.
+            let names = names.iter().take(3);
+            let mut seen = self.seen.lock().expect("reads");
+            let answer = names.map(|name| {
+                seen.push(name.to_string());
+                return Vec::new();
+            }).collect();
+            return Ok(Some(answer));
+        }
+    }
+
+    let shared = (0..60).map(|index| return index.to_string()).collect::<Vec<_>>().join(" ");
+    let models = ["east", "west"].iter().map(|name| return Model { textures: format!("{shared} {name}"), ..Model::default() }).collect();
+    let world = SortedWorld::of(Arc::new(World { models, ..World::default() }), true);
+    let files = Street { start: Barrier::new(2), seen: Mutex::default() };
+    let (shelf, readers) = (Mutex::default(), Readers::default());
+    let read = |model| {
+        let hands = shelf::Hands::new((&world, Wanted::OnePlace), (&shelf, &readers), &files);
+        assert!(hands.solids(&[model], 0.0).first().is_some_and(Option::is_some));
+    };
+    std::thread::scope(|scope| {
+        scope.spawn(|| read(0));
+        read(1);
+    });
+    let mut seen = files.seen.into_inner().expect("textures");
+    assert_eq!(seen.len(), 62);
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 62);
 }
 
 #[test]

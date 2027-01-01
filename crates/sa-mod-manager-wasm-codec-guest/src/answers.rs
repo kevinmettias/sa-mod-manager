@@ -84,6 +84,21 @@ pub fn world_response(world: &World) -> Value
     return json!({ "world": left_for_host(world.to_bytes()) });
 }
 
+/// Answer `world` with the wish to be asked about `count` files one by one first. `form` has
+/// to be another text whenever a survey of the same file would come out otherwise: the host
+/// keeps them for longer than this module.
+pub fn surveys_wanted(count: usize, form: &str) -> Value
+{
+    return json!({ "surveys": { "count": count, "form": form } });
+}
+
+/// Answer the question for one survey, in bytes that only this module has to understand.
+/// [`crate::host_files::survey`] gives them back.
+pub fn survey_response(survey: Vec<u8>) -> Value
+{
+    return json!({ "survey": left_for_host(survey) });
+}
+
 /// Answer `world_shapes`, with one for each name that was asked for.
 pub fn shapes_response(shapes: &[Shape]) -> Value
 {

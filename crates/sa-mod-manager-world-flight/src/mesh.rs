@@ -28,6 +28,9 @@ pub(crate) enum Cover
     Solid,
     /// Its texture has holes, as leaves and fences have.
     Holed,
+    /// Solid texture blended by vertex weights over its base surface.
+    /// Keep the surface order ahead of texture-page batching.
+    Layer(u32),
     /// It is thin like glass, or fades out.
     Thin,
 }
@@ -167,6 +170,7 @@ pub(crate) fn cover_of(shape: &Shape, face: &Face, skin: Skin) -> Cover
     let is_solid = at(&shape.surfaces, face.surface).is_some_and(|surface| return surface.is_solid);
     return match skin.clear
     {
+        _ if is_thin && is_solid => Cover::Layer(face.surface),
         Clear::Softly if !is_solid => Cover::Thin,
         _ if is_thin => Cover::Thin,
         Clear::InHoles if !is_solid => Cover::Holed,
@@ -233,6 +237,22 @@ mod tests
         let steep = Mesh::of(&fold(4.0), &[skin(0, false); 2]);
         assert_eq!(upright(&steep).iter().filter(|up| return **up == 0).count(), 2, "the flat square does not bend with the larger one beside it");
         assert_eq!(upright(&steep).len(), 8, "each square has its own corners, and its triangles share them");
+    }
+
+    #[test]
+    fn ground_weights_take_precedence_over_texture_holes_and_page_order()
+    {
+        let mut shape = fold(0.0);
+        for surface in &mut shape.surfaces
+        {
+            surface.is_solid = true;
+        }
+        for color in &mut shape.light
+        {
+            color[3] = 120;
+        }
+        let mesh = Mesh::of(&shape, &[skin(5, true), skin(2, false)]);
+        assert_eq!(mesh.parts.iter().map(|part| return part.cover).collect::<Vec<_>>(), [Cover::Layer(0), Cover::Layer(1)]);
     }
 
     #[test]

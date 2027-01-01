@@ -1,18 +1,17 @@
 //! The textures of the world of GTA V, from the texture dictionaries (`.ytd`) of the game's
 //! own install, in the layout of GTA V Enhanced noted in `docs/formats/gta-v-save.md`,
 //! "What the archives of the Enhanced edition hold". A dictionary is read as the radar tiles
-//! are, with a list of textures instead of one.
+//! are, with a list of textures instead of one. Names are taken in small letters: a material
+//! and a dictionary can write the same one differently.
 
-use miniz_oxide::inflate::decompress_to_vec_with_limit;
+use sa_mod_manager_world_scene::{PackedTexture, PixelForm};
 
 use super::pixels::{PixelFormat, decode_blocks};
-use super::placements::{Placement, placements_in};
-use super::resource::{RESOURCE_HEADER, inflate_resource, SYSTEM_PAGE, TextureData, inflate_prefix, system_offset};
+use super::resource::{SYSTEM_PAGE, TextureData, system_offset};
 use crate::{read_u16_le, read_u32_le};
 
-/// The first number of an unpacked texture dictionary of the Enhanced edition, and the one
-/// after it that every resource has.
-const DICTIONARY: u32 = 0x4068_c308;
+/// The first number of an unpacked texture dictionary of the Enhanced edition.
+pub(super) const DICTIONARY: u32 = 0x4068_c308;
 /// Where the list of textures is, and how many it holds.
 const TEXTURE_LIST: usize = 0x30;
 const TEXTURE_COUNT: usize = 0x38;
@@ -27,263 +26,255 @@ const BLOCK_BYTES: usize = 0x0c;
 const WIDTH: usize = 0x18;
 const HEIGHT: usize = 0x1a;
 const FORMAT: usize = 0x1f;
+const LEVELS: usize = 0x22;
 const DATA_POINTER: usize = 0x38;
 /// The segment a texture's pixels lie in, and what of the pointer is the offset in it.
 const GRAPHICS_SEGMENT: u32 = 6;
 const OFFSET_IN_SEGMENT: u32 = 0x0fff_ffff;
-/// The side of a block of pixels the formats are made of.
-const BLOCK_SIDE: usize = 4;
 /// How many textures one dictionary may hold, and the largest side of one.
 const MOST_TEXTURES: usize = 4096;
-const MOST_SIDE: usize = 4096;
-/// How much of an archive is looked at in one go, a multiple of the 512 bytes a resource
-/// starts on, and how much of one resource is read.
-const CHUNK: usize = 4 * 1024 * 1024;
-const MOST_PACKED: usize = 8 * 1024 * 1024;
-const MOST_INFLATED: usize = 8 * 1024 * 1024;
+const MOST_SIDE: u32 = 4096;
+/// A texture is handed over no larger than this along a side. The sheets of whole districts
+/// have up to this, and of the few larger ones nobody makes out more from above.
+const LONGEST_SIDE: u32 = 1024;
+/// How far a resource of the world may unpack. The largest dictionaries of the game have 73 MiB,
+/// and the one with the sheets of its streets has 68.
+pub const DICTIONARY_LIMIT: usize = 128 * 1024 * 1024;
 
-/// One texture of the world: its name, its size and its pixels as red, green, blue and alpha,
-/// row by row from the upper left.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WorldTexture
+/// How the pixels of a texture are kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stored
 {
-    pub name: String,
-    pub width: u32,
-    pub height: u32,
-    pub rgba: Vec<u8>,
-    /// Which dictionary of the scan it was found in, counting from 0; 0 for a single dictionary
-    /// read by itself.
-    pub dictionary: u32,
-    /// The blocks of its largest level as the game keeps them, and their form.
-    pub packed: Vec<u8>,
-    pub form: BlockForm,
-    /// The 512-byte block of the archive where its dictionary resource lies; 0 for a dictionary
-    /// read by itself.
-    pub block: u64,
+    Blocks(PixelForm),
+    /// One byte a pixel, which says how much black ink is there.
+    Ink,
+    /// Four bytes a pixel, red or blue first.
+    Rgba,
+    Bgra,
 }
 
-/// How the blocks of a texture are packed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BlockForm
+impl Stored
 {
-    /// Four by four pixels in eight bytes.
-    Bc1,
-    /// The same in sixteen bytes, with how solid each pixel is.
-    Bc3,
+    /// The form a texture record's DXGI code names.
+    fn from_code(code: u8) -> Option<Self>
+    {
+        return match code
+        {
+            71 | 72 => Some(Self::Blocks(PixelForm::Dxt1)),
+            74 | 75 => Some(Self::Blocks(PixelForm::Dxt3)),
+            77 | 78 => Some(Self::Blocks(PixelForm::Dxt5)),
+            65 => Some(Self::Ink),
+            28 | 29 => Some(Self::Rgba),
+            87 | 91 => Some(Self::Bgra),
+            _ => None,
+        };
+    }
+
+    /// The bytes of one of the units that a record counts: a block, or a pixel.
+    fn unit(self) -> usize
+    {
+        return match self
+        {
+            Self::Blocks(PixelForm::Dxt1) => 8,
+            Self::Blocks(_) => 16,
+            Self::Ink => 1,
+            Self::Rgba | Self::Bgra => 4,
+        };
+    }
+
+    fn bytes_of(self, [width, height]: [u32; 2]) -> usize
+    {
+        return match self
+        {
+            Self::Blocks(form) => form.bytes_of(width, height),
+            Self::Ink => PixelForm::Bgra.bytes_of(width, height) / 4,
+            Self::Rgba | Self::Bgra => PixelForm::Bgra.bytes_of(width, height),
+        };
+    }
 }
 
 /// What a texture record says, before its pixels are read.
 struct TextureInfo
 {
     name: String,
-    width: usize,
-    height: usize,
-    format: PixelFormat,
-    level_bytes: usize,
+    sides: [u32; 2],
+    stored: Stored,
+    /// How many sizes there are, each half as large as the one before, one behind the other.
+    levels: u32,
+    /// The bytes of all of them, and where they begin in the graphics segment.
+    bytes: usize,
     data_start: usize,
 }
 
-/// The textures of one texture dictionary, unpacked. Anything that does not read as a texture
-/// of the Enhanced edition is left out.
-#[must_use]
-pub fn read_texture_dictionary(bytes: &[u8]) -> Vec<WorldTexture>
+impl TextureInfo
 {
-    let mut found = Vec::new();
-    for (graphics, info) in textures_of(bytes)
+    fn side_of(&self, level: u32) -> [u32; 2]
     {
-        if let Some(texture) = decode(bytes, graphics, info, 0, 0)
-        {
-            found.push(texture);
-        }
-    }
-    return found;
-}
-
-/// Read from one archive every texture whose name `wanted` lets through, each decoded once.
-/// The archive is scanned block by block: the index is not needed, and a stream of any deflate
-/// kind is taken, as for the radar tiles (where the test is stricter, because a tile is looked
-/// for by one texture and here every dictionary may be wanted).
-#[must_use]
-pub fn read_archive_textures(archive_size: u64, read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>, wanted: &mut dyn FnMut(&str) -> bool) -> Vec<WorldTexture>
-{
-    let mut found = Vec::new();
-    let mut dictionary = 0u32;
-    scan_dictionaries(archive_size, read, &mut |block, bytes| {
-        for (graphics, info) in textures_of(bytes)
-        {
-            if wanted(&info.name)
-                && let Some(texture) = decode(bytes, graphics, info, dictionary, block)
-            {
-                found.push(texture);
-            }
-        }
-        dictionary = dictionary.saturating_add(1);
-    });
-    return found;
-}
-
-/// The names of every texture in the dictionaries of an archive, without their pixels.
-#[must_use]
-pub fn read_archive_texture_names(archive_size: u64, read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>) -> Vec<String>
-{
-    let mut found = Vec::new();
-    scan_dictionaries(archive_size, read, &mut |_, bytes| {
-        for (_, info) in textures_of(bytes)
-        {
-            found.push(info.name);
-        }
-    });
-    return found;
-}
-
-/// Give every unpacked texture dictionary of the archive to `visit`, one after the other.
-fn scan_dictionaries(archive_size: u64, read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>, visit: &mut dyn FnMut(u64, &[u8]))
-{
-    let mut base = 0u64;
-    while base < archive_size
-    {
-        let Some(chunk) = read(base, CHUNK + 1024) else
-        {
-            break;
-        };
-        let mut at = 0usize;
-        while at.saturating_add(512) <= chunk.len().min(CHUNK)
-        {
-            let head = chunk.get(at.saturating_add(RESOURCE_HEADER)..at.saturating_add(512)).map_or_else(Vec::new, |raw| return prefix(raw, 0x20));
-            let kind = read_u32_le(&head, 0);
-            let version = read_u32_le(&head, 4);
-            if kind == Some(DICTIONARY) && version == Some(1)
-                && let Some(packed) = read(base.saturating_add(at as u64).saturating_add(RESOURCE_HEADER as u64), MOST_PACKED)
-                && let Ok(bytes) = decompress_to_vec_with_limit(&packed, MOST_INFLATED)
-            {
-                visit(base.saturating_add(at as u64), &bytes);
-            }
-            at = at.saturating_add(512);
-        }
-        base = base.saturating_add(CHUNK as u64);
+        return self.sides.map(|side| return side.checked_shr(level).unwrap_or(0).max(1));
     }
 }
 
-/// The first number of an unpacked map file resource of the Enhanced edition.
-const MAP_RESOURCE: u32 = 0x4069_b018;
-
-/// A texture found by the one scan of an archive: its name, and the 512-byte block where its
-/// dictionary resource lies.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TextureAt
+/// How much of an unpacked dictionary says what is in it; the pixels come behind that.
+/// `None` for anything else. From its beginning alone this is how much more has to be unpacked
+/// to tell: the count of its pages can lie behind the first one.
+pub(super) fn bytes_of_list(bytes: &[u8]) -> Option<usize>
 {
-    pub name: String,
-    pub block: u64,
-}
-
-/// What one pass over an archive finds: the things and parking places that its map files
-/// place, and the names of all textures in its dictionaries, each once.
-#[derive(Default)]
-pub struct ArchiveScan
-{
-    pub placements: Vec<Placement>,
-    pub textures: Vec<TextureAt>,
-}
-
-/// Scan an archive once, block by block: map files give what they place, dictionaries the
-/// names of their textures (no pixels are decoded here), and every other kind of data is
-/// passed over.
-#[must_use]
-pub fn scan_archive(archive_size: u64, read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>) -> ArchiveScan
-{
-    let mut scan = ArchiveScan::default();
-    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let mut base = 0u64;
-    while base < archive_size
+    if read_u32_le(bytes, 0)? != DICTIONARY
     {
-        let Some(chunk) = read(base, CHUNK + 1024) else
-        {
-            break;
-        };
-        let mut at = 0usize;
-        while at.saturating_add(512) <= chunk.len().min(CHUNK)
-        {
-            let head = chunk.get(at.saturating_add(RESOURCE_HEADER)..at.saturating_add(512)).map_or_else(Vec::new, |raw| return prefix(raw, 0x20));
-            let kind = read_u32_le(&head, 0);
-            let block = base.saturating_add(at as u64);
-            if matches!(kind, Some(DICTIONARY | MAP_RESOURCE)) && read_u32_le(&head, 4) == Some(1)
-                && let Some(packed) = read(block.saturating_add(RESOURCE_HEADER as u64), MOST_PACKED)
-                && let Ok(bytes) = decompress_to_vec_with_limit(&packed, MOST_INFLATED)
-            {
-                if kind == Some(MAP_RESOURCE)
-                {
-                    scan.placements.extend(placements_in(&bytes));
-                }
-                else
-                {
-                    for (_, info) in textures_of(&bytes)
-                    {
-                        let lower = info.name.to_ascii_lowercase();
-                        if seen.insert(lower)
-                        {
-                            scan.textures.push(TextureAt { name: info.name, block });
-                        }
-                    }
-                }
-            }
-            at = at.saturating_add(512);
-        }
-        base = base.saturating_add(CHUNK as u64);
+        return None;
     }
-    return scan;
-}
-
-/// Read the textures named by `wanted` from the dictionary resource on the 512-byte `block`
-/// of an archive, as the archive scan meets it.
-#[must_use]
-pub fn textures_in_dictionary_at(archive_size: u64, read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>, block: u64, wanted: &mut dyn FnMut(&str) -> bool) -> Vec<WorldTexture>
-{
-    if block >= archive_size
+    let count_at = system_offset(bytes, PAGES_POINTER)?.checked_add(PAGES_COUNT)?;
+    let Some(pages) = bytes.get(count_at) else
     {
-        return Vec::new();
-    }
-    let Some(bytes) = inflate_resource(read, block) else
-    {
-        return Vec::new();
+        return count_at.checked_add(1)?.checked_next_multiple_of(SYSTEM_PAGE);
     };
-    return textures_of(&bytes)
-        .into_iter()
-        .filter(|(_, info)| return wanted(&info.name))
-        .filter_map(|(graphics, info)| return decode(&bytes, graphics, info, 0, block))
-        .collect();
+    return Some(usize::from((*pages).max(1)).saturating_mul(SYSTEM_PAGE));
 }
 
-fn prefix(packed: &[u8], limit: usize) -> Vec<u8>
+/// The names of the textures of a dictionary and how many pixels each has, from as much of it
+/// as [`bytes_of_list`] says.
+pub(super) fn listed_textures(bytes: &[u8]) -> Vec<(String, u32)>
 {
-    return inflate_prefix(packed, limit);
+    return infos(bytes).map(|info| return (info.name, info.sides[0].saturating_mul(info.sides[1]))).collect();
 }
 
-/// The textures of one unpacked dictionary that read as such, each with where the graphics
-/// segment its pixels are cut from begins.
-fn textures_of(bytes: &[u8]) -> Vec<(usize, TextureInfo)>
+fn infos(bytes: &[u8]) -> impl Iterator<Item = TextureInfo>
 {
-    let mut found = Vec::new();
-    if read_u32_le(bytes, 0).unwrap_or(0) != DICTIONARY
-    {
-        return found;
-    }
-    let Some(list) = system_offset(bytes, TEXTURE_LIST) else
-    {
-        return found;
-    };
+    let list = if read_u32_le(bytes, 0) == Some(DICTIONARY) { system_offset(bytes, TEXTURE_LIST) } else { None };
     let count = usize::from(read_u16_le(bytes, TEXTURE_COUNT).unwrap_or(0)).min(MOST_TEXTURES);
-    let pages = system_offset(bytes, PAGES_POINTER).and_then(|at| return bytes.get(at.checked_add(PAGES_COUNT)?)).copied().unwrap_or(1);
-    let graphics = usize::from(pages.max(1)).saturating_mul(SYSTEM_PAGE);
-    let graphics_len = bytes.len().saturating_sub(graphics);
-    for record_at in (0..count).filter_map(|number| return system_offset(bytes, list.checked_add(number.checked_mul(8)?)?))
+    return (0..count).filter_map(move |number| return info_at(bytes, system_offset(bytes, list?.checked_add(number.checked_mul(8)?)?)?));
+}
+
+/// Take just the requested sheets out of an unpacked dictionary, of which `read` gives so many
+/// bytes from a place on: a large one has seventy megabytes, and a sheet less than one. `wanted`
+/// gets names in small letters, and sizes with a side longer than `longest` are left out where
+/// there are others.
+#[must_use]
+pub fn packed_textures(read: &mut dyn FnMut(usize, usize) -> Option<Vec<u8>>, wanted: &mut dyn FnMut(&str) -> bool, longest: Option<u32>) -> Vec<PackedTexture>
+{
+    let mut list = read(0, SYSTEM_PAGE).unwrap_or_default();
+    let graphics = loop
     {
-        if let Some(info) = info_at(bytes, record_at)
-            && info.data_start.checked_add(info.level_bytes).is_some_and(|end| return end <= graphics_len)
+        match bytes_of_list(&list)
         {
-            found.push((graphics, info));
+            None => return Vec::new(),
+            Some(length) if length <= list.len() => break length,
+            Some(length) =>
+            {
+                let longer = read(0, length).unwrap_or_default();
+                if longer.len() <= list.len()
+                {
+                    return Vec::new();
+                }
+                list = longer;
+            }
+        }
+    };
+    let found = infos(&list).filter(|info| return wanted(&info.name));
+    return found.filter_map(|info| return packed_at(&mut |start, length| return read(graphics.checked_add(start)?, length), info, longest.unwrap_or(LONGEST_SIDE))).collect();
+}
+
+/// A texture in all of its sizes that are not larger than `longest`, or the smallest one.
+/// `read` gives bytes of the pixels.
+fn packed_at(read: &mut dyn FnMut(usize, usize) -> Option<Vec<u8>>, info: TextureInfo, longest: u32) -> Option<PackedTexture>
+{
+    let skipped = (0..info.levels).find(|level| return info.side_of(*level).into_iter().all(|side| return side <= longest.min(LONGEST_SIDE))).unwrap_or(info.levels.saturating_sub(1));
+    let before: usize = (0..skipped).map(|level| return info.stored.bytes_of(info.side_of(level))).sum();
+    let length = info.bytes.checked_sub(before)?;
+    let data = read(info.data_start.checked_add(before)?, length).filter(|data| return data.len() == length)?;
+    let mut left = data.as_slice();
+    let is_foam = is_beach_foam(&info.name);
+    let (form, is_open) = match info.stored
+    {
+        Stored::Blocks(form) if !is_foam => (form, form != PixelForm::Dxt1),
+        _ => (PixelForm::Bgra, true),
+    };
+    let mut sizes = Vec::new();
+    for level in skipped..info.levels
+    {
+        let sides = info.side_of(level);
+        let Some((own, rest)) = left.split_at_checked(info.stored.bytes_of(sides)) else
+        {
+            break;
+        };
+        left = rest;
+        match info.stored
+        {
+            Stored::Blocks(stored) if is_foam =>
+            {
+                // The smaller ones are made from this one where somebody wants them.
+                sizes.push(foam(stored, sides, own)?);
+                break;
+            }
+            Stored::Blocks(_) | Stored::Bgra => sizes.push(own.to_vec()),
+            Stored::Rgba => sizes.push(with_blue_first(own.to_vec())),
+            Stored::Ink => sizes.push(own.iter().flat_map(|ink| return [0, 0, 0, *ink]).collect()),
         }
     }
-    return found;
+    let [width, height] = info.side_of(skipped);
+    return (!sizes.is_empty()).then_some(PackedTexture { name: info.name, width, height, form, is_open, sizes });
+}
+
+/// A drawable can carry its own diffuse sheets in its shader group: the ones in the first of
+/// these lists. The others are those of the drawables beside it in the same resource.
+/// Its system pages vary in size. Locate the page-aligned graphics segment
+/// from the last mip of all of them, counting all formats including palettes. Only accept a
+/// layout with a nonempty last block and zero padding after it.
+pub(super) fn embedded_textures(bytes: &[u8], dictionaries: &[usize], wanted: &dyn Fn(&str) -> bool) -> Option<Vec<PackedTexture>>
+{
+    let mut selected = Vec::new();
+    let mut end = 0;
+    let mut last_record = 0;
+    for (place, dictionary) in dictionaries.iter().enumerate()
+    {
+        let header = bytes.get(*dictionary..)?;
+        if read_u32_le(header, 0)? != DICTIONARY
+        {
+            return None;
+        }
+        let list = system_offset(header, TEXTURE_LIST)?;
+        let count = usize::from(read_u16_le(header, TEXTURE_COUNT)?);
+        if count == 0 || count > MOST_TEXTURES
+        {
+            return None;
+        }
+        last_record = last_record.max(*dictionary).max(list.checked_add(count.checked_mul(8)?)?);
+        for number in 0..count
+        {
+            let at = system_offset(bytes, list.checked_add(number.checked_mul(8)?)?)?;
+            let record = bytes.get(at..)?;
+            let pointer = read_u32_le(record, DATA_POINTER)?;
+            if pointer >> 28 != GRAPHICS_SEGMENT
+            {
+                return None;
+            }
+            let start = usize::try_from(pointer & OFFSET_IN_SEGMENT).ok()?;
+            let size = read_u32_le(record, BLOCK_COUNT)?.checked_mul(read_u32_le(record, BLOCK_BYTES)?)?;
+            end = end.max(start.checked_add(usize::try_from(size).ok()?)?);
+            last_record = last_record.max(at.checked_add(DATA_POINTER + 8)?);
+            if place == 0
+                && let Some(info) = info_at(bytes, at)
+                && wanted(&info.name)
+            {
+                selected.push(info);
+            }
+        }
+    }
+    if selected.is_empty()
+    {
+        return None;
+    }
+    let used = bytes.iter().rposition(|byte| return *byte != 0)?.checked_add(1)?;
+    let graphics = used.checked_sub(end)?.div_ceil(SYSTEM_PAGE).checked_mul(SYSTEM_PAGE)?;
+    if graphics < last_record || graphics.checked_add(end)? > bytes.len() || graphics.checked_add(end)?.checked_sub(used)? >= 16
+    {
+        return None;
+    }
+    let mut pixels = |start: usize, length: usize| {
+        let start = graphics.checked_add(start)?;
+        return Some(bytes.get(start..start.checked_add(length)?)?.to_vec());
+    };
+    return selected.into_iter().map(|info| return packed_at(&mut pixels, info, LONGEST_SIDE)).collect();
 }
 
 fn info_at(bytes: &[u8], record_at: usize) -> Option<TextureInfo>
@@ -291,117 +282,201 @@ fn info_at(bytes: &[u8], record_at: usize) -> Option<TextureInfo>
     let record = bytes.get(record_at..)?;
     let name_at = system_offset(record, NAME_POINTER)?;
     let name_bytes = bytes.get(name_at..)?.split(|byte| return *byte == 0).next()?;
-    let name = String::from_utf8_lossy(name_bytes).to_string();
-    let width = usize::from(read_u16_le(record, WIDTH)?);
-    let height = usize::from(read_u16_le(record, HEIGHT)?);
-    if width == 0 || height == 0 || width % BLOCK_SIDE != 0 || height % BLOCK_SIDE != 0 || width > MOST_SIDE || height > MOST_SIDE
+    let name = String::from_utf8_lossy(name_bytes).to_ascii_lowercase();
+    let sides = [u32::from(read_u16_le(record, WIDTH)?), u32::from(read_u16_le(record, HEIGHT)?)];
+    let stored = Stored::from_code(*record.get(FORMAT)?)?;
+    let is_whole = |side: &u32| return matches!(stored, Stored::Blocks(_)) && side.checked_rem(4) != Some(0);
+    if sides.iter().any(|side| return *side == 0 || *side > MOST_SIDE) || sides.iter().any(is_whole)
     {
         return None;
     }
-    let format = PixelFormat::from_code(record.get(FORMAT).copied()?)?;
-    let told_blocks = usize::try_from(read_u32_le(record, BLOCK_COUNT)?).ok()?;
+    let told_units = usize::try_from(read_u32_le(record, BLOCK_COUNT)?).ok()?;
     let told_bytes = usize::try_from(read_u32_le(record, BLOCK_BYTES)?).ok()?;
-    let blocks = width.checked_div(BLOCK_SIDE)?.checked_mul(height.checked_div(BLOCK_SIDE)?)?;
-    let level_bytes = blocks.checked_mul(format.block_bytes())?;
-    // The count of blocks covers the smaller levels after the largest one too.
-    if told_bytes != format.block_bytes() || told_blocks < blocks
-    {
-        return None;
-    }
+    let largest = stored.bytes_of(sides);
+    // The count covers the smaller sizes behind the largest one too.
+    let bytes = told_units.checked_mul(told_bytes).filter(|bytes| return told_bytes == stored.unit() && (largest..=DICTIONARY_LIMIT).contains(bytes))?;
     let pointer = read_u32_le(record, DATA_POINTER)?;
     if pointer >> 28 != GRAPHICS_SEGMENT
     {
         return None;
     }
     let data_start = usize::try_from(pointer & OFFSET_IN_SEGMENT).ok()?;
-    return Some(TextureInfo { name, width, height, format, level_bytes, data_start });
+    let levels = u32::from(*record.get(LEVELS)?).clamp(1, MOST_SIDE.ilog2().saturating_add(1));
+    return Some(TextureInfo { name, sides, stored, levels, bytes, data_start });
 }
 
-fn decode(bytes: &[u8], graphics: usize, info: TextureInfo, dictionary: u32, block: u64) -> Option<WorldTexture>
+fn is_beach_foam(name: &str) -> bool
 {
-    let start = graphics.checked_add(info.data_start)?;
-    let packed = bytes.get(start..start.checked_add(info.level_bytes)?)?.to_vec();
-    let form = match info.format
+    return name == "bj_beachfoam01" || name == "bj_beachfoam01_lod";
+}
+
+fn with_blue_first(mut pixels: Vec<u8>) -> Vec<u8>
+{
+    for pixel in pixels.as_chunks_mut::<4>().0
     {
-        PixelFormat::Bc1 => BlockForm::Bc1,
-        PixelFormat::Bc3 => BlockForm::Bc3,
+        pixel.swap(0, 2);
+    }
+    return pixels;
+}
+
+/// Terrain foam stores its mask in red. Preserve the texture's own coverage as well for
+/// distant sheets with a separate alpha channel.
+fn foam(stored: PixelForm, [width, height]: [u32; 2], data: &[u8]) -> Option<Vec<u8>>
+{
+    let format = match stored
+    {
+        PixelForm::Dxt1 => PixelFormat::Bc1,
+        PixelForm::Dxt5 => PixelFormat::Bc3,
+        PixelForm::Dxt3 | PixelForm::Bgra => return None,
     };
-    let rgba = decode_blocks(&TextureData { width: info.width, height: info.height, format: info.format, blocks: packed.clone() })?;
-    return Some(WorldTexture { name: info.name, width: info.width as u32, height: info.height as u32, rgba, dictionary, packed, form, block });
+    let (width, height) = (usize::try_from(width).ok()?, usize::try_from(height).ok()?);
+    let mut pixels = decode_blocks(&TextureData { width, height, format, blocks: data.to_vec() })?;
+    for [red, _, _, alpha] in pixels.as_chunks_mut::<4>().0
+    {
+        *alpha = u8::try_from(u16::from(*alpha).saturating_mul(u16::from(*red)) / 255).unwrap_or(u8::MAX);
+    }
+    return Some(with_blue_first(pixels));
 }
 
 #[cfg(test)]
-mod tests
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+pub(super) mod tests
 {
     use super::*;
 
-    /// An unpacked dictionary of one 4 by 4 texture of one red BC1 block, `name` inside.
-    fn dictionary(name: &str) -> Vec<u8>
+    const RECORD: usize = 0x80;
+
+    /// The sheets of a dictionary that lies there as a whole.
+    pub(in super::super) fn packed_textures_in_bytes(bytes: &[u8], wanted: &mut dyn FnMut(&str) -> bool, longest: Option<u32>) -> Vec<PackedTexture>
     {
-        let mut bytes = vec![0u8; SYSTEM_PAGE + 8];
-        bytes[0..4].copy_from_slice(&DICTIONARY.to_le_bytes());
-        bytes[4..8].copy_from_slice(&1_u32.to_le_bytes());
-        bytes[PAGES_POINTER..PAGES_POINTER + 4].copy_from_slice(&0x5000_0100_u32.to_le_bytes());
-        bytes[0x108] = 1;
-        bytes[TEXTURE_LIST..TEXTURE_LIST + 4].copy_from_slice(&0x5000_0040_u32.to_le_bytes());
-        bytes[TEXTURE_COUNT..TEXTURE_COUNT + 2].copy_from_slice(&1_u16.to_le_bytes());
-        bytes[0x40..0x44].copy_from_slice(&0x5000_0080_u32.to_le_bytes());
-        let record = 0x80;
-        bytes[record + NAME_POINTER..record + NAME_POINTER + 4].copy_from_slice(&0x5000_0200_u32.to_le_bytes());
-        bytes[record + BLOCK_COUNT..record + BLOCK_COUNT + 4].copy_from_slice(&1_u32.to_le_bytes());
-        bytes[record + BLOCK_BYTES..record + BLOCK_BYTES + 4].copy_from_slice(&8_u32.to_le_bytes());
-        bytes[record + WIDTH..record + WIDTH + 2].copy_from_slice(&4_u16.to_le_bytes());
-        bytes[record + HEIGHT..record + HEIGHT + 2].copy_from_slice(&4_u16.to_le_bytes());
-        bytes[record + FORMAT] = 0x47;
-        bytes[record + DATA_POINTER..record + DATA_POINTER + 4].copy_from_slice(&0x6000_0000_u32.to_le_bytes());
+        let mut read = |start: usize, length: usize| return Some(bytes.get(start..)?.iter().take(length).copied().collect());
+        return packed_textures(&mut read, wanted, longest);
+    }
+
+    /// An unpacked dictionary of one 4 by 4 texture of one red BC1 block, `name` inside.
+    pub(in super::super) fn dictionary(name: &str) -> Vec<u8>
+    {
+        let mut bytes = vec![0u8; SYSTEM_PAGE];
+        let mut put = |at: usize, value: u32| bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        put(0, DICTIONARY);
+        put(4, 1);
+        put(PAGES_POINTER, 0x5000_0100);
+        put(0x108, 1);
+        put(TEXTURE_LIST, 0x5000_0040);
+        put(TEXTURE_COUNT, 1);
+        put(0x40, 0x5000_0080);
+        put(RECORD + NAME_POINTER, 0x5000_0200);
+        put(RECORD + BLOCK_COUNT, 1);
+        put(RECORD + BLOCK_BYTES, 8);
+        put(RECORD + WIDTH, 4 | 4 << 16);
+        put(RECORD + DATA_POINTER, 0x6000_0000);
+        bytes[RECORD + FORMAT] = 71;
+        bytes[RECORD + LEVELS] = 1;
         bytes[0x200..0x200 + name.len()].copy_from_slice(name.as_bytes());
         // One BC1 block: colour 0 red (0xF800), colour 1 black, every pixel the first.
-        bytes[SYSTEM_PAGE..SYSTEM_PAGE + 8].copy_from_slice(&[0x00, 0xF8, 0x00, 0x00, 0, 0, 0, 0]);
+        bytes.extend([0x00, 0xF8, 0x00, 0x00, 0, 0, 0, 0]);
         return bytes;
     }
 
-    #[test]
-    fn a_texture_of_a_dictionary_is_read_with_its_pixels()
+    /// The same with a texture of other sides, form and sizes, with these bytes as its pixels.
+    fn with(sides: [u16; 2], (code, unit): (u8, u32), levels: u8, pixels: &[u8]) -> Vec<u8>
     {
-        let found = read_texture_dictionary(&dictionary("hw1_01_superlod"));
+        let mut bytes = dictionary("Sheet");
+        bytes.truncate(SYSTEM_PAGE);
+        bytes[RECORD + WIDTH..RECORD + WIDTH + 2].copy_from_slice(&sides[0].to_le_bytes());
+        bytes[RECORD + HEIGHT..RECORD + HEIGHT + 2].copy_from_slice(&sides[1].to_le_bytes());
+        bytes[RECORD + FORMAT] = code;
+        bytes[RECORD + LEVELS] = levels;
+        bytes[RECORD + BLOCK_COUNT..RECORD + BLOCK_COUNT + 4].copy_from_slice(&(pixels.len() as u32 / unit).to_le_bytes());
+        bytes[RECORD + BLOCK_BYTES..RECORD + BLOCK_BYTES + 4].copy_from_slice(&unit.to_le_bytes());
+        bytes.extend_from_slice(pixels);
+        return bytes;
+    }
+
+    fn only(bytes: &[u8]) -> PackedTexture
+    {
+        let mut found = packed_textures_in_bytes(bytes, &mut |name| return name == "sheet", None);
         assert_eq!(found.len(), 1);
-        assert_eq!((found[0].name.as_str(), found[0].width, found[0].height), ("hw1_01_superlod", 4, 4));
-        assert!(found[0].rgba.chunks_exact(4).all(|pixel| return pixel == [255, 0, 0, 255]), "{:?}", &found[0].rgba[..8]);
+        return found.remove(0);
+    }
+
+    #[test]
+    fn a_texture_is_handed_over_as_it_is_packed_with_its_smaller_sizes()
+    {
+        let pixels: Vec<u8> = [[1; 8]; 4].concat().into_iter().chain([2; 8]).collect();
+        let texture = only(&with([8, 8], (71, 8), 2, &pixels));
+        assert_eq!((texture.width, texture.height, texture.form, texture.is_open), (8, 8, PixelForm::Dxt1, false));
+        assert_eq!(texture.sizes, [vec![1; 32], vec![2; 8]]);
+        let bytes = with([8, 8], (71, 8), 2, &pixels);
+        let small = packed_textures_in_bytes(&bytes, &mut |_| return true, Some(4));
+        assert_eq!((small[0].width, small[0].sizes.as_slice()), (4, [vec![2; 8]].as_slice()), "more is not wanted");
+        assert_eq!(bytes_of_list(&bytes), Some(SYSTEM_PAGE));
+        assert_eq!(listed_textures(&bytes[..SYSTEM_PAGE]), [("sheet".to_string(), 64)], "without its pixels");
+    }
+
+    #[test]
+    fn a_very_large_texture_begins_with_a_smaller_size()
+    {
+        let sizes = [2048 * 1024 / 2, 1024 * 512 / 2];
+        let pixels: Vec<u8> = vec![1; sizes[0]].into_iter().chain(vec![2; sizes[1]]).collect();
+        let texture = only(&with([2048, 1024], (71, 8), 2, &pixels));
+        assert_eq!((texture.width, texture.height, texture.sizes.len()), (1024, 512, 1));
+        assert!(texture.sizes[0].iter().all(|byte| return *byte == 2));
+        let alone = only(&with([2048, 1024], (71, 8), 1, &pixels[..sizes[0]]));
+        assert_eq!(alone.width, 2048, "there is no other");
+    }
+
+    #[test]
+    fn plain_pixels_come_with_blue_first_and_ink_is_black()
+    {
+        assert_eq!(only(&with([1, 1], (28, 4), 1, &[1, 2, 3, 4])).sizes, [[3, 2, 1, 4]]);
+        assert_eq!(only(&with([1, 1], (87, 4), 1, &[1, 2, 3, 4])).sizes, [[1, 2, 3, 4]]);
+        let marks = only(&with([2, 1], (65, 1), 1, &[127, 9]));
+        assert_eq!((marks.form, marks.is_open, marks.sizes), (PixelForm::Bgra, true, vec![vec![0, 0, 0, 127, 0, 0, 0, 9]]));
+        assert_eq!(only(&with([4, 4], (74, 16), 1, &[5; 16])).form, PixelForm::Dxt3);
+    }
+
+    #[test]
+    fn beach_foam_is_a_mask()
+    {
+        let mut foam = dictionary("BJ_BeachFoam01");
+        foam[SYSTEM_PAGE + 4] = 1;
+        let packed = packed_textures_in_bytes(&foam, &mut |_| return true, None);
+        assert!(packed[0].is_open);
+        assert_eq!(&packed[0].sizes[0][..8], &[0, 0, 0, 0, 0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn a_drawables_own_dictionary_may_have_more_than_one_system_page()
+    {
+        let mut data = dictionary("Plaza");
+        let header = data[0..0x40].to_vec();
+        data[0..0x40].fill(0);
+        data[0x300..0x340].copy_from_slice(&header);
+        let pixel = data.split_off(SYSTEM_PAGE);
+        data.resize(3 * SYSTEM_PAGE, 0);
+        data.extend_from_slice(&pixel);
+        data.resize(4 * SYSTEM_PAGE, 0);
+        let textures = embedded_textures(&data, &[0x300], &|name| return name == "plaza").expect("local sheet");
+        assert_eq!(textures[0].sizes, [pixel]);
+        data[3 * SYSTEM_PAGE + 400] = 1;
+        assert!(embedded_textures(&data, &[0x300], &|_| return true).is_none(), "unknown segment layout");
     }
 
     #[test]
     fn anything_that_is_no_dictionary_has_no_texture()
     {
-        assert!(read_texture_dictionary(&[]).is_empty());
+        let all = |bytes: &[u8]| return packed_textures_in_bytes(bytes, &mut |_| return true, None).len();
+        assert_eq!((all(&[]), all(&dictionary("x"))), (0, 1));
         let mut other = dictionary("x");
         other[0] = 0;
-        assert!(read_texture_dictionary(&other).is_empty());
+        assert!(all(&other) == 0 && bytes_of_list(&other).is_none());
         // A record that names a format the map reader does not know is left out.
         let mut unknown = dictionary("x");
-        unknown[0x80 + FORMAT] = 0x5a;
-        assert!(read_texture_dictionary(&unknown).is_empty());
-    }
-
-    #[test]
-    fn an_archive_is_scanned_for_the_textures_that_are_wanted()
-    {
-        // A stored deflate stream of the dictionary, on the third 512-byte block.
-        let packed = miniz_oxide::deflate::compress_to_vec(&dictionary("wanted"), 6);
-        let mut archive = vec![0xAAu8; 512 * 3];
-        archive.extend_from_slice(&[0x55; 16]);
-        archive.extend_from_slice(&packed);
-        archive.resize(512 * 3 + (((16 + packed.len()) + 511) / 512) * 512, 0);
-        let size = archive.len() as u64;
-        let mut read = |offset: u64, length: usize| {
-            let start = usize::try_from(offset).ok()?;
-            let end = start.checked_add(length)?.min(archive.len());
-            return archive.get(start..end).map(<[u8]>::to_vec);
-        };
-        let found = read_archive_textures(size, &mut read, &mut |name| return name == "wanted");
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].name, "wanted");
-        let none = read_archive_textures(size, &mut read, &mut |_| return false);
-        assert!(none.is_empty());
-        assert_eq!(read_archive_texture_names(size, &mut read), ["wanted"]);
+        unknown[RECORD + FORMAT] = 0x5a;
+        assert_eq!(all(&unknown), 0);
+        let mut cut = dictionary("x");
+        cut.truncate(SYSTEM_PAGE + 4);
+        assert_eq!(all(&cut), 0, "its pixels are not all there");
     }
 }

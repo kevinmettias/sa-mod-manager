@@ -4,6 +4,8 @@
 /// What was written last does not have the form that is read, so a list that was kept
 /// by another version of the program is not taken for one of this.
 pub(crate) const FORM: u32 = 2;
+/// The form of a world whose things have a scale and name their simple versions.
+pub(crate) const LINKED_FORM: u32 = 3;
 
 pub(crate) const NUMBER_BYTES: usize = 4;
 
@@ -18,8 +20,13 @@ impl Writer
     /// A writer whose bytes begin with the number of the form.
     pub(crate) fn with_form() -> Self
     {
+        return Self::of_form(FORM);
+    }
+
+    pub(crate) fn of_form(form: u32) -> Self
+    {
         let mut writer = Self::default();
-        writer.number(FORM);
+        writer.number(form);
         return writer;
     }
 
@@ -76,8 +83,15 @@ impl<'a> Reader<'a>
     /// `None` when the bytes do not begin with the number of the form.
     pub(crate) fn with_form(bytes: &'a [u8]) -> Option<Self>
     {
+        return Self::of_form(bytes, &[FORM]).map(|(reader, _)| return reader);
+    }
+
+    /// The same for bytes that may have any of these forms, with the one they have.
+    pub(crate) fn of_form(bytes: &'a [u8], forms: &[u32]) -> Option<(Self, u32)>
+    {
         let mut reader = Self { rest: bytes };
-        return (reader.number()? == FORM).then_some(reader);
+        let form = reader.number()?;
+        return forms.contains(&form).then_some((reader, form));
     }
 
     pub(crate) fn is_at_the_end(&self) -> bool

@@ -142,7 +142,7 @@ pub fn city_world<S: FileSource>(source: &S) -> Result<World, String>
             let own = u32::try_from(world.models.len()).map_err(|_| return "the city has too many objects".to_string())?;
             world.models.push(Model { shape: format!("{number}.{index}"), textures: number.clone(), middle, reach });
             // The corners are handed over in their places already.
-            world.placed.push(Placed { model: own, place: [0.0; 3], turn: [0.0, 0.0, 0.0, 1.0] });
+            world.placed.push(Placed { model: own, ..Placed::default() });
         }
     }
     if world.models.is_empty()

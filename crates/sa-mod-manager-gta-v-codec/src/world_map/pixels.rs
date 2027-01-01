@@ -78,7 +78,7 @@ pub(super) fn decode_blocks(texture: &TextureData) -> Option<Vec<u8>>
     return Some(rgba);
 }
 
-fn decode_block(block: &[u8], format: PixelFormat) -> Option<[[u8; RGBA_BYTES]; 16]>
+pub(super) fn decode_block(block: &[u8], format: PixelFormat) -> Option<[[u8; RGBA_BYTES]; 16]>
 {
     if format == PixelFormat::Bc1
     {

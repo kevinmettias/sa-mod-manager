@@ -1,18 +1,28 @@
 //! Unpacking a part of a file for a module. The archives of some games have gigabytes that
 //! are packed, and a module takes twenty times as long for them as the host.
 
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::ops::Range;
+use std::sync::LazyLock;
 
 use miniz_oxide::inflate::TINFLStatus;
-use miniz_oxide::inflate::core::inflate_flags::{TINFL_FLAG_IGNORE_ADLER32, TINFL_FLAG_PARSE_ZLIB_HEADER, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF};
+use miniz_oxide::inflate::core::inflate_flags::{TINFL_FLAG_HAS_MORE_INPUT, TINFL_FLAG_IGNORE_ADLER32, TINFL_FLAG_PARSE_ZLIB_HEADER, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF};
 use miniz_oxide::inflate::core::{DecompressorOxide, decompress};
 use sa_mod_manager_lz4_block::unpack_part;
 use sa_mod_manager_plugin_contract::host_files;
 use wasmtime::{Caller, Extern};
 
+use super::recent_streams::RecentStreams;
 use super::{opened_file, read_contained_range, read_file_error_code};
 use crate::SandboxHost;
+
+/// The raw streams that modules asked for lately.
+pub(super) static RECENT: LazyLock<RecentStreams> = LazyLock::new(RecentStreams::default);
+
+/// A raw stream says nowhere how much comes out of it. It is at most so much, and it goes
+/// through a window of this size, which has to be a power of two that a stream can look back.
+const MOST_UNPACKED: usize = 256 * 1024 * 1024;
+const WINDOW: usize = 256 * 1024;
 
 /// How much of a large block is read at once.
 const READ_AHEAD: usize = 1024 * 1024;
@@ -65,6 +75,77 @@ pub(super) fn host_read_unpacked_range(mut caller: Caller<'_, SandboxHost>, path
     return written_or(unpack(&packed, out));
 }
 
+/// Consume just the first raw stream in a bounded range. Unlike a prefix
+/// read, both a truncated stream and one that unpacks to more than `most` fail.
+fn raw_stream(mut input: impl BufRead, most: usize) -> Option<Vec<u8>>
+{
+    let mut decoder = DecompressorOxide::new();
+    // What comes out is written round and round in here and taken from there, so that no room
+    // has to be made for more than there is.
+    let mut window = vec![0; WINDOW];
+    let (mut at, mut out) = (0_usize, Vec::new());
+    loop
+    {
+        let bytes = input.fill_buf().ok()?;
+        if bytes.is_empty()
+        {
+            return None;
+        }
+        let (status, used, written) = decompress(&mut decoder, bytes, &mut window, at, TINFL_FLAG_HAS_MORE_INPUT);
+        out.extend_from_slice(window.get(at..at.checked_add(written)?)?);
+        if out.len() > most
+        {
+            return None;
+        }
+        at = at.checked_add(written)? % WINDOW;
+        input.consume(used);
+        match status
+        {
+            TINFLStatus::Done =>
+            {
+                out.shrink_to_fit();
+                return Some(out);
+            }
+            TINFLStatus::HasMoreOutput => {}
+            TINFLStatus::NeedsMoreInput if used > 0 => {}
+            _ => return None,
+        }
+    }
+}
+
+pub(super) fn host_read_deflate_range(mut caller: Caller<'_, SandboxHost>, path_ptr: i32, path_len: i32, offset: i64, length: i64, skip: i64, out_ptr: i32, out_cap: i32) -> i32
+{
+    let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
+    {
+        return host_files::UNAVAILABLE;
+    };
+    let stream = path_at(memory.data(&caller), path_ptr, path_len).and_then(|path| {
+        let [offset, length, skip] = [offset, length, skip].map(|number| return u64::try_from(number).map_err(|_| return host_files::INVALID_RANGE));
+        let (offset, length, skip) = (offset?, length?, usize::try_from(skip?).map_err(|_| return host_files::INVALID_RANGE)?);
+        let opened = opened_file(&caller.data().folder, &path).map_err(read_file_error_code)?;
+        let key = (opened.place.clone(), opened.length, opened.changed, offset);
+        let unpack = || {
+            let mut file = opened.file.try_clone().ok()?;
+            file.seek(SeekFrom::Start(offset)).ok()?;
+            return raw_stream(BufReader::with_capacity(128 * 1024, file.take(length)), MOST_UNPACKED);
+        };
+        return Ok((RECENT.stream(&key, unpack).ok_or(host_files::DAMAGED)?, skip));
+    });
+    let (stream, skip) = match stream
+    {
+        Ok(stream) => stream,
+        Err(code) => return code,
+    };
+    let left = stream.get(skip..).unwrap_or_default();
+    let out = place(out_ptr, out_cap).and_then(|place| return memory.data_mut(&mut caller).get_mut(place));
+    let Some(out) = out.and_then(|out| return out.get_mut(..left.len().min(usize::try_from(out_cap).ok()?))) else
+    {
+        return host_files::UNAVAILABLE;
+    };
+    out.copy_from_slice(left.get(..out.len()).unwrap_or_default());
+    return i32::try_from(left.len()).unwrap_or(host_files::TOO_LARGE);
+}
+
 pub(super) fn host_read_lz4_range(mut caller: Caller<'_, SandboxHost>, path_ptr: i32, path_len: i32, offset: i64, length: i64, skip: i64, out_ptr: i32, out_cap: i32) -> i32
 {
     let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
@@ -103,10 +184,27 @@ fn written_or(written: Option<usize>) -> i32
 }
 
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests
 {
     use super::*;
     use miniz_oxide::deflate::compress_to_vec_zlib;
+
+    #[test]
+    fn a_raw_stream_stops_at_its_end_and_must_be_whole()
+    {
+        // More than goes through the window at once.
+        let original: Vec<u8> = (0..700_000_u32).flat_map(|number| return (number / 7).to_le_bytes()).collect();
+        assert!(original.len() > WINDOW * 4);
+        let packed = miniz_oxide::deflate::compress_to_vec(&original, 6);
+        let padded = [packed.clone(), vec![42; 400]].concat();
+        let input = BufReader::with_capacity(31, padded.as_slice());
+        assert_eq!(raw_stream(input, MOST_UNPACKED).as_ref(), Some(&original));
+        assert_eq!(raw_stream(packed.as_slice(), original.len()).as_ref(), Some(&original));
+        assert_eq!(raw_stream(&packed[..packed.len() - 1], MOST_UNPACKED), None);
+        assert_eq!(raw_stream(packed.as_slice(), original.len() - 1), None);
+        assert_eq!(raw_stream(&b"bad stream"[..], MOST_UNPACKED), None);
+    }
 
     #[test]
     fn as_much_is_unpacked_as_there_is_room_for()

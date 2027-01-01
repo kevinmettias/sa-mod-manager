@@ -1,10 +1,11 @@
 //! The tiles that are painted already, in the manager's folder of the game. They are
 //! thrown away when the files of the game change that they were painted from.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{PoisonError, RwLock};
 use std::time::SystemTime;
 
 use image::codecs::jpeg::JpegEncoder;
@@ -14,11 +15,13 @@ use sa_mod_manager_foundation::atomic::write_bytes_atomic;
 use sa_mod_manager_foundation::state::state_directory;
 use sa_mod_manager_world_scene::World;
 
-use super::{Piece, TilePlace};
+use super::{Piece, Pyramid, TilePlace};
 use crate::prelude::AppError;
 
 /// Another number when the same world would be painted otherwise.
-const KIND: &str = "satellite 5";
+const KIND: &str = "satellite 6";
+/// The original map size is always level 5 on disk, even as finer levels are added.
+const STORED_BASE: usize = 5;
 /// The file that says that the whole world is there.
 const WHOLE: &str = "whole";
 const WORLD: &str = "world";
@@ -34,7 +37,8 @@ const MOST_WORLDS: usize = 2;
 pub(super) struct KeptTiles
 {
     folder: PathBuf,
-    count: AtomicUsize,
+    // Consulted by the window while moving. Never touch the disk under this lock.
+    saved: RwLock<BTreeSet<TilePlace>>,
 }
 
 impl KeptTiles
@@ -46,13 +50,44 @@ impl KeptTiles
         let identity = sha256_bytes(format!("{KIND} {world}").as_bytes());
         let letters: String = identity.rsplit(':').next().unwrap_or(&identity).chars().take(NAME_LETTERS).collect();
         let folder = state_directory(game_root).join("cache").join("map").join(format!("{codec}.satellite")).join(letters);
-        let count = fs::read_dir(&folder).map_or(0, Iterator::count);
-        return Self { folder, count: AtomicUsize::new(count) };
+        let saved: BTreeSet<_> = fs::read_dir(&folder).into_iter().flatten()
+            .filter_map(|entry| return Self::place(entry.ok()?.file_name().to_str()?)).collect();
+        return Self { folder, saved: RwLock::new(saved) };
+    }
+
+    fn place(name: &str) -> Option<TilePlace>
+    {
+        let mut parts = name.strip_suffix(".jpg")?.split('-');
+        let added = Pyramid::BASE_LEVEL.saturating_sub(STORED_BASE);
+        let level = match parts.next()?
+        {
+            detail if detail.starts_with("detail") => added.checked_sub(detail.strip_prefix("detail")?.parse().ok()?)?,
+            original => added.checked_add(original.parse().ok()?)?,
+        };
+        let column = parts.next()?.parse().ok()?;
+        let row = parts.next()?.parse().ok()?;
+        return parts.next().is_none().then_some(TilePlace { level, column, row });
+    }
+
+    pub(super) fn contains(&self, place: TilePlace) -> bool
+    {
+        return self.saved.read().unwrap_or_else(PoisonError::into_inner).contains(&place);
+    }
+
+    pub(super) fn forget(&self, place: TilePlace)
+    {
+        self.saved.write().unwrap_or_else(PoisonError::into_inner).remove(&place);
     }
 
     fn file(&self, place: TilePlace) -> PathBuf
     {
-        return self.folder.join(format!("{}-{}-{}.jpg", place.level, place.column, place.row));
+        let added = Pyramid::BASE_LEVEL.saturating_sub(STORED_BASE);
+        let level = match place.level.checked_sub(added)
+        {
+            Some(original) => original.to_string(),
+            None => format!("detail{}", added.saturating_sub(place.level)),
+        };
+        return self.folder.join(format!("{level}-{}-{}.jpg", place.column, place.row));
     }
 
     /// Whether the whole world is painted.
@@ -87,7 +122,7 @@ impl KeptTiles
     /// Keep a tile, unless enough are kept.
     pub(super) fn keep(&self, place: TilePlace, piece: &Piece) -> Result<(), AppError>
     {
-        if self.count.fetch_add(1, Ordering::Relaxed) >= MOST_TILES
+        if self.saved.read().unwrap_or_else(PoisonError::into_inner).len() >= MOST_TILES
         {
             return Ok(());
         }
@@ -98,7 +133,9 @@ impl KeptTiles
             .encode(piece.points.as_flattened(), side(piece.width)?, side(piece.height)?, ExtendedColorType::Rgb8)
             .map_err(|reason| return unwritten(&reason))?;
         fs::create_dir_all(&self.folder).map_err(|reason| return unwritten(&reason))?;
-        return write_bytes_atomic(&self.file(place), &bytes);
+        write_bytes_atomic(&self.file(place), &bytes)?;
+        self.saved.write().unwrap_or_else(PoisonError::into_inner).insert(place);
+        return Ok(());
     }
 
     /// What stands where, as it was read before.
@@ -115,6 +152,24 @@ impl KeptTiles
             let _ = write_bytes_atomic(&self.folder.join(WORLD), &world.to_bytes());
         }
     }
+}
+
+#[test]
+fn closer_tiles_have_their_own_names_and_old_tiles_keep_theirs()
+{
+    let tiles = KeptTiles { folder: PathBuf::new(), saved: RwLock::default() };
+    let file = |level| return tiles.file(TilePlace { level, column: 2, row: 4 });
+    assert_eq!(file(Pyramid::BASE_LEVEL + 1), Path::new("6-2-4.jpg"));
+    assert_eq!(file(Pyramid::BASE_LEVEL), Path::new("5-2-4.jpg"));
+    assert_eq!(file(Pyramid::BASE_LEVEL - 5), Path::new("0-2-4.jpg"));
+    assert_eq!(file(Pyramid::BASE_LEVEL - 6), Path::new("detail1-2-4.jpg"));
+    assert_eq!(file(Pyramid::BASE_LEVEL - 8), Path::new("detail3-2-4.jpg"));
+    for level in 0..=Pyramid::BASE_LEVEL + 3
+    {
+        assert_eq!(KeptTiles::place(file(level).to_str().expect("a name")), Some(TilePlace { level, column: 2, row: 4 }));
+    }
+    assert_eq!(KeptTiles::place("detail4-1-1.jpg"), None);
+    assert_eq!(KeptTiles::place("whole"), None);
 }
 
 /// A folder this module made, by its name and what is in it.

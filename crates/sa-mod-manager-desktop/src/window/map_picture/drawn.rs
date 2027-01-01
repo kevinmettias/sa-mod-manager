@@ -82,7 +82,7 @@ mod tests
         let picture = MapPicture::build_drawn(&image, Some(drawing)).expect("a picture");
         let ground = Color32::from_rgb(60, 80, 90);
         // At thirty-two times the size a row crosses the edge within a pixel or two.
-        let (_, tile) = picture.tile(0, 0, 1).expect("a tile");
+        let (_, tile) = picture.tile(picture.finest(), 0, 1).expect("a tile");
         let row: Vec<Color32> = tile.pixels.iter().skip(tile.width() * 200).take(tile.width()).copied().collect();
         let between = row.iter().filter(|pixel| return **pixel != ground && **pixel != ROAD).count();
         assert!(row.contains(&ROAD) && row.contains(&ground));
@@ -99,8 +99,9 @@ mod tests
         let (image, drawing) = island();
         let pixels = MapPicture::build(&image).expect("a picture");
         let shapes = MapPicture::build_drawn(&image, Some(drawing)).expect("a picture");
-        assert_eq!((pixels.finest(), shapes.finest()), (2, 0));
-        assert_eq!((pixels.level_for(500.0), shapes.level_for(500.0)), (2, 0));
+        let finest = (ENLARGED_LEVELS - 3, ENLARGED_LEVELS - 5);
+        assert_eq!((pixels.finest(), shapes.finest()), finest);
+        assert_eq!((pixels.level_for(500.0), shapes.level_for(500.0)), finest);
         assert_eq!((pixels.level_for(1.0), shapes.level_for(1.0)), (ENLARGED_LEVELS, ENLARGED_LEVELS));
         assert_eq!((pixels.longest_side(), shapes.longest_side()), (512, 2048));
         assert!(pixels.closest_pixel() < shapes.closest_pixel());

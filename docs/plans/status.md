@@ -6606,3 +6606,20 @@ player, so a route needs `--from`. The game's roads are not read, so there are o
   the phone page without the manager window, prints address + QR (ANSI), follows saves via the save watcher, reads live
   position/counts for SA and SR2 (never GTA V memory), and exits with Ctrl+C or when the launching shim ends. Reuses
   `ShownMap::read`, `phone_places`, map picture/icons and `PhoneMap`; route/GPS way is null in headless mode.
+
+### 2026-12-31 — GTA V's world from above and in three dimensions, with everything the game has for it
+- **Distant models.** The dictionaries of distant models name all of theirs alike, so 71,865 of the 73,853 that the game
+  places had been found nowhere, and the picture of the whole state was drawn from its horizon sheets. They are found by
+  the hashes that the dictionaries list now, and each thing knows its simple version by the game's own numbers.
+- **What was missing close by:** things that can break, the models in `x64c.rpf`, and how large a thing is. North Yankton
+  and what is there only at night are left out.
+- **One state of each place.** What only the game's scripts ask for is left out, except for what stands there when
+  nothing has happened yet: until then the cargo ship lay beside its own wreck, the farmhouse stood in its ruin, and race
+  arches stood in the streets.
+- **One level at a time.** A world can say which simple version stands for which things (form 3, module contract 1.4). The
+  3D view then goes down from the simplest level to the one that is near enough, once all of that is read, and reads what
+  is seen from where one is; the picture from above takes the closest simple versions.
+- **Each archive is looked through once** (`surveys`, module contract 1.4), several at a time, and what was found in it is
+  kept for as long as the archive is the same, also when the module is another one.
+- **Textures** come with their smaller sizes and at most 1,024 pixels wide, and leave the graphics card with the last
+  thing that wears them. That holds for every game.

@@ -113,9 +113,18 @@ pub mod host_files
     /// i32, step: i32) -> i64`: the offset of the first `step`-aligned 32-byte
     /// window in the range whose SHA-256 is the 32-byte fingerprint.
     pub const FIND_SHA256_WINDOW: &str = "find_sha256_window";
+    /// The arguments of READ_LZ4_RANGE for one complete raw DEFLATE
+    /// stream. The input length is an upper bound that may include padding.
+    /// Returns how many bytes there are from `skip` on, and copies as many
+    /// of them as there is room for.
+    pub const READ_DEFLATE_RANGE: &str = "read_deflate_range";
     /// Every call, for a check of what a module imports.
-    pub const ALL: [&str; 8] =
-        [READ_FILE, FILE_SIZE, READ_FILE_RANGE, READ_UNPACKED_RANGE, READ_LZ4_RANGE, LIST_DIRECTORY, SHA256_FILE, FIND_SHA256_WINDOW];
+    /// `(number, offset, out_ptr, out_cap) -> i32`: bytes of a survey that the module made for
+    /// the answer it is asked for now. Returns how many there are from `offset` on, and copies
+    /// as many of them as there is room for.
+    pub const READ_SURVEY: &str = "read_survey";
+    pub const ALL: [&str; 10] =
+        [READ_FILE, FILE_SIZE, READ_FILE_RANGE, READ_UNPACKED_RANGE, READ_DEFLATE_RANGE, READ_LZ4_RANGE, LIST_DIRECTORY, SHA256_FILE, FIND_SHA256_WINDOW, READ_SURVEY];
 
     /// There is no such file or folder.
     pub const NOT_FOUND: i32 = -1;

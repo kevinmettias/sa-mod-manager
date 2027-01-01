@@ -23,6 +23,7 @@ use self::look::Look;
 use self::stage::{LISTS, Stage};
 use crate::camera::Camera;
 use crate::ground_paint::GroundPaint;
+use crate::levels::Sight;
 use crate::loading::Loading;
 use crate::scene::Scene;
 use sa_mod_manager_world_scene::Sky;
@@ -142,7 +143,7 @@ impl Drawing
         // cast: allow a picture has some thousand points a side
         let [width, height] = size.map(|side| return side as f32);
         let seen = camera.seen(width / height);
-        loading.look_at([camera.target[0], camera.target[1]], self.stage.worth_reading(&seen, height));
+        loading.look_at([camera.target[0], camera.target[1]], self.stage.worth_reading(&seen, height), Sight::of(&seen, height));
         self.stage.draw(encoder, &mut self.look, (camera, &seen), self.is_calm, &self.sky);
     }
 

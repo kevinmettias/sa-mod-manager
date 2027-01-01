@@ -37,7 +37,7 @@ use super::turn_sign::TurnSign;
 use super::useful_spots::{UsefulSpot, UsefulSpots, useful_text};
 use super::venue_card::venue_hint;
 use super::venue_marks::VenueMarks;
-use super::ground_switch::ground_switch;
+use super::ground_switch::{ground_switch, satellite_status};
 use super::view_controls::{ControlPlates, OVERLAY_MARGIN, ZOOM_STEP, corner_buttons, fold_button, subject_buttons};
 use super::super::hint::{Explained, Hint, Said};
 use super::super::hints;
@@ -108,6 +108,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     follow_search(ui.ctx(), panel, map, (canvas, placed));
     draw_open_sea(&painter, &ground, look, placed, colors(ui).sunken);
     draw_tiles(&painter, panel, &ground, look, placed);
+    let visible_tiles = panel.textures.visible_tiles();
     let marks = Marks::cached(ui.ctx(), panel, map, placed, shown.zoom).moving(ui.ctx(), map);
     let shares = DistrictShares::follow(ui.ctx(), panel, map, (placed, canvas));
     panel.marks_seen = opacity_behind(ui.ctx(), panel.is_about_session() || panel.land_shown).min(shares.marks_seen());
@@ -449,6 +450,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         let middle = canvas.center();
         ground_switch(ui, panel, map, plate, [(middle.x - placed.left()) / placed.width(), (middle.y - placed.top()) / placed.height()]);
+        satellite_status(ui, panel, plate, visible_tiles);
     }
     fold_button(ui, panel, &controls);
     subject_buttons(ui, panel, map, &controls);
@@ -668,6 +670,20 @@ pub(super) fn begin_tiles(context: &egui::Context, textures: &mut MapTextures, p
     }
 }
 
+/// Candidate rows or columns for the clipped part of one axis. Include a neighbour
+/// at each edge so rounding at a shared tile boundary agrees with the final rect test.
+fn visible_tiles(placed: egui::Rangef, clip: egui::Rangef, pixels: usize) -> std::ops::Range<usize>
+{
+    let index = |point: f32| {
+        // cast: allow the clip lies within the picture and pixel offsets are non-negative
+        let offset = ((point - placed.min) / placed.span() * pixels as f32) as usize;
+        return offset / TILE_SIDE;
+    };
+    let first = index(clip.min).saturating_sub(1);
+    let end = index(clip.max).saturating_add(2).min(pixels.div_ceil(TILE_SIDE));
+    return first..end;
+}
+
 /// Paint what of the picture the painter reaches. A second, small picture in the same
 /// frame needs only this. Every tile in sight goes into one pass of the graphics card:
 /// where they lie on the screen is the camera's, which the shader applies.
@@ -685,9 +701,10 @@ pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, p
         return;
     }
     let mut in_sight: Vec<(Pos2, [usize; 2])> = Vec::new();
-    for row in 0..height.div_ceil(TILE_SIDE)
+    let columns = visible_tiles(placed.x_range(), area.x_range(), width);
+    for row in visible_tiles(placed.y_range(), area.y_range(), height)
     {
-        for column in 0..width.div_ceil(TILE_SIDE)
+        for column in columns.clone()
         {
             let left = column.saturating_mul(TILE_SIDE);
             let top = row.saturating_mul(TILE_SIDE);
@@ -708,6 +725,11 @@ pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, p
     let middle = area.center();
     in_sight.sort_by(|(one, _), (other, _)| return one.distance_sq(middle).total_cmp(&other.distance_sq(middle)));
     let mut instances: Vec<TileInstance> = Vec::new();
+    let main_photo = picture.ready_level().is_some() && textures.visible_tiles() == [0, 0];
+    if main_photo
+    {
+        textures.focus_level(context, level);
+    }
     for (_, [column, row]) in in_sight
     {
         let key = (level, column, row);
@@ -730,6 +752,14 @@ pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, p
         {
             instances.push(TileInstance::of(rect, new, 1.0));
         }
+        if main_photo
+        {
+            textures.keep_detail(key, &mut instances);
+        }
+    }
+    if main_photo
+    {
+        textures.look_ahead(context, picture, level, placed, area);
     }
     textures.paint(painter, TileBatch {
         area,
@@ -742,7 +772,15 @@ pub(super) fn paint_tiles(painter: &egui::Painter, textures: &mut MapTextures, p
     });
     if textures.is_waiting()
     {
-        context.request_repaint();
+        if picture.ready_level().is_some() && textures.waiting_on_painter()
+        {
+            // Painters wake the window immediately on completion.
+            context.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        else
+        {
+            context.request_repaint();
+        }
     }
 }
 

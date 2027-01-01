@@ -7,6 +7,18 @@ use super::super::super::super::window::{DistrictLabel, SessionView, sample_map,
 
 const SCREEN: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
 
+#[test]
+fn close_zoom_visits_only_the_screen_and_its_edges()
+{
+    let axis = egui::Rangef::new(-98_304.0, 98_304.0);
+    let visible = visible_tiles(axis, SCREEN.x_range(), 524_288);
+    assert!(visible.contains(&514) && visible.contains(&516));
+    assert!(visible.len() <= 6, "a small viewport on a thousand-column map");
+    let placed = egui::Rangef::new(-510.0, 511.0);
+    assert_eq!(visible_tiles(placed, egui::Rangef::new(0.0, 510.0), 1021), 0..3, "touching both seams");
+    assert_eq!(visible_tiles(placed, placed, 1021), 0..3, "include the one-pixel final tile");
+}
+
 /// Draw one frame of the map filling the screen, with these events.
 fn frame(
     context: &egui::Context,

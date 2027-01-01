@@ -53,7 +53,41 @@ pub struct Solid
 {
     corners: Vec<Corner>,
     pub(crate) sides: Vec<Side>,
+    groups: Vec<Bounds>,
     pub(crate) looks: Vec<Look>,
+}
+
+/// Keep the original drawing order, but skip whole runs of faces on large
+/// buildings and terrain when only a small part reaches the current tile.
+const GROUP: usize = 32;
+
+#[derive(Debug)]
+struct Bounds
+{
+    middle: [f32; 3],
+    reach: f32,
+}
+
+impl Bounds
+{
+    fn around(sides: &[Side], corners: &[Corner]) -> Self
+    {
+        let mut low = [f32::MAX; 3];
+        let mut high = [f32::MIN; 3];
+        for point in sides.iter().flat_map(|side| return side.corners).filter_map(|index| return at(corners, index))
+        {
+            for ((low, high), at) in low.iter_mut().zip(&mut high).zip(point.place)
+            {
+                *low = low.min(at);
+                *high = high.max(at);
+            }
+        }
+        let middle = added(low, high).map(|value| return value * 0.5);
+        let diagonal = added(high, low.map(|value| return -value));
+        // Leave room for rounding when the centre and corners are turned separately.
+        let reach = along(diagonal, diagonal).sqrt() * 0.5 + 0.02;
+        return Self { middle, reach };
+    }
 }
 
 /// Triangles that meet at a corner look like one bent surface there, unless the angle
@@ -98,7 +132,15 @@ impl Solid
             });
             sides.extend(side);
         }
-        return Self { corners: corners.kept, sides, looks };
+        let groups = sides.chunks(GROUP).map(|chunk| return Bounds::around(chunk, &corners.kept)).collect();
+        return Self { corners: corners.kept, sides, groups, looks };
+    }
+
+    pub(crate) fn sides_in(&self, touches: impl Fn([f32; 3], f32) -> bool) -> impl Iterator<Item = (usize, &Side)>
+    {
+        return self.sides.chunks(GROUP).zip(&self.groups).enumerate()
+            .filter(move |(_, (_, bounds))| return touches(bounds.middle, bounds.reach))
+            .flat_map(|(number, (chunk, _))| return (number.saturating_mul(GROUP)..).zip(chunk));
     }
 
     /// The corners of one of its triangles.
@@ -118,7 +160,8 @@ impl Solid
     pub fn weight(&self) -> usize
     {
         let corners = self.corners.len().saturating_mul(size_of::<Corner>());
-        return self.sides.len().saturating_mul(size_of::<Side>()).saturating_add(corners);
+        let groups = self.groups.len().saturating_mul(size_of::<Bounds>());
+        return self.sides.len().saturating_mul(size_of::<Side>()).saturating_add(corners).saturating_add(groups);
     }
 
     /// The textures on it.

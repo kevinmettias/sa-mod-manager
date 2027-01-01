@@ -12,6 +12,8 @@ const HALF_SEEN: std::ops::Range<u8> = 24..232;
 /// A texture of which more than this share of what is there is half seen fades out softly, as
 /// dirt and tyre marks do. Leaves and fences have only a rim of such pixels.
 const SOFT: f32 = 0.4;
+/// That can be told from a size with sides of so many pixels.
+const ENOUGH_TO_TELL: u32 = 256;
 
 /// What can be seen through a texture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,8 +180,11 @@ fn clear_in(texture: &PackedTexture) -> Clear
     {
         return Clear::Nowhere;
     }
-    // One bit for each pixel can only say that there is a hole.
-    let picture = texture.sizes.first().filter(|_| return texture.form != PixelForm::Dxt1).and_then(|bytes| return Pixels::unpacked(texture.form, bytes, [texture.width, texture.height]));
+    // One bit for each pixel can only say that there is a hole. Otherwise one of the smaller
+    // sizes says it as well as the largest one, where they are there.
+    let side = |times: u32| return [texture.width, texture.height].map(|side| return side.checked_shr(times).unwrap_or(0).max(1));
+    let enough = (0..).zip(&texture.sizes).find(|(times, _)| return side(*times).into_iter().all(|side| return side <= ENOUGH_TO_TELL)).or_else(|| return (0..).zip(&texture.sizes).last());
+    let picture = enough.filter(|_| return texture.form != PixelForm::Dxt1).and_then(|(times, bytes)| return Pixels::unpacked(texture.form, bytes, side(times)));
     let Some(picture) = picture else
     {
         return Clear::InHoles;

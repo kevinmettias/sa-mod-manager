@@ -147,10 +147,11 @@ impl CodecSet
         return self.require(codec_id, CodecOperation::WorldShapes, install_root)?.world_shapes(names, least).map_err(sandbox::failure);
     }
 
-    /// The textures of the world with these names, in their order.
-    pub fn world_textures(&self, codec_id: &str, install_root: &Path, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    /// The textures of the world with these names, in their order. Sides longer than `longest`
+    /// can be left out.
+    pub fn world_textures(&self, codec_id: &str, install_root: &Path, (names, longest): (&[&str], Option<u32>)) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
     {
-        return self.require(codec_id, CodecOperation::WorldTextures, install_root)?.world_textures(names).map_err(sandbox::failure);
+        return self.require(codec_id, CodecOperation::WorldTextures, install_root)?.world_textures(names, longest).map_err(sandbox::failure);
     }
 
     /// The marks the game puts on its own map: those of `names` that it has, or

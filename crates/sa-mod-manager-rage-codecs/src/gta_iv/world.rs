@@ -209,7 +209,7 @@ impl City<'_>
                 number?
             }
         };
-        return Some((Placed { model: number, place: thing.place, turn: thing.turn }, listed.seen_from, listed.reach));
+        return Some((Placed { model: number, place: thing.place, turn: thing.turn, ..Placed::default() }, listed.seen_from, listed.reach));
     }
 
     fn model(&self, hash: u32, listed: &lists::Listed) -> Option<Model>

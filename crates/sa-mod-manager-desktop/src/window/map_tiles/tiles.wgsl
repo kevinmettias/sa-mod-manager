@@ -21,14 +21,16 @@ struct Draw {
 };
 
 @group(0) @binding(0) var<uniform> r_draw: Draw;
-// The tile layers, in two textures of 32 layers each: the second is only used once the
-// first is full.
-@group(0) @binding(1) var r_tiles_first: texture_2d_array<f32>;
-@group(0) @binding(2) var r_tiles_second: texture_2d_array<f32>;
-@group(0) @binding(3) var r_sampler: sampler;
+// A 32-layer texture is allocated only when a tile needs it.
+@group(0) @binding(1) var r_tiles_0: texture_2d_array<f32>;
+@group(0) @binding(2) var r_tiles_1: texture_2d_array<f32>;
+@group(0) @binding(3) var r_tiles_2: texture_2d_array<f32>;
+@group(0) @binding(4) var r_tiles_3: texture_2d_array<f32>;
+@group(0) @binding(5) var r_tiles_4: texture_2d_array<f32>;
+@group(0) @binding(6) var r_tiles_5: texture_2d_array<f32>;
+@group(0) @binding(7) var r_sampler: sampler;
 
-/// How many layers one texture holds, the same as LAYERS_PER_TEXTURE.
-const LAYERS_IN_ONE: f32 = 32.0;
+const LAYERS_IN_ONE: i32 = 32;
 
 struct VertexOut {
     @builtin(position) position: vec4<f32>,
@@ -99,13 +101,16 @@ fn shade(tex_gamma: vec4<f32>, alpha: f32, position: vec4<f32>) -> vec4<f32> {
 }
 
 fn sample_tile(in: VertexOut) -> vec4<f32> {
-    let layer = in.layer + 0.5;
-    // The tile textures have one level, so the level is given rather than worked out: that
-    // lets the layer choose its texture.
-    if layer >= LAYERS_IN_ONE {
-        return textureSampleLevel(r_tiles_second, r_sampler, in.uv, i32(layer - LAYERS_IN_ONE), 0.0);
+    let slot = i32(in.layer + 0.5);
+    let layer = slot % LAYERS_IN_ONE;
+    switch slot / LAYERS_IN_ONE {
+        case 0: { return textureSampleLevel(r_tiles_0, r_sampler, in.uv, layer, 0.0); }
+        case 1: { return textureSampleLevel(r_tiles_1, r_sampler, in.uv, layer, 0.0); }
+        case 2: { return textureSampleLevel(r_tiles_2, r_sampler, in.uv, layer, 0.0); }
+        case 3: { return textureSampleLevel(r_tiles_3, r_sampler, in.uv, layer, 0.0); }
+        case 4: { return textureSampleLevel(r_tiles_4, r_sampler, in.uv, layer, 0.0); }
+        default: { return textureSampleLevel(r_tiles_5, r_sampler, in.uv, layer, 0.0); }
     }
-    return textureSampleLevel(r_tiles_first, r_sampler, in.uv, i32(layer), 0.0);
 }
 
 @fragment

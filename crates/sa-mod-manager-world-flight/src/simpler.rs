@@ -231,7 +231,7 @@ pub(crate) fn versions(mesh: &mut Mesh) -> [Vec<Part>; LEVELS]
             let covered = area(&mesh.corners, mesh.numbers.get(first..).unwrap_or_default()) / whole.max(f32::MIN_POSITIVE);
             let is_good = match part.cover
             {
-                Cover::Solid => COVERED_WHEN_SOLID.contains(&covered),
+                Cover::Solid | Cover::Layer(_) => COVERED_WHEN_SOLID.contains(&covered),
                 Cover::Holed | Cover::Thin => COVERED.contains(&covered) && mesh.numbers.len().saturating_sub(first).saturating_mul(LEAVES) >= all(part.count),
             };
             if !is_good

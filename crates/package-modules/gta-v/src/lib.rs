@@ -1,12 +1,15 @@
 //! The plugin module of the `gta-v` package.
 
 mod archives;
+mod asked_for_maps;
 mod map_drawing;
 mod map_icons;
 mod map_tiles;
 mod roads;
 mod saves;
+mod water;
 mod world;
+mod world_assembly;
 
 use sa_mod_manager_game_doctors::games;
 use sa_mod_manager_wasm_codec_guest::export_plugin;
@@ -36,7 +39,7 @@ fn answer(request: &Value) -> Value
         "map_icons" if codec_id == ICON_CODEC => map_icons::map_icons(request),
         "roads" if codec_id == ROADS_CODEC => roads::roads(),
         "source_identity" if codec_id == WORLD_CODEC => world::source_identity(),
-        "world" if codec_id == WORLD_CODEC => world::world(),
+        "world" if codec_id == WORLD_CODEC => world::world(request),
         "world_shapes" if codec_id == WORLD_CODEC => world::shapes(request),
         "world_textures" if codec_id == WORLD_CODEC => world::textures(request),
         "source_identity" if codec_id == MAP_CODEC || codec_id == ICON_CODEC => map_tiles::source_identity(),

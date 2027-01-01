@@ -12,6 +12,8 @@ const FINENESS: f32 = 64.0;
 const LOWEST: f32 = -2000.0;
 /// Nothing stands there.
 const NOTHING: u32 = 0;
+/// A height takes so many bits. Above them stands how well it is known.
+const HEIGHT_BITS: u32 = 24;
 /// A side has at most so many cells.
 const MOST_CELLS: f32 = 4096.0;
 
@@ -52,13 +54,20 @@ impl Heights
     /// Put a triangle into it: every cell it covers is at least as high from now on.
     pub fn cover(&self, corners: [[f32; 3]; 3])
     {
+        self.cover_as(0, corners);
+    }
+
+    /// The same by something that is more or less like what is there. What is known better
+    /// counts alone, even when it is lower: the simple version of a hill lies above its roads.
+    pub(crate) fn cover_as(&self, rank: u8, corners: [[f32; 3]; 3])
+    {
         let [one, two, three] = corners.map(|[x, y, z]| {
             let [column, row] = self.cell_of([x, y]);
             return [column, row, z];
         });
         for corner in [one, two, three]
         {
-            self.raise([corner[0].floor(), corner[1].floor()], corner[2]);
+            self.raise([corner[0].floor(), corner[1].floor()], corner[2], rank);
         }
         let turn = |[a, b, _]: [f32; 3], [p, q, _]: [f32; 3], [x, y]: [f32; 2]| return (p - a) * (y - b) - (q - b) * (x - a);
         let whole = turn(one, two, [three[0], three[1]]);
@@ -84,13 +93,13 @@ impl Heights
                 if shares.iter().all(|share| return *share >= 0.0)
                 {
                     let height = shares[0] * one[2] + shares[1] * two[2] + shares[2] * three[2];
-                    self.raise([middle[0].floor(), middle[1].floor()], height);
+                    self.raise([middle[0].floor(), middle[1].floor()], height, rank);
                 }
             }
         }
     }
 
-    fn raise(&self, [column, row]: [f32; 2], height: f32)
+    fn raise(&self, [column, row]: [f32; 2], height: f32, rank: u8)
     {
         if column < 0.0 || row < 0.0
         {
@@ -100,7 +109,8 @@ impl Heights
         let (column, row, kept) = (column as usize, row as usize, ((height - LOWEST).max(0.0) * FINENESS) as u32);
         if let Some(cell) = self.at_cell(column, row)
         {
-            cell.fetch_max(kept.saturating_add(1), Ordering::Relaxed);
+            let most = (1 << HEIGHT_BITS) - 1;
+            cell.fetch_max(kept.saturating_add(1).min(most) | u32::from(rank) << HEIGHT_BITS, Ordering::Relaxed);
         }
     }
 
@@ -114,7 +124,7 @@ impl Heights
             return None;
         }
         // cast: allow a place beyond the last cell has none
-        let kept = self.at_cell(column as usize, row as usize)?.load(Ordering::Relaxed);
+        let kept = self.at_cell(column as usize, row as usize)?.load(Ordering::Relaxed) & ((1 << HEIGHT_BITS) - 1);
         // cast: allow a height is kept as a number of some hundred thousand
         return (kept != NOTHING).then(|| return kept.saturating_sub(1) as f32 / FINENESS + LOWEST);
     }

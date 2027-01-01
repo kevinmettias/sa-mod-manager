@@ -346,3 +346,49 @@ pub fn contained_find_sha256_window(
     };
     return u64::try_from(result).ok();
 }
+
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "host")]
+unsafe extern "C"
+{
+    fn read_deflate_range(path_ptr: *const u8, path_len: i32, offset: i64, length: i64, skip: i64, out_ptr: *mut u8, out_cap: i32) -> i32;
+    fn read_survey(number: i32, offset: i64, out_ptr: *mut u8, out_cap: i32) -> i32;
+}
+
+/// A survey that this module made for the answer it is asked for now.
+#[cfg(target_arch = "wasm32")]
+pub fn survey(number: usize) -> Option<Vec<u8>>
+{
+    let number = i32::try_from(number).ok()?;
+    // SAFETY: the host writes at most as many bytes as it is told there is room for.
+    let asked = |bytes: &mut [u8]| return usize::try_from(unsafe { read_survey(number, 0, bytes.as_mut_ptr(), i32::try_from(bytes.len()).unwrap_or(0)) }).ok();
+    let mut bytes = vec![0; asked(&mut [])?];
+    return (asked(&mut bytes)? == bytes.len()).then_some(bytes);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn survey(_number: usize) -> Option<Vec<u8>>
+{
+    return None;
+}
+
+/// A complete raw DEFLATE stream that begins at `offset` of a file and is packed in at most
+/// `length` bytes, from `skip` on: as much of it as there is room for, and how much there is
+/// altogether from there on. The host remembers the stream, so it can be asked for part by part.
+#[cfg(target_arch = "wasm32")]
+pub fn read_deflate(relative: &str, (offset, length): (u64, u64), skip: usize, buffer: &mut [u8]) -> Option<usize>
+{
+    let path = relative.as_bytes();
+    let path_len = i32::try_from(path.len()).ok()?;
+    let (offset, length, skip) = (i64::try_from(offset).ok()?, i64::try_from(length).ok()?, i64::try_from(skip).ok()?);
+    let out_cap = i32::try_from(buffer.len()).ok()?;
+    // SAFETY: the host writes at most as many bytes as it is told there is room for.
+    let result = unsafe { read_deflate_range(path.as_ptr(), path_len, offset, length, skip, buffer.as_mut_ptr(), out_cap) };
+    return usize::try_from(result).ok();
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn read_deflate(_relative: &str, _packed: (u64, u64), _skip: usize, _buffer: &mut [u8]) -> Option<usize>
+{
+    return None;
+}

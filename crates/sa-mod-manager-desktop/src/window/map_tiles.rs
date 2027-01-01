@@ -22,16 +22,13 @@ mod uniform;
 /// on each side, which linear filtering reads instead of its neighbours.
 pub(crate) const LAYER_SIDE: usize = TILE_SIDE + 2;
 
-/// How many tiles the textures hold at once. A large canvas needs about forty; the rest
-/// are the coarser tiles that stand in while a finer one is painted, and the picture before.
-pub(crate) const LAYERS: u32 = 64;
-
-/// How many layers one texture holds. The second texture is made only when the first is
-/// full, so a window that shows a handful of tiles keeps half of the memory for its layers.
+/// Each texture is allocated only when a tile first needs it.
 pub(crate) const LAYERS_PER_TEXTURE: u32 = 32;
 
-/// How many textures hold all the layers.
-pub(crate) const TEXTURES: u32 = LAYERS / LAYERS_PER_TEXTURE;
+/// At up to two texels per screen pixel, a 4K view can cross 17 by 10 tiles.
+/// Leave room for previews and the inset. The shader has one binding per texture.
+const TEXTURES: u32 = 6;
+pub(crate) const LAYERS: u32 = TEXTURES * LAYERS_PER_TEXTURE;
 
 /// One tile as the shader draws it: where it lies on its level, the part of its layer it
 /// shows, which layer it is, and how much of it shows.
@@ -274,43 +271,32 @@ impl Shared
                 *strategy = Arc::new(storage::LosslessRgba8);
             }
             let format_of_tiles = strategy.format();
-            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("map_tiles"),
-                entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                        ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(DRAW_BYTES) },
-                        count: None,
+            let mut entries = vec![wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(DRAW_BYTES) },
+                count: None,
+            }];
+            for binding in 1..=TEXTURES
+            {
+                entries.push(wgpu::BindGroupLayoutEntry {
+                    binding,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
                     },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2Array,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2Array,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                ],
+                    count: None,
+                });
+            }
+            entries.push(wgpu::BindGroupLayoutEntry {
+                binding: TEXTURES + 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
             });
+            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("map_tiles"), entries: &entries });
             let (texture, view) = array_texture(device, format_of_tiles);
             let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("map_tiles"),
@@ -382,13 +368,16 @@ impl Shared
                 self.rejected.push(upload.token);
             }
         }
-        if uploads.iter().any(|upload| return upload.layer >= LAYERS_PER_TEXTURE)
-            && self.textures.len() < usize::try_from(TEXTURES).unwrap_or(0)
-            && let Some(format) = format
+        let needed = uploads.iter().map(|upload| return upload.layer / LAYERS_PER_TEXTURE).max().unwrap_or(0).saturating_add(1).min(TEXTURES);
+        let needed = usize::try_from(needed).unwrap_or(0);
+        if needed > self.textures.len() && let Some(format) = format
         {
-            let (texture, view) = array_texture(device, format);
-            self.textures.push(texture);
-            self.views.push(view);
+            while self.textures.len() < needed
+            {
+                let (texture, view) = array_texture(device, format);
+                self.textures.push(texture);
+                self.views.push(view);
+            }
             if self.uniform_buffer.is_some()
             {
                 let _ = self.rebuild_bind_group(device);
@@ -439,25 +428,24 @@ impl Shared
         return self.rebuild_bind_group(device);
     }
 
-    /// The bind group over the uniforms and the tile textures. Until the second texture is
-    /// needed, the first stands in for it.
+    /// Until a texture is needed, the first one stands in for it.
     fn rebuild_bind_group(&mut self, device: &wgpu::Device) -> bool
     {
-        let (Some(layout), Some(first), Some(sampler), Some(buffer)) = (self.layout.clone(), self.views.first().cloned(), self.sampler.clone(), self.uniform_buffer.as_ref()) else
+        let (Some(layout), Some(first), Some(sampler), Some(buffer)) = (&self.layout, self.views.first(), &self.sampler, &self.uniform_buffer) else
         {
             return false;
         };
-        let second = self.views.get(1).cloned().unwrap_or_else(|| return first.clone());
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("map_tiles"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer, offset: 0, size: wgpu::BufferSize::new(DRAW_BYTES) }) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&first) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&second) },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&sampler) },
-            ],
-        });
+        let mut entries = vec![wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer, offset: 0, size: wgpu::BufferSize::new(DRAW_BYTES) }),
+        }];
+        for (index, binding) in (1..=TEXTURES).enumerate()
+        {
+            let view = self.views.get(index).unwrap_or(first);
+            entries.push(wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(view) });
+        }
+        entries.push(wgpu::BindGroupEntry { binding: TEXTURES + 1, resource: wgpu::BindingResource::Sampler(sampler) });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("map_tiles"), layout, entries: &entries });
         self.bind_group = Some(bind_group);
         return true;
     }

@@ -24,8 +24,9 @@ const ASKED_LETTERS: usize = 16;
 
 /// Where the pixels of a picture are in the memory of its module, by the names of the
 /// fields that say so.
-const PIXELS_AT: &str = "rgba_ptr";
-const PIXELS_LEN: &str = "rgba_len";
+const PIXELS: [&str; 2] = ["rgba_ptr", "rgba_len"];
+/// The same of a survey.
+const BYTES: [&str; 2] = ["ptr", "len"];
 
 /// What a module answered: the JSON text, and the memory the text may point into.
 pub(crate) enum Answer
@@ -108,6 +109,16 @@ impl Place
         return Some(Self { file, head: format!("{KIND}{module} {asked}\n") });
     }
 
+    /// The file of one survey of a codec. Its module says itself when it would make another
+    /// one of the same file, so a survey outlives the module that made it: looking through the
+    /// archives of a game can take a minute, and putting the surveys together some seconds.
+    pub(crate) fn of_survey(folder: &Path, (codec, form): (&str, &str), number: usize) -> Self
+    {
+        let plain: String = codec.chars().map(|letter| return if letter.is_ascii_alphanumeric() || matches!(letter, '.' | '-' | '_') { letter } else { '_' }).collect();
+        let made = sha256_bytes(format!("{codec}\n{form}\n{number}").as_bytes());
+        return Self { file: folder.join(format!("{plain}.survey-{number}.answer")), head: format!("{KIND}survey {made}\n") };
+    }
+
     /// The answer, when it is there and the module would still give it for this folder.
     pub(crate) fn read(&self, folder: ReadableFolder<'_>) -> Option<KeptAnswer>
     {
@@ -152,7 +163,7 @@ impl Place
 /// which is many times larger. None when it points out of that memory.
 fn without_the_rest(text: &str, memory: &[u8]) -> Option<(String, Vec<u8>)>
 {
-    if !text.contains(PIXELS_AT)
+    if ![PIXELS, BYTES].iter().any(|[at, _]| return text.contains(&format!("\"{at}\"")))
     {
         return Some((text.to_string(), Vec::new()));
     }
@@ -177,10 +188,11 @@ fn move_pictures(answer: &mut serde_json::Value, memory: &[u8], kept: &mut Vec<u
         serde_json::Value::Object(fields) =>
         {
             let number = |name: &str| return fields.get(name).and_then(serde_json::Value::as_u64).and_then(|number| return usize::try_from(number).ok());
-            if let Some((start, len)) = number(PIXELS_AT).zip(number(PIXELS_LEN))
+            let there = [PIXELS, BYTES].into_iter().find_map(|[at, len]| return Some((at, number(at)?, number(len)?)));
+            if let Some((at, start, len)) = there
             {
                 let pixels = memory.get(start..start.checked_add(len)?)?;
-                fields.insert(PIXELS_AT.to_string(), kept.len().into());
+                fields.insert(at.to_string(), kept.len().into());
                 kept.extend_from_slice(pixels);
             }
             for part in fields.values_mut()

@@ -16,7 +16,8 @@ pub(super) trait WorldFiles: Send + Sync
     fn world(&self) -> Result<Option<World>, AppError>;
     /// Triangles that are smaller than `least` can be left out.
     fn shapes(&self, names: &[&str], least: f32) -> Result<Option<Vec<Shape>>, AppError>;
-    fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>;
+    /// Sizes with a side longer than `longest` can be left out.
+    fn textures(&self, names: &[&str], longest: Option<u32>) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>;
 }
 
 pub(super) struct PackageWorld
@@ -55,8 +56,8 @@ impl WorldFiles for PackageWorld
         return self.codecs.world_shapes(&self.codec, &self.install_root, (names, least));
     }
 
-    fn textures(&self, names: &[&str]) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
+    fn textures(&self, names: &[&str], longest: Option<u32>) -> Result<Option<Vec<Vec<PackedTexture>>>, AppError>
     {
-        return self.codecs.world_textures(&self.codec, &self.install_root, names);
+        return self.codecs.world_textures(&self.codec, &self.install_root, (names, longest));
     }
 }

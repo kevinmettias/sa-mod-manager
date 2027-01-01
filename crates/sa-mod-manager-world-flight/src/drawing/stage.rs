@@ -62,7 +62,8 @@ fn bytes_of(numbers: impl IntoIterator<Item = f32>) -> Vec<u8>
 /// The rows of the matrix that brings a model to its place.
 fn rows_of(placed: &Placed) -> [f32; 12]
 {
-    let ([a, b, c], [d, e, f], [g, h, i]) = (placed.turned([1.0, 0.0, 0.0]), placed.turned([0.0, 1.0, 0.0]), placed.turned([0.0, 0.0, 1.0]));
+    let [along, upward] = placed.scale;
+    let ([a, b, c], [d, e, f], [g, h, i]) = (placed.turned([along, 0.0, 0.0]), placed.turned([0.0, along, 0.0]), placed.turned([0.0, 0.0, upward]));
     let [x, y, z] = placed.place;
     return [a, d, g, x, b, e, h, y, c, f, i, z];
 }
@@ -175,7 +176,7 @@ impl Stage
         {
             if *is_new
             {
-                let calls = self.taken(list, &self.plan.throwing(|middle, reach| return view.size_of(middle, reach), is_there), |version| return &version.in_shadow);
+                let calls = self.taken(list, &self.plan.throwing((seen, height), |middle, reach| return view.size_of(middle, reach), is_there), |version| return &version.in_shadow);
                 self.draw_shadow(encoder, &look.view_group, (layer, ways), (&list.things, &calls));
             }
         }
@@ -226,7 +227,7 @@ impl Stage
             {
                 Cover::Solid => Some(&ways[0]),
                 Cover::Holed => Some(&ways[1]),
-                Cover::Thin => None,
+                Cover::Thin | Cover::Layer(_) => None,
             };
         });
     }
@@ -267,6 +268,7 @@ impl Stage
                 Cover::Solid if is_open => &self.pipelines.opened,
                 Cover::Solid => &self.pipelines.solid,
                 Cover::Holed => &self.pipelines.holed,
+                Cover::Layer(_) => &self.pipelines.layer,
                 Cover::Thin => &self.pipelines.thin,
             });
         });

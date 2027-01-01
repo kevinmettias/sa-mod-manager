@@ -53,6 +53,17 @@ impl Area
         return self.width.saturating_mul(self.height);
     }
 
+    /// A triangle can cross the whole picture without a single corner in it.
+    /// Only reject it when all three lie beyond the same edge.
+    pub(crate) fn could_cover(&self, [[a, b], [c, d], [e, f]]: [[f32; 2]; 3]) -> bool
+    {
+        let [[left, near], [right, far]] = self.bounds();
+        return !(a < left && c < left && e < left
+            || a > right && c > right && e > right
+            || b < near && d < near && f < near
+            || b > far && d > far && f > far);
+    }
+
     /// Whether a circle in the world touches the part.
     pub(crate) fn is_touched(&self, [x, y]: [f32; 2], reach: f32) -> bool
     {
